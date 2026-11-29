@@ -664,14 +664,70 @@ pergunta antes de prometer.
 
 ### `recursos.salas`
 
-`boolean`, opcional, padrão `false`.
+`boolean` ou `object`, opcional, padrão `false`, sem campo além dos listados.
 
 As salas de edição: várias pessoas no mesmo documento Yjs, com o portal de relé. A página do app
 abre uma sala pelo bilhete que a sessão da pessoa pede, e isso não depende desta declaração.
-Declarar faz o portal escrever `VSSH_PORTAL_URL` e `VSSH_PORTAL_TOKEN` no ambiente do app, com o
-escopo das salas: o backend pede o bilhete como a pessoa dona da credencial e entra nas salas DESTE
-app, para gravar no arquivo dela o que as outras pessoas escreveram. A credencial não abre a sala de
-outro app.
+Declarar (`true` ou o objeto) faz o portal escrever `VSSH_PORTAL_URL` e `VSSH_PORTAL_TOKEN` no
+ambiente do app, com o escopo das salas: o backend pede o bilhete como a pessoa dona da credencial e
+entra nas salas DESTE app, para gravar no arquivo dela o que as outras pessoas escreveram. A
+credencial não abre a sala de outro app. O objeto declara também os canais e os papéis das salas do
+app, e o relé descarta a escrita de um papel num canal que ele não escreve. O portal lê a declaração
+do manifesto publicado no repositório de apps e a copia na sala quando ela nasce: uma versão nova do
+app vale para as salas novas. Sem `papeis`, a sala tem os papéis do portal (`editar`, `comentar`,
+`ver`) sobre `documento` e `comentarios`.
+
+#### `recursos.salas.canais`
+
+`array` de `string`, opcional.
+
+Os canais de uma sala, de 1 a 8 nomes distintos. Cada canal é um Y.Doc próprio. O padrão é
+`["documento", "comentarios"]`.
+
+#### `recursos.salas.papeis`
+
+`array` de `object`, opcional.
+
+Os papéis que a dona dá a uma pessoa ou a um grupo, de 1 a 12, do mais forte para o mais fraco: quem
+tem dois papéis por caminhos diferentes fica com o que vem antes. A dona escreve em todos os canais.
+
+##### `recursos.salas.papeis[].id`
+
+`string`, obrigatório.
+
+O id do papel, diferente de `dona`.
+
+##### `recursos.salas.papeis[].rotulo`
+
+`object`, obrigatório, sem campo além dos listados.
+
+O nome do papel para as pessoas, até 40 caracteres. O convite usa o `pt`.
+
+###### `recursos.salas.papeis[].rotulo.pt`
+
+`string`, obrigatório, comprimento mínimo 1.
+
+###### `recursos.salas.papeis[].rotulo.en`
+
+`string`, opcional.
+
+###### `recursos.salas.papeis[].rotulo.es`
+
+`string`, opcional.
+
+##### `recursos.salas.papeis[].escreve`
+
+`array` de `string`, obrigatório.
+
+Os canais em que o papel escreve. Os outros ele lê.
+
+#### `recursos.salas.autoria`
+
+`array` de `string`, opcional.
+
+Os canais em que o portal registra quem escreveu cada chave de um mapa de topo, com a hora:
+`GET /api/salas/:id/autoria/:canal`. O registro não passa pela compactação e sai com a sala. Uma
+chave apagada também conta como escrita.
 
 ### `recursos.metricas`
 

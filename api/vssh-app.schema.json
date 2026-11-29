@@ -435,9 +435,79 @@
           "description": "A fila de processamento: o app delega trabalho pesado (um container com imagem, comando e arquivos) ao cluster, num Job do Kubernetes no sítio em que a placa pedida cabe, em vez de rodá-lo na GPU da estação. A imagem precisa de bash e de curl ou python3, que levam as entradas e as saídas, e o comando vai inteiro, porque o ENTRYPOINT dela não roda. Declarar faz o portal escrever `VSSH_PORTAL_URL` e `VSSH_PORTAL_TOKEN` no ambiente do app a cada subida; com eles o backend chama `vssh.fila` (`submeter`, `acompanhar`, `baixar`, `cancelar`). O token é a identidade do app diante do portal, alcança `/api/fila/*` (e `/api/salas/*`, se o app também declarar `recursos.salas`), e morre com o app (`stop` o revoga). Sem esta declaração o app não recebe o par, e `vssh.fila.disponivel()` diz por quê. Um servidor com a fila desligada responde o mesmo: o app pergunta antes de prometer."
         },
         "salas": {
-          "type": "boolean",
+          "type": [
+            "boolean",
+            "object"
+          ],
           "default": false,
-          "description": "As salas de edição: várias pessoas no mesmo documento Yjs, com o portal de relé. A página do app abre uma sala pelo bilhete que a sessão da pessoa pede, e isso não depende desta declaração. Declarar faz o portal escrever `VSSH_PORTAL_URL` e `VSSH_PORTAL_TOKEN` no ambiente do app, com o escopo das salas: o backend pede o bilhete como a pessoa dona da credencial e entra nas salas DESTE app, para gravar no arquivo dela o que as outras pessoas escreveram. A credencial não abre a sala de outro app."
+          "description": "As salas de edição: várias pessoas no mesmo documento Yjs, com o portal de relé. A página do app abre uma sala pelo bilhete que a sessão da pessoa pede, e isso não depende desta declaração. Declarar (`true` ou o objeto) faz o portal escrever `VSSH_PORTAL_URL` e `VSSH_PORTAL_TOKEN` no ambiente do app, com o escopo das salas: o backend pede o bilhete como a pessoa dona da credencial e entra nas salas DESTE app, para gravar no arquivo dela o que as outras pessoas escreveram. A credencial não abre a sala de outro app. O objeto declara também os canais e os papéis das salas do app, e o relé descarta a escrita de um papel num canal que ele não escreve. O portal lê a declaração do manifesto publicado no repositório de apps e a copia na sala quando ela nasce: uma versão nova do app vale para as salas novas. Sem `papeis`, a sala tem os papéis do portal (`editar`, `comentar`, `ver`) sobre `documento` e `comentarios`.",
+          "additionalProperties": false,
+          "properties": {
+            "canais": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,31}$"
+              },
+              "description": "Os canais de uma sala, de 1 a 8 nomes distintos. Cada canal é um Y.Doc próprio. O padrão é `[\"documento\", \"comentarios\"]`."
+            },
+            "papeis": {
+              "type": "array",
+              "description": "Os papéis que a dona dá a uma pessoa ou a um grupo, de 1 a 12, do mais forte para o mais fraco: quem tem dois papéis por caminhos diferentes fica com o que vem antes. A dona escreve em todos os canais.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "rotulo",
+                  "escreve"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                    "description": "O id do papel, diferente de `dona`."
+                  },
+                  "rotulo": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "pt"
+                    ],
+                    "description": "O nome do papel para as pessoas, até 40 caracteres. O convite usa o `pt`.",
+                    "properties": {
+                      "pt": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "en": {
+                        "type": "string"
+                      },
+                      "es": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "escreve": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                    },
+                    "description": "Os canais em que o papel escreve. Os outros ele lê."
+                  }
+                }
+              }
+            },
+            "autoria": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,31}$"
+              },
+              "description": "Os canais em que o portal registra quem escreveu cada chave de um mapa de topo, com a hora: `GET /api/salas/:id/autoria/:canal`. O registro não passa pela compactação e sai com a sala. Uma chave apagada também conta como escrita."
+            }
+          }
         },
         "metricas": {
           "type": "boolean",

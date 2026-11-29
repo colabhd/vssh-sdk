@@ -572,13 +572,13 @@
     listar: () => ponte.chamar('salas.listar', { type: 'salas', op: 'list' }, 5000),
     // Cria uma sala deste app, com a pessoa como dona, e responde a sala. Sem `titulo`, ela se chama "Sem título".
     criar: (titulo) => ponte.chamar('salas.criar', { type: 'salas', op: 'create', titulo: titulo }, 5000),
-    // A sala e quem está nela, em `{ sala, pessoas, grupos }`: as pessoas com `usuario`, `nome`, `login`, `iniciais` e `papel`, a dona primeiro, e os grupos com `grupo` e `papel`. A sala de outro app, ou uma em que a pessoa não está, responde o erro de sala não encontrada.
+    // A sala e quem está nela, em `{ sala, pessoas, grupos, canais, papeis, autoria }`: as pessoas com `usuario`, `nome`, `login`, `iniciais` e `papel`, a dona primeiro, e os grupos com `grupo` e `papel`. `canais`, `papeis` (cada um com `id`, `rotulo` e `escreve`) e `autoria` são a tabela da sala: a que o manifesto do app declara em `recursos.salas`, ou a do portal. A sala de outro app, ou uma em que a pessoa não está, responde o erro de sala não encontrada.
     ler: (id) => ponte.chamar('salas.ler', { type: 'salas', op: 'get', sala: id }, 5000),
     // Troca o título da sala e responde a sala. Só a dona renomeia.
     renomear: (id, titulo) => ponte.chamar('salas.renomear', { type: 'salas', op: 'rename', sala: id, titulo: titulo }, 5000),
     // Apaga a sala, o documento e os anexos. Só a dona apaga, e quem estava conectado recebe o fechamento 4410.
     apagar: (id) => ponte.chamar('salas.apagar', { type: 'salas', op: 'delete', sala: id }, 5000),
-    // Dá a uma pessoa (o `usuario` de `vssh.pessoas.buscar`) um papel na sala, ou muda o papel dela, e responde a pessoa. Quem não estava na sala recebe o convite no sino. Só a dona dá acesso.
+    // Dá a uma pessoa (o `usuario` de `vssh.pessoas.buscar`) um papel na sala (um dos `papeis` que `ler` responde), ou muda o papel dela, e responde a pessoa. Quem não estava na sala recebe o convite no sino. Só a dona dá acesso.
     darAcesso: (id, usuario, papel) => ponte.chamar('salas.darAcesso', { type: 'salas', op: 'share', sala: id, usuario: usuario, papel: papel }, 5000),
     // Tira uma pessoa da sala, e as conexões dela fecham com 4403, a não ser que ela continue num grupo da sala. A dona tira qualquer pessoa, e cada pessoa tira a si mesma (o `usuario` de `vssh.pessoas.eu`). Responde `{ tirado: true }`.
     tirarAcesso: (id, usuario) => ponte.chamar('salas.tirarAcesso', { type: 'salas', op: 'unshare', sala: id, usuario: usuario }, 5000),
@@ -588,7 +588,9 @@
     tirarAcessoDoGrupo: (id, grupo) => ponte.chamar('salas.tirarAcessoDoGrupo', { type: 'salas', op: 'unshare-group', sala: id, grupo: grupo }, 5000),
     // Avisa de 1 a 20 pessoas da sala de uma menção ou de uma resposta num comentário. `ancora` é o id do comentário (letras, dígitos, `_` e `-`, até 64), e o aviso abre o app em `?sala=<id>&comentario=<ancora>`. O texto é do portal, e a mesma âncora não avisa a mesma pessoa duas vezes. Só quem escreve comentários na sala avisa, e só quem está nela recebe. Responde `{ avisados }`.
     avisar: (id, tipo, para, ancora) => ponte.chamar('salas.avisar', { type: 'salas', op: 'notify', sala: id, tipo: tipo, para: para, ancora: ancora }, 5000),
-    // O bilhete que abre o WebSocket da sala por 60 s: `{ bilhete, validoAte, usuario, papel, caminho, canais, anexos }`. O endereço é `caminho + "/" + canal + "?bilhete=" + bilhete`, na origem do app. Sem acesso à sala (ela foi apagada, a pessoa saiu dela, ou é de outro app), a resposta é `{ bilhete: null }`. `vssh.salas.entrar` pede um bilhete novo a cada conexão; um app com provedor próprio do y-websocket o usa direto.
+    // Quem escreveu cada chave dos mapas de topo de um canal que o manifesto põe em `recursos.salas.autoria`, da escrita mais nova para a mais antiga: `{ canal, escritas, completa }`, cada escrita com `raiz` (o nome do mapa), `chave`, `em` e `pessoa`. O portal guarda até a sala ser apagada e responde até 1000 escritas; `completa: false` diz que há mais antigas. Um canal sem autoria responde o erro `sem_autoria`.
+    autoria: (id, canal) => ponte.chamar('salas.autoria', { type: 'salas', op: 'authorship', sala: id, canal: canal }, 5000),
+    // O bilhete que abre o WebSocket da sala por 60 s: `{ bilhete, validoAte, usuario, papel, caminho, canais, escreve, anexos }`, com `escreve` os canais em que o papel escreve. O endereço é `caminho + "/" + canal + "?bilhete=" + bilhete`, na origem do app. Sem acesso à sala (ela foi apagada, a pessoa saiu dela, ou é de outro app), a resposta é `{ bilhete: null }`. `vssh.salas.entrar` pede um bilhete novo a cada conexão; um app com provedor próprio do y-websocket o usa direto.
     bilhete: (id) => ponte.chamar('salas.bilhete', { type: 'salas', op: 'ticket', sala: id }, 5000),
     // Assina um evento deste espaço (mudaram) e devolve a função que cancela.
     ao: (evento, cb) => ponte.escutar('salas', evento, cb),
@@ -1544,14 +1546,17 @@
    *   doc          o Y.Doc (o de `opcoes.doc`, ou um novo)
    *   presenca     o Awareness da sala, quando o app passou `awarenessProtocol` ou `presenca`
    *   estado       'conectando', 'sincronizado', 'fora', 'sem-acesso', 'apagada' ou 'saiu'
-   *   papel        'dona', 'editar', 'comentar' ou 'ver', depois do primeiro bilhete
+   *   papel        o papel na sala, depois do primeiro bilhete: 'dona', um dos papéis do portal
+   *                ('editar', 'comentar', 'ver') ou um dos que o manifesto do app declara
+   *   canais       os canais da sala, depois do primeiro bilhete
    *   podeEscrever se o papel escreve neste canal; o portal descarta a escrita de quem não escreve
+   *   podeEscreverEm(c) o mesmo para o canal `c` da sala, como o bilhete diz
    *   sincronizado uma promessa que resolve no primeiro passo 2 do portal
    *   aoMudar(cb)  `cb({ estado, papel })` a cada mudança; devolve a função que cancela
    *   sair()       fecha a conexão e grava a cópia local
    *
-   * `opcoes.canal` é `documento` (o padrão) ou `comentarios`, e `opcoes.guardarLocal: false`
-   * desliga a cópia no IndexedDB.
+   * `opcoes.canal` é um canal da sala (`documento`, o padrão, ou `comentarios` na tabela do portal),
+   * e `opcoes.guardarLocal: false` desliga a cópia no IndexedDB.
    */
   vssh.salas.entrar = (id, opcoes = {}) => {
     const { Y } = opcoes;
@@ -1575,9 +1580,11 @@
     let resolverSincronizado;
     const sincronizado = new Promise((r) => { resolverSincronizado = r; });
     const ouvintes = new Set();
+    let escreve = [];
 
     const conexao = {
-      doc, presenca, canal, estado: 'conectando', papel: null, podeEscrever: false, sincronizado,
+      doc, presenca, canal, estado: 'conectando', papel: null, canais: [], podeEscrever: false, sincronizado,
+      podeEscreverEm: (c) => escreve.includes(c),
       aoMudar(cb) { ouvintes.add(cb); return () => ouvintes.delete(cb); },
       sair,
     };
@@ -1589,7 +1596,7 @@
       if (estado === conexao.estado && papel === conexao.papel) return;
       conexao.estado = estado;
       conexao.papel = papel;
-      conexao.podeEscrever = papel === 'dona' || papel === 'editar' || (papel === 'comentar' && canal === 'comentarios');
+      conexao.podeEscrever = escreve.includes(canal);
       for (const cb of [...ouvintes]) {
         try { cb({ estado, papel }); } catch (err) { console.warn('[vssh] salas.aoMudar:', err); }
       }
@@ -1668,6 +1675,7 @@
       timerVolta = null;
       window.removeEventListener('online', voltarJa);
       esquecerOutros();
+      if (estado !== 'saiu') escreve = [];
       mudar(estado, estado === 'saiu' ? conexao.papel : null);
       if (estado !== 'saiu' && guardarLocal && dono) await naCopia('readwrite', (loja) => loja.delete(chave()));
     }
@@ -1704,6 +1712,9 @@
         const copia = guardarLocal ? await naCopia('readonly', (loja) => loja.get(chave())) : null;
         if (copia && copia.estado) Y.applyUpdate(doc, copia.estado, DA_SALA);
       }
+      escreve = Array.isArray(b.escreve) ? b.escreve : [];
+      conexao.canais = Array.isArray(b.canais) ? b.canais : [];
+      conexao.podeEscrever = escreve.includes(canal);
       mudar(conexao.estado, b.papel);
       if (final()) return;
       // Na web o app divide a origem com o portal, e a sala é o `caminho` do bilhete. No cliente de

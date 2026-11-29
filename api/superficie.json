@@ -150,6 +150,7 @@
     "salas": {
       "ao": "funcao",
       "apagar": "verbo",
+      "autoria": "verbo",
       "avisar": "verbo",
       "bilhete": "verbo",
       "criar": "verbo",

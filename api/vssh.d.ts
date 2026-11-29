@@ -572,9 +572,11 @@ declare namespace vssh {
      */
     function criar(titulo?: string): Promise<unknown>;
     /**
-     * A sala e quem está nela, em `{ sala, pessoas, grupos }`: as pessoas com `usuario`, `nome`,
-     * `login`, `iniciais` e `papel`, a dona primeiro, e os grupos com `grupo` e `papel`. A sala de
-     * outro app, ou uma em que a pessoa não está, responde o erro de sala não encontrada.
+     * A sala e quem está nela, em `{ sala, pessoas, grupos, canais, papeis, autoria }`: as pessoas
+     * com `usuario`, `nome`, `login`, `iniciais` e `papel`, a dona primeiro, e os grupos com
+     * `grupo` e `papel`. `canais`, `papeis` (cada um com `id`, `rotulo` e `escreve`) e `autoria`
+     * são a tabela da sala: a que o manifesto do app declara em `recursos.salas`, ou a do portal. A
+     * sala de outro app, ou uma em que a pessoa não está, responde o erro de sala não encontrada.
      */
     function ler(id: string): Promise<unknown>;
     /** Troca o título da sala e responde a sala. Só a dona renomeia. */
@@ -585,11 +587,11 @@ declare namespace vssh {
      */
     function apagar(id: string): Promise<unknown>;
     /**
-     * Dá a uma pessoa (o `usuario` de `vssh.pessoas.buscar`) um papel na sala, ou muda o papel
-     * dela, e responde a pessoa. Quem não estava na sala recebe o convite no sino. Só a dona dá
-     * acesso.
+     * Dá a uma pessoa (o `usuario` de `vssh.pessoas.buscar`) um papel na sala (um dos `papeis` que
+     * `ler` responde), ou muda o papel dela, e responde a pessoa. Quem não estava na sala recebe o
+     * convite no sino. Só a dona dá acesso.
      */
-    function darAcesso(id: string, usuario: string, papel: 'editar' | 'comentar' | 'ver'): Promise<unknown>;
+    function darAcesso(id: string, usuario: string, papel: string): Promise<unknown>;
     /**
      * Tira uma pessoa da sala, e as conexões dela fecham com 4403, a não ser que ela continue num
      * grupo da sala. A dona tira qualquer pessoa, e cada pessoa tira a si mesma (o `usuario` de
@@ -602,7 +604,7 @@ declare namespace vssh {
      * parte. Quem está no grupo recebe o convite. Responde `{ grupo, papel, pessoas }`, com quantas
      * pessoas o grupo tem.
      */
-    function darAcessoAoGrupo(id: string, grupo: string, papel: 'editar' | 'comentar' | 'ver'): Promise<unknown>;
+    function darAcessoAoGrupo(id: string, grupo: string, papel: string): Promise<unknown>;
     /**
      * Tira o grupo da sala; quem ficou sem caminho até ela sai com 4403. Só a dona. Responde
      * `{ tirado: true }`.
@@ -617,12 +619,21 @@ declare namespace vssh {
      */
     function avisar(id: string, tipo: 'mencao' | 'resposta', para: string[], ancora: string): Promise<unknown>;
     /**
+     * Quem escreveu cada chave dos mapas de topo de um canal que o manifesto põe em
+     * `recursos.salas.autoria`, da escrita mais nova para a mais antiga:
+     * `{ canal, escritas, completa }`, cada escrita com `raiz` (o nome do mapa), `chave`, `em` e
+     * `pessoa`. O portal guarda até a sala ser apagada e responde até 1000 escritas;
+     * `completa: false` diz que há mais antigas. Um canal sem autoria responde o erro
+     * `sem_autoria`.
+     */
+    function autoria(id: string, canal: string): Promise<unknown>;
+    /**
      * O bilhete que abre o WebSocket da sala por 60 s:
-     * `{ bilhete, validoAte, usuario, papel, caminho, canais, anexos }`. O endereço é
-     * `caminho + "/" + canal + "?bilhete=" + bilhete`, na origem do app. Sem acesso à sala (ela foi
-     * apagada, a pessoa saiu dela, ou é de outro app), a resposta é `{ bilhete: null }`.
-     * `vssh.salas.entrar` pede um bilhete novo a cada conexão; um app com provedor próprio do
-     * y-websocket o usa direto.
+     * `{ bilhete, validoAte, usuario, papel, caminho, canais, escreve, anexos }`, com `escreve` os
+     * canais em que o papel escreve. O endereço é `caminho + "/" + canal + "?bilhete=" + bilhete`,
+     * na origem do app. Sem acesso à sala (ela foi apagada, a pessoa saiu dela, ou é de outro app),
+     * a resposta é `{ bilhete: null }`. `vssh.salas.entrar` pede um bilhete novo a cada conexão; um
+     * app com provedor próprio do y-websocket o usa direto.
      */
     function bilhete(id: string): Promise<unknown>;
 
@@ -1079,11 +1090,19 @@ declare namespace vssh {
       readonly doc: Doc;
       /** O Awareness da sala, quando o app passou `awarenessProtocol` ou `presenca`. */
       readonly presenca: Presenca | null;
-      readonly canal: 'documento' | 'comentarios';
+      readonly canal: string;
       readonly estado: 'conectando' | 'sincronizado' | 'fora' | 'sem-acesso' | 'apagada' | 'saiu';
-      readonly papel: 'dona' | 'editar' | 'comentar' | 'ver' | null;
+      /**
+       * `dona`, um papel do portal (`editar`, `comentar`, `ver`) ou um dos que o manifesto
+       * do app declara em `recursos.salas.papeis`.
+       */
+      readonly papel: string | null;
+      /** Os canais da sala, como o bilhete diz. Vazio antes do primeiro bilhete. */
+      readonly canais: string[];
       /** Se o papel escreve neste canal. O portal descarta a escrita de quem não escreve. */
       readonly podeEscrever: boolean;
+      /** Se o papel escreve no canal `canal` da sala. */
+      podeEscreverEm(canal: string): boolean;
       /** Resolve no primeiro passo 2 do portal, quando o documento local já tem o da sala. */
       readonly sincronizado: Promise<Conexao<Doc, Presenca>>;
       /** `cb` a cada mudança de estado ou de papel. Devolve a função que cancela. */
@@ -1102,7 +1121,8 @@ declare namespace vssh {
       awarenessProtocol?: any;
       doc?: Doc;
       presenca?: Presenca;
-      canal?: 'documento' | 'comentarios';
+      /** Um canal da sala; o padrão é `documento`. */
+      canal?: string;
       guardarLocal?: boolean;
     }): Conexao<Doc, Presenca>;
   }

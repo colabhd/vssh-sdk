@@ -22,6 +22,7 @@ conexão; os verbos abaixo são a lista, a criação, quem entra, os avisos e o 
 | [`vssh.salas.darAcessoAoGrupo(id, grupo, papel)`](#daracessoaogrupo) | sim, em até 5 s |
 | [`vssh.salas.tirarAcessoDoGrupo(id, grupo)`](#tiraracessodogrupo) | sim, em até 5 s |
 | [`vssh.salas.avisar(id, tipo, para, ancora)`](#avisar) | sim, em até 5 s |
+| [`vssh.salas.autoria(id, canal)`](#autoria) | sim, em até 5 s |
 | [`vssh.salas.bilhete(id)`](#bilhete) | sim, em até 5 s |
 
 ### `listar`
@@ -57,8 +58,10 @@ No fio: `type: "salas", op: "create"`.
 
 `vssh.salas.ler(id)`
 
-A sala e quem está nela, em `{ sala, pessoas, grupos }`: as pessoas com `usuario`, `nome`, `login`,
-`iniciais` e `papel`, a dona primeiro, e os grupos com `grupo` e `papel`. A sala de outro app, ou
+A sala e quem está nela, em `{ sala, pessoas, grupos, canais, papeis, autoria }`: as pessoas com
+`usuario`, `nome`, `login`, `iniciais` e `papel`, a dona primeiro, e os grupos com `grupo` e
+`papel`. `canais`, `papeis` (cada um com `id`, `rotulo` e `escreve`) e `autoria` são a tabela da
+sala: a que o manifesto do app declara em `recursos.salas`, ou a do portal. A sala de outro app, ou
 uma em que a pessoa não está, responde o erro de sala não encontrada.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
@@ -103,8 +106,9 @@ No fio: `type: "salas", op: "delete"`.
 
 `vssh.salas.darAcesso(id, usuario, papel)`
 
-Dá a uma pessoa (o `usuario` de `vssh.pessoas.buscar`) um papel na sala, ou muda o papel dela, e
-responde a pessoa. Quem não estava na sala recebe o convite no sino. Só a dona dá acesso.
+Dá a uma pessoa (o `usuario` de `vssh.pessoas.buscar`) um papel na sala (um dos `papeis` que `ler`
+responde), ou muda o papel dela, e responde a pessoa. Quem não estava na sala recebe o convite no
+sino. Só a dona dá acesso.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
@@ -114,7 +118,7 @@ No fio: `type: "salas", op: "share"`.
 |---|---|---|---|
 | `id` | `string` | não | `sala` |
 | `usuario` | `string` | não | `usuario` |
-| `papel` | `'editar' \| 'comentar' \| 'ver'` | não | `papel` |
+| `papel` | `string` | não | `papel` |
 
 ### `tirarAcesso`
 
@@ -149,7 +153,7 @@ No fio: `type: "salas", op: "share-group"`.
 |---|---|---|---|
 | `id` | `string` | não | `sala` |
 | `grupo` | `string` | não | `grupo` |
-| `papel` | `'editar' \| 'comentar' \| 'ver'` | não | `papel` |
+| `papel` | `string` | não | `papel` |
 
 ### `tirarAcessoDoGrupo`
 
@@ -188,16 +192,35 @@ No fio: `type: "salas", op: "notify"`.
 | `para` | `string[]` | não | `para` |
 | `ancora` | `string` | não | `ancora` |
 
+### `autoria`
+
+`vssh.salas.autoria(id, canal)`
+
+Quem escreveu cada chave dos mapas de topo de um canal que o manifesto põe em
+`recursos.salas.autoria`, da escrita mais nova para a mais antiga: `{ canal, escritas, completa }`,
+cada escrita com `raiz` (o nome do mapa), `chave`, `em` e `pessoa`. O portal guarda até a sala ser
+apagada e responde até 1000 escritas; `completa: false` diz que há mais antigas. Um canal sem
+autoria responde o erro `sem_autoria`.
+
+Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
+No fio: `type: "salas", op: "authorship"`.
+
+| argumento | tipo | opcional | no fio |
+|---|---|---|---|
+| `id` | `string` | não | `sala` |
+| `canal` | `string` | não | `canal` |
+
 ### `bilhete`
 
 `vssh.salas.bilhete(id)`
 
 O bilhete que abre o WebSocket da sala por 60 s:
-`{ bilhete, validoAte, usuario, papel, caminho, canais, anexos }`. O endereço é
-`caminho + "/" + canal + "?bilhete=" + bilhete`, na origem do app. Sem acesso à sala (ela foi
-apagada, a pessoa saiu dela, ou é de outro app), a resposta é `{ bilhete: null }`.
-`vssh.salas.entrar` pede um bilhete novo a cada conexão; um app com provedor próprio do y-websocket
-o usa direto.
+`{ bilhete, validoAte, usuario, papel, caminho, canais, escreve, anexos }`, com `escreve` os canais
+em que o papel escreve. O endereço é `caminho + "/" + canal + "?bilhete=" + bilhete`, na origem do
+app. Sem acesso à sala (ela foi apagada, a pessoa saiu dela, ou é de outro app), a resposta é
+`{ bilhete: null }`. `vssh.salas.entrar` pede um bilhete novo a cada conexão; um app com provedor
+próprio do y-websocket o usa direto.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
