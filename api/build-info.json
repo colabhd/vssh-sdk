@@ -2,7 +2,7 @@
   "shellVersion": "5.0.0-rc0",
   "artifacts": {
     "api/abi.json": {
-      "sha256": "f8be72a2e2c4318883409c2b0b8f0a033c1059022063dd84c280b5e71fa90bd8"
+      "sha256": "ab8f1ee0464aa512d8982cdea8b2a1381990ba04db4f68f89afae76855a9244d"
     },
     "api/afericao/ancora.json": {
       "sha256": "b1ad85acb8a1bc75ae2022539be87ab960d8290ea5a56166068d7d0c64b56b3e"
@@ -32,7 +32,7 @@
       "sha256": "5a065fe7d8eab2a582f428e11c2ea63aaf70607a54f69cfd5c711b5c53d91b32"
     },
     "api/superficie.json": {
-      "sha256": "9966e830cd3fa8ebc5c7925a1f216b4d669ceb3f616d3f3b757887721fd38e4b"
+      "sha256": "a3e31961e215419952139d7f8dc1812ad05d0f52d1033d06ce83158ba579aa55"
     },
     "api/tauri.js": {
       "sha256": "0bf07c92217fe6ef27c9653a262e2476ae97bcb40a519f31c574652e974ef593"
@@ -89,13 +89,13 @@
       "sha256": "159ad0e2676ceeff30b0d787ed0441213901f7642cf3a549778f5b9422b71593"
     },
     "api/vssh.d.ts": {
-      "sha256": "fa85e5ab5a0bb531d35d79085a16f806d8ec22fb10588c378fbf62673654742b"
+      "sha256": "71a4bef7cad9cdae7d46b4d7d5a28d780850acd3687f20a0983b05c5dc582333"
     },
     "api/vssh.js": {
-      "sha256": "d7701610a9b021dfd7135a87f65c0570505d1fb87856a6343ed6f10cdefb576c"
+      "sha256": "20b07b7ceda5636e6855eb68e5eec6983b8fe8e54bf73b2c0f8c9a6ec662f586"
     },
     "docs/referencia/README.md": {
-      "sha256": "a1b4b8b8c0b71ebcd9b36a8b79bad3ebd5480cc92e0638e4b5b4605eab7acc46"
+      "sha256": "05d8565d48edd826106012beaabb388ed0c662477db3182ce10bd4a5cfd88c92"
     },
     "docs/referencia/ajuda.md": {
       "sha256": "f4e1ee1a4b08d1fa4e4432e98cb4417da03a21a4b6e14103257641755c551517"
@@ -110,7 +110,7 @@
       "sha256": "8c91b4ac3ee77a2f3e1e1c21688090ffeeefe70d788d7ada9a1096bc53d894f1"
     },
     "docs/referencia/apps.md": {
-      "sha256": "56838875e7cd1a8f692baec73fc5485aa7468735c05e95d98b57a52832d1fbec"
+      "sha256": "92758d11b0282858b45d90414b30ab079285a1fa1351417b22f75aa8ecb28e54"
     },
     "docs/referencia/arquivos.md": {
       "sha256": "a68007548646d25a65652318406073ca8aff33f91352dfee907368c512d59a5d"

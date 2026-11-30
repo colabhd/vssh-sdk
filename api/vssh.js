@@ -90,7 +90,20 @@
     const p = !emQuadro && deOutraOrigem ? window.vsshPonteDoCliente : null;
     return p && typeof p.enviar === 'function' && typeof p.ouvir === 'function' ? p : null;
   })();
-  let noAmbiente = emQuadro && !deOutraOrigem;
+  // ── Num painel ────────────────────────────────────────────────────────────────────────────
+  //
+  // Um painel (`vssh.apps.quadro`) é a página de um app num quadro que outro app monta dentro da
+  // janela dele, e o pai do quadro é esse app, e não o shell. A página fica fora do ambiente, como
+  // numa aba solta: nada dela segue pela ponte para o app que a mostra. O shell marca o endereço
+  // com `vssh-painel`, e a página guarda a marca no nome da janela, que segue o quadro quando ele
+  // navega para outra página do mesmo app.
+  const EM_PAINEL = (() => {
+    try {
+      if (emQuadro && new URLSearchParams(location.search).has('vssh-painel')) window.name = 'vssh-painel';
+      return emQuadro && window.name === 'vssh-painel';
+    } catch { return false; }
+  })();
+  let noAmbiente = emQuadro && !deOutraOrigem && !EM_PAINEL;
   let aguardando = deOutraOrigem && (!!PONTE_DO_CLIENTE || (emQuadro && (!location.ancestorOrigins
     || !location.ancestorOrigins.length || location.ancestorOrigins[0] === ORIGEM_DO_SCRIPT)));
   let confirmar = () => {};
@@ -307,6 +320,8 @@
   const vssh = {};
   // Lido na hora: num hiperlink ele vira `true` quando o shell responde ao aperto de mão.
   Object.defineProperty(vssh, 'noAmbiente', { enumerable: true, get: () => noAmbiente });
+  // Num painel, a origem do app que o mostra, para a página conferir as mensagens dele e responder.
+  vssh.painel = EM_PAINEL ? Object.freeze({ origem: ORIGEM_DO_PAI }) : null;
   /** Resolve com `noAmbiente` assim que ele é definitivo: na carga, ou depois do aperto de mão. */
   vssh.pronto = pronto;
 
@@ -602,6 +617,8 @@
     listar: (capacidade) => ponte.chamar('apps.listar', { type: 'apps', op: 'list', capacidade: capacidade }, 5000),
     // Faz um pedido HTTP ao app que oferece `capacidade` (`nome/vN`), em `caminho`, relativo ao prefixo que ele declarou, com a consulta junto (`buscar?q=silva`). Na primeira vez que este app usa aquele, a pessoa responde se pode, e a resposta vale até ela a revogar em Configurações. Um app parado sobe antes do pedido. `opcoes` leva `metodo` (GET por padrão; POST, PUT, PATCH, DELETE), `corpo` (um objeto vai como JSON), `tipo`, o Content-Type de um corpo em texto, e `app`, o id de um dos apps que `listar` devolveu; sem `app`, o pedido vai ao primeiro. Responde `{ status, tipo, corpo }`: `corpo` é o JSON lido quando a resposta é JSON, e o texto nos outros casos. Um caminho que sai do prefixo, uma capacidade que o app não declara em `requires` nem em `usa`, um `app` que não a oferece e a recusa da pessoa respondem erro, sem pedido nenhum.
     pedir: (capacidade, caminho, opcoes) => ponte.chamar('apps.pedir', { type: 'apps', op: 'request', capacidade: capacidade, caminho: caminho, opcoes: opcoes }, 600000),
+    // O endereço de uma página do app que oferece `capacidade`, em `caminho` sob o prefixo dele, para este app mostrar como painel num `<iframe>` dentro da própria janela. Responde `{ url, origem }`: `url` vai no `src` do quadro, e `origem` é a da página, que o app confere em cada mensagem dela (`e.origin`, com `e.source` igual ao `contentWindow` do quadro). Os portões são os de `pedir`: a capacidade declarada, o caminho sob o prefixo e a resposta da pessoa, que vale para os dois verbos. Um app parado sobe antes da resposta. A página do painel fica fora do ambiente: o SDK dela não fala com o shell, `vssh.painel` traz a origem de quem a mostra, e ela conversa com esse app por `postMessage`, no contrato da capacidade.
+    quadro: (capacidade, caminho, opcoes) => ponte.chamar('apps.quadro', { type: 'apps', op: 'frame', capacidade: capacidade, caminho: caminho, opcoes: opcoes }, 600000),
     // Este espaço não declara eventos: qualquer nome aqui é recusado.
     ao: (evento, cb) => ponte.escutar('apps', evento, cb),
   };

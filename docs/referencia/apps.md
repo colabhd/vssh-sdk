@@ -14,6 +14,7 @@ recebe `X-Vssh-Chamador` com o id de quem chamou.
 |---|---|
 | [`vssh.apps.listar(capacidade)`](#listar) | sim, em até 5 s |
 | [`vssh.apps.pedir(capacidade, caminho, opcoes)`](#pedir) | sim, em até 10 min |
+| [`vssh.apps.quadro(capacidade, caminho, opcoes)`](#quadro) | sim, em até 10 min |
 
 ### `listar`
 
@@ -56,6 +57,29 @@ No fio: `type: "apps", op: "request"`.
 | `capacidade` | `string` | não | `capacidade` |
 | `caminho` | `string` | não | `caminho` |
 | `opcoes` | `{ metodo?: string, corpo?: unknown, tipo?: string, app?: string }` | sim | `opcoes` |
+
+### `quadro`
+
+`vssh.apps.quadro(capacidade, caminho, opcoes)`
+
+O endereço de uma página do app que oferece `capacidade`, em `caminho` sob o prefixo dele, para este
+app mostrar como painel num `<iframe>` dentro da própria janela. Responde `{ url, origem }`: `url`
+vai no `src` do quadro, e `origem` é a da página, que o app confere em cada mensagem dela
+(`e.origin`, com `e.source` igual ao `contentWindow` do quadro). Os portões são os de `pedir`: a
+capacidade declarada, o caminho sob o prefixo e a resposta da pessoa, que vale para os dois verbos.
+Um app parado sobe antes da resposta. A página do painel fica fora do ambiente: o SDK dela não fala
+com o shell, `vssh.painel` traz a origem de quem a mostra, e ela conversa com esse app por
+`postMessage`, no contrato da capacidade.
+
+Responde: uma promessa, com prazo de 10 min (ritmo `humano`, a resposta depende de uma pessoa).
+Num hiperlink: recusado. O painel é a página de um app com backend na estação, montada no quadro de outro app.
+No fio: `type: "apps", op: "frame"`.
+
+| argumento | tipo | opcional | no fio |
+|---|---|---|---|
+| `capacidade` | `string` | não | `capacidade` |
+| `caminho` | `string` | não | `caminho` |
+| `opcoes` | `{ app?: string }` | sim | `opcoes` |
 
 ## Eventos
 

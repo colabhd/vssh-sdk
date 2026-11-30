@@ -31,7 +31,8 @@
     "apps": {
       "ao": "funcao",
       "listar": "verbo",
-      "pedir": "verbo"
+      "pedir": "verbo",
+      "quadro": "verbo"
     },
     "arquivos": {
       "MIME": "constante",

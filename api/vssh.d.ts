@@ -678,6 +678,17 @@ declare namespace vssh {
      * erro, sem pedido nenhum.
      */
     function pedir(capacidade: string, caminho: string, opcoes?: { metodo?: string; corpo?: unknown; tipo?: string; app?: string }): Promise<unknown>;
+    /**
+     * O endereço de uma página do app que oferece `capacidade`, em `caminho` sob o prefixo dele,
+     * para este app mostrar como painel num `<iframe>` dentro da própria janela. Responde
+     * `{ url, origem }`: `url` vai no `src` do quadro, e `origem` é a da página, que o app confere
+     * em cada mensagem dela (`e.origin`, com `e.source` igual ao `contentWindow` do quadro). Os
+     * portões são os de `pedir`: a capacidade declarada, o caminho sob o prefixo e a resposta da
+     * pessoa, que vale para os dois verbos. Um app parado sobe antes da resposta. A página do
+     * painel fica fora do ambiente: o SDK dela não fala com o shell, `vssh.painel` traz a origem de
+     * quem a mostra, e ela conversa com esse app por `postMessage`, no contrato da capacidade.
+     */
+    function quadro(capacidade: string, caminho: string, opcoes?: { app?: string }): Promise<unknown>;
 
     /** Este espaço não declara eventos: `ao` não aceita nome nenhum. */
     interface Eventos {}
