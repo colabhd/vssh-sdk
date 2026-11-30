@@ -201,6 +201,9 @@ async function calibrar(navegador) {
     await pagina.enviar('Emulation.setCPUThrottlingRate', { rate: 1 });
     return { indiceSemEstrangular: livre, multiplicador, indice: medido };
   } finally {
+    // A página da sonda continua aberta, e a conexão keep-alive dela segura o `close()` para sempre:
+    // a bancada parava aqui, antes da primeira rodada, sem dizer nada.
+    servidor.closeAllConnections();
     await new Promise((ok) => servidor.close(ok));
   }
 }
@@ -490,6 +493,14 @@ async function placaDa(pagina) {
 async function main() {
   const op = argumentos(process.argv.slice(2));
   prepararTemporaria();
+  // O teto do processo inteiro: as rodadas no prazo de cada uma, e cinco minutos para a calibração,
+  // os lados e o julgamento. O prazo da rodada não cobre o que vem antes dela, e uma espera sem
+  // prazo ali (um servidor que não fecha, um backend que não sobe) segurava a bancada sem fim.
+  const tetoMin = (op.modo === 'calibrar' ? 0 : op.ciclos * 4 * op.prazo) + 5;
+  setTimeout(() => {
+    console.error(`a bancada passou de ${tetoMin} min sem terminar, e parou`);
+    process.exit(2);
+  }, tetoMin * 60000).unref();
   if (!caminhoDoNavegador()) throw new Error('nenhum Chrome nesta máquina (VSSH_TEST_CHROME aponta um)');
   const navegador = await abrirNavegador({ placa: op.placa });
   try {
