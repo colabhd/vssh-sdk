@@ -17,7 +17,15 @@ name: Bancada de um app (reusable)
 #       secrets:
 #         bancada_token: ${{ secrets.VSSH_BANCADA_TOKEN }}
 #
-# A base é o ramo de destino num PR e o commit anterior num push; `base` escolhe outra. `modo: aa`
+# A base é o ramo de destino num PR; num push, o último commit que este workflow mediu até o fim no
+# ramo (um run cancelado por um push mais novo não conta, e o commit dele entra na comparação
+# seguinte), ou o commit anterior quando o token não lê os runs (`permissions: actions: read` no
+# chamador); `base` escolhe outra.
+#
+# `grupos` divide as cenas entre jobs paralelos, uma lista em JSON de ids separados por vírgula
+# (`'["tocar,tocar-390", "clipe,_parada"]'`): cada job compara os dois lados nas cenas do grupo dele,
+# e `_parada` diz em qual grupo a janela parada se mede. O padrão é um job com todas as cenas.
+# `prazo` é o teto de uma rodada, em minutos, e uma página que para de responder estoura nele. `modo: aa`
 # mede a cabeça contra ela mesma e publica o ruído de cada medida. A janela registra as cenas dela
 # (`vssh.desempenho.cenas`), e um app com dados a preparar traz `bancada/preparar.mjs`; ver
 # `docs/guias/bancada.md`.
@@ -56,6 +64,14 @@ on:
         description: 'software (SwiftShader) ou padrao (a placa da máquina, quando há)'
         type: string
         default: 'software'
+      grupos:
+        description: 'Os grupos de cenas, um job paralelo por grupo: uma lista em JSON de ids separados por vírgula; [""] é um job com todas'
+        type: string
+        default: '[""]'
+      prazo:
+        description: 'O teto de uma rodada, em minutos'
+        type: number
+        default: 20
       tools_ref:
         description: 'Ref deste repositório de onde puxar a bancada'
         type: string
@@ -77,10 +93,14 @@ on:
 
 jobs:
   bancada:
-    name: Bancada do aparelho fraco
+    name: Bancada do aparelho fraco${{ matrix.grupo && format(' ({0})', matrix.grupo) || '' }}
     runs-on: ${{ inputs.runner }}
-    # Uma comparação de dois ciclos leva de cinco a quinze minutos. O teto é para a rodada que
-    # trava, que sem ele seguraria o runner por seis horas.
+    strategy:
+      fail-fast: false
+      matrix:
+        grupo: ${{ fromJSON(inputs.grupos) }}
+    # Uma comparação de dois ciclos com todas as cenas leva de cinco a quinze minutos. O teto é para
+    # o que o `prazo` de cada rodada não pega, que sem ele seguraria o runner por seis horas.
     timeout-minutes: 45
     steps:
       - name: Checkout do app (repo chamador), com o histórico para a base
@@ -125,6 +145,12 @@ jobs:
           APP_DIR: ${{ inputs.app_dir }}
           CICLOS: ${{ inputs.ciclos }}
           CPU: ${{ inputs.cpu }}
+          GRUPO: ${{ matrix.grupo }}
+          PRAZO: ${{ inputs.prazo }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          RAMO: ${{ github.ref_name }}
           PLACA: ${{ inputs.placa }}
           BASE_PEDIDA: ${{ inputs.base }}
           EVENTO: ${{ github.event_name }}
@@ -134,19 +160,34 @@ jobs:
           VSSH_BANCADA_RUNNER: ${{ inputs.runner }}
           VSSH_BANCADA_TOKEN: ${{ secrets.bancada_token }}
         run: |
+          OPCOES=(--ciclos "$CICLOS" --cpu "$CPU" --placa "$PLACA" --prazo "$PRAZO" --saida "$RUNNER_TEMP/bancada.json")
+          if [ -n "$GRUPO" ]; then OPCOES+=(--cenas "$GRUPO"); fi
           if [ "$MODO" = aa ]; then
-            node ../_tools/scripts/vssh-bancada.mjs aa "$APP_DIR" --ciclos "$CICLOS" --cpu "$CPU" --placa "$PLACA" --saida "$RUNNER_TEMP/bancada.json"
+            node ../_tools/scripts/vssh-bancada.mjs aa "$APP_DIR" "${OPCOES[@]}"
             exit $?
           fi
           BASE="$BASE_PEDIDA"
           if [ -z "$BASE" ] && [ "$EVENTO" = pull_request ]; then BASE="origin/$DESTINO"; fi
-          if [ -z "$BASE" ] && [ "$EVENTO" = push ]; then BASE="$ANTERIOR"; fi
+          if [ -z "$BASE" ] && [ "$EVENTO" = push ]; then
+            # O último run deste workflow que terminou no ramo, verde ou vermelho. Sem ele (o token
+            # sem actions: read, o primeiro run, um commit que saiu da história), o commit anterior.
+            ARQUIVO="${WORKFLOW_REF#*/.github/workflows/}"; ARQUIVO="${ARQUIVO%%@*}"
+            MEDIDO=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/$REPO/actions/workflows/$ARQUIVO/runs?branch=$RAMO&event=push&status=completed&per_page=20" 2>/dev/null \
+              | jq -r '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // empty' 2>/dev/null || true)
+            if [ -n "$MEDIDO" ] && [ "$MEDIDO" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$MEDIDO" HEAD 2>/dev/null; then
+              BASE="$MEDIDO"
+              echo "a base é $MEDIDO, o último commit medido até o fim neste ramo"
+            else
+              BASE="$ANTERIOR"
+            fi
+          fi
           if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then BASE=origin/main; fi
-          node ../_tools/scripts/vssh-bancada.mjs comparar "$APP_DIR" --base "$BASE" --ciclos "$CICLOS" --cpu "$CPU" --placa "$PLACA" --saida "$RUNNER_TEMP/bancada.json"
+          node ../_tools/scripts/vssh-bancada.mjs comparar "$APP_DIR" --base "$BASE" "${OPCOES[@]}"
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: bancada-${{ inputs.modo }}
+          name: bancada-${{ inputs.modo }}-${{ strategy.job-index }}
           path: ${{ runner.temp }}/bancada.json
           if-no-files-found: ignore

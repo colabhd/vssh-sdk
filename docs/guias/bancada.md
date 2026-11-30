@@ -130,6 +130,12 @@ nenhuma. Os nós reprovam quando a cabeça passa a base além da folga de 300; o
 achar quem segura, um heap snapshot pelo CDP (`HeapProfiler.takeHeapSnapshot`) e o caminho mais
 curto da raiz até um nó com `detachedness` 2.
 
+`--cenas <ids>` mede só as cenas da lista, separadas por vírgula, e a janela parada só entra
+quando `_parada` está nela. É o que divide a bancada entre jobs paralelos no CI, e o que deixa uma
+rodada rápida na sua máquina caber em dois minutos (`--ciclos 1 --cenas tocar,_parada --parada 3`).
+`--prazo <min>` é o teto de cada rodada, 20 por padrão: uma página que entra num laço e para de
+responder ao CDP faz a bancada sair com erro nesse prazo, em vez de esperar para sempre.
+
 `aa` compara a pasta com ela mesma e publica o ruído de cada medida: a diferença entre os dois
 lados e o espalhamento das rodadas. Um A/A que reprova é uma medida que a regra não sabe julgar
 naquela máquina, e a saída é dar folga a ela ou fazer a cena medir mais vezes.
@@ -204,8 +210,24 @@ jobs:
       bancada_token: ${{ secrets.VSSH_BANCADA_TOKEN }}
 ```
 
-A base é o ramo de destino num PR e o commit anterior num push. A tabela sai no resumo do run, e as
+A base é o ramo de destino num PR. Num push, é o último commit que o mesmo workflow mediu até o
+fim no ramo: quando um push mais novo cancela o run em curso, o commit cancelado entra na
+comparação seguinte, e nenhuma mudança fica sem medida. Ler os runs pede `permissions: actions:
+read` no workflow do app; sem ela, a base é o commit anterior. A tabela sai no resumo do run, e as
 rodadas cruas num artefato. `modo: aa` mede o ruído, e vale rodar uma vez quando as cenas mudam.
+
+Uma bancada com muitas cenas cabe em menos tempo dividida em grupos, um job paralelo por grupo:
+
+```yaml
+    with:
+      runner: colabhd-franca
+      grupos: '["tocar,tocar-390", "playhead,playhead-390", "clipe,clipe-390,_parada"]'
+      prazo: 4
+```
+
+Cada job alterna a base e a cabeça na mesma máquina, como a bancada inteira, e julga as cenas do
+grupo dele. A janela parada se mede no grupo que traz `_parada`, e o A/A do app usa os mesmos
+grupos, para o ruído guardado ser o da mesma divisão.
 
 ### O histórico no portal
 

@@ -212,6 +212,32 @@ test('com o portal, a folga sai do ruído guardado, e o run chega com o token', 
   }
 });
 
+test('--cenas mede só as cenas pedidas, e a janela parada só entra com _parada na lista', { skip: falta }, async () => {
+  const app = repositorio('grupo');
+  // Uma segunda cena, para a escolha ter o que deixar de fora.
+  const arq = join(app, 'frontend', 'cenas.js');
+  writeFileSync(arq, readFileSync(arq, 'utf8').replace("vssh.desempenho.cenas([{", "vssh.desempenho.cenas([{ id: 'outra', nome: 'Outra cena', medidas: { n: { rotulo: 'n', unidade: 'contagem' } }, rodar: async () => ({ n: 1 }) }, {"));
+  git(app, 'commit', '-qam', 'duas cenas');
+  const so = await bancada('aa', app, '--cenas', 'conta');
+  assert.equal(so.codigo, 0, so.stdout + so.stderr);
+  assert.deepEqual([...new Set(so.json.linhas.map((l) => l.cena))], ['conta']);
+  const comParada = await bancada('aa', app, '--cenas', 'outra,_parada');
+  assert.equal(comParada.codigo, 0, comParada.stdout + comParada.stderr);
+  assert.deepEqual([...new Set(comParada.json.linhas.map((l) => l.cena))], ['outra', '_parada']);
+});
+
+test('a página que para de responder estoura o prazo da rodada, e a bancada sai com erro', { skip: falta }, async () => {
+  const app = repositorio('presa');
+  // A cena entra num laço sem fim: a página não responde mais nem ao CDP.
+  const arq = join(app, 'frontend', 'cenas.js');
+  writeFileSync(arq, readFileSync(arq, 'utf8').replace('const amostras = [];', 'const amostras = []; for (;;) {}'));
+  const t0 = Date.now();
+  const r = await bancada('comparar', app, '--base', 'HEAD', '--prazo', '0.25');
+  assert.equal(r.codigo, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /a rodada de cabeça passou de 0.25 min/);
+  assert.ok(Date.now() - t0 < 90000, `levou ${Date.now() - t0} ms`);
+});
+
 test('a cabeça igual à base não reprova', { skip: falta }, async () => {
   const app = repositorio('igual');
   const r = await bancada('comparar', app, '--base', 'HEAD');

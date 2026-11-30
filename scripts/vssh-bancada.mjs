@@ -13,6 +13,7 @@
 //   --tolerancia <x>    a fração que a cabeça pode passar da base; o padrão é 0,15
 //   --prazo <min>       o teto de uma rodada, em minutos; o padrão é 20
 //   --parada <s>        a janela parada depois das cenas, medida pelo CDP; o padrão é 10, e 0 a desliga
+//   --cenas <ids>       só estas cenas, separadas por vírgula; `_parada` na lista liga a janela parada
 //   --saida <arquivo>   o JSON com as rodadas cruas e o julgamento
 //   --portal <url>      o portal que guarda os runs e devolve o ruído (ou `VSSH_BANCADA_PORTAL`)
 //   --runner <nome>     o nome da máquina no histórico (ou `VSSH_BANCADA_RUNNER`); o padrão é `local`
@@ -45,6 +46,11 @@
 // move as duas. A folga é a que a medida declara, ou meio milissegundo num tempo. Uma medida
 // `informa` só aparece na tabela. Toda unidade é "maior é pior": um tempo, uma fração de quadros
 // perdidos, uma contagem de quadros perdidos.
+//
+// `--cenas` divide as cenas de um app entre jobs paralelos: cada job compara os dois lados nas
+// cenas dele, na mesma máquina e nas mesmas rodadas alternadas, e por isso a comparação de cada
+// cena vale como na lista inteira. Com `--cenas`, a janela parada só se mede quando `_parada` está
+// na lista, para que um grupo só a meça e os outros não paguem os segundos dela.
 //
 // Depois das cenas, a janela fica parada: metade de `--parada` para o que a última cena agendou
 // terminar, e então `--parada` segundos em que o CDP conta os layouts e o tempo de CPU da página.
@@ -109,7 +115,7 @@ const avisar = (texto) => process.stderr.write(`${texto}\n`);
 function argumentos(argv) {
   const [modo, ...resto] = argv;
   const r = {
-    modo, app: null, base: null, cabeca: null, ciclos: 2, cpu: 'calibrar', placa: 'software', tolerancia: 0.15, prazo: 20, parada: 10, saida: null,
+    modo, app: null, base: null, cabeca: null, ciclos: 2, cpu: 'calibrar', placa: 'software', tolerancia: 0.15, prazo: 20, parada: 10, cenas: null, saida: null,
     portal: process.env.VSSH_BANCADA_PORTAL || null, runner: process.env.VSSH_BANCADA_RUNNER || 'local',
   };
   const valor = (i) => { if (resto[i + 1] === undefined) throw new Error(`${resto[i]} pede um valor`); return resto[i + 1]; };
@@ -123,6 +129,7 @@ function argumentos(argv) {
     else if (a === '--tolerancia') r.tolerancia = Number(valor(i++));
     else if (a === '--prazo') r.prazo = Number(valor(i++));
     else if (a === '--parada') r.parada = Number(valor(i++));
+    else if (a === '--cenas') r.cenas = valor(i++).split(',').map((x) => x.trim()).filter(Boolean);
     else if (a === '--saida') r.saida = valor(i++);
     else if (a === '--portal') r.portal = valor(i++);
     else if (a === '--runner') r.runner = valor(i++);
@@ -135,6 +142,13 @@ function argumentos(argv) {
   if (!(r.ciclos >= 1)) throw new Error('--ciclos é um inteiro de 1 para cima');
   if (r.cpu !== 'calibrar' && !(Number(r.cpu) >= 1)) throw new Error('--cpu é calibrar ou um multiplicador de 1 para cima');
   if (!(r.parada >= 0)) throw new Error('--parada é um número de segundos, de 0 para cima');
+  if (!(r.prazo > 0)) throw new Error('--prazo é um número de minutos, acima de 0');
+  if (r.cenas) {
+    if (!r.cenas.length) throw new Error('--cenas pede ao menos um id');
+    if (!r.cenas.includes('_parada')) r.parada = 0;
+    r.cenas = r.cenas.filter((x) => x !== '_parada');
+    if (!r.cenas.length) throw new Error('--cenas pede ao menos uma cena do app além de _parada');
+  }
   return r;
 }
 
@@ -241,12 +255,24 @@ async function prepararLado(nome, raiz) {
 // ─── Uma rodada ──────────────────────────────────────────────────────────────
 
 /**
- * Carrega a janela de um lado e pede as cenas a ela. A janela registra as cenas quando o código
- * dela roda, e um pedido que chega antes volta sem nenhuma: o pedido se repete por até 30 s. Com
- * as cenas feitas, a janela fica parada `paradaS` segundos, e a contagem entra no resultado como
- * mais uma cena.
+ * Carrega a janela de um lado e pede as cenas a ela (todas, ou as de `ids`). A janela registra as
+ * cenas quando o código dela roda, e um pedido que chega antes volta sem nenhuma: o pedido se
+ * repete por até 30 s. Com as cenas feitas, a janela fica parada `paradaS` segundos, e a contagem
+ * entra no resultado como mais uma cena.
+ *
+ * O prazo vale para a rodada inteira, inclusive para uma chamada ao CDP que não volta: uma página
+ * presa num laço não responde ao `Runtime.evaluate`, e sem a corrida a rodada esperaria por ela
+ * para sempre, sem nunca chegar à conferência do prazo.
  */
-async function rodada(pagina, lado, cpu, prazoMin, paradaS) {
+function rodada(pagina, lado, cpu, prazoMin, paradaS, ids) {
+  let relogio = null;
+  const estourou = new Promise((_, falhar) => {
+    relogio = setTimeout(() => falhar(new Error(`a rodada de ${lado.nome} passou de ${prazoMin} min (a página parou de responder ou as cenas não terminaram)`)), prazoMin * 60000);
+  });
+  return Promise.race([rodadaSemPrazo(pagina, lado, cpu, prazoMin, paradaS, ids), estourou]).finally(() => clearTimeout(relogio));
+}
+
+async function rodadaSemPrazo(pagina, lado, cpu, prazoMin, paradaS, ids) {
   await pagina.enviar('Page.navigate', { url: lado.url });
   const fimDaCarga = Date.now() + 30000;
   while (!(await pagina.avaliar("typeof carregar === 'function' && typeof pedirCenas === 'function'").catch(() => false))) {
@@ -263,7 +289,7 @@ async function rodada(pagina, lado, cpu, prazoMin, paradaS) {
     let visto = '';
     for (;;) {
       pedido++;
-      await pagina.avaliar(`pedirCenas(${pedido})`);
+      await pagina.avaliar(`pedirCenas(${pedido}, ${JSON.stringify(ids || null)})`);
       let b = null;
       while (!(b = await pagina.avaliar(`palco.bancada[${pedido}] || null`))?.resultado && !b?.erro) {
         if (Date.now() > fim) throw new Error(`a rodada de ${lado.nome} passou de ${prazoMin} min`);
@@ -498,7 +524,7 @@ async function medir(op, navegador) {
     for (const lado of [base, cabeca, cabeca, base]) {
       n++;
       avisar(`rodada ${n} de ${total}: ${lado.nome}`);
-      const r = await rodada(pagina, lado, cpu.multiplicador, op.prazo, op.parada);
+      const r = await rodada(pagina, lado, cpu.multiplicador, op.prazo, op.parada, op.cenas);
       if (!r.cenas.length) {
         if (lado === cabeca) throw new Error('a janela da cabeça não registrou nenhuma cena (vssh.desempenho.cenas)');
         resumir('Bancada do aparelho fraco', `A base \`${op.base}\` não registra cenas; não há o que comparar.\n`);
@@ -529,7 +555,8 @@ async function medir(op, navegador) {
     ? ` A folga de ${doHistorico} ${doHistorico === 1 ? 'medida' : 'medidas'} saiu do ruído de ${runsDoRuido} A/A guardados deste runner (${op.runner}), com a marca (A/A); a das outras é a que a cena declara.`
     : ' A folga é a que cada cena declara.';
   const nota = `Cada célula é a mediana das rodadas, ou o p95 das amostras de todas as rodadas juntas quando a cena devolve amostras; entre parênteses, cada rodada.${folgaTexto}${worker}`;
-  resumir(aa ? 'Bancada do aparelho fraco, A/A' : 'Bancada do aparelho fraco', `${cabecalho} ${nota}\n\n${tabela(linhas, aa)}\n`);
+  const grupo = op.cenas ? ` (${[...op.cenas, ...(op.parada > 0 ? ['_parada'] : [])].join(', ')})` : '';
+  resumir(`${aa ? 'Bancada do aparelho fraco, A/A' : 'Bancada do aparelho fraco'}${grupo}`, `${cabecalho} ${nota}\n\n${tabela(linhas, aa)}\n`);
   if (op.saida) {
     mkdirSync(dirname(resolve(op.saida)), { recursive: true });
     writeFileSync(op.saida, `${JSON.stringify({ modo: op.modo, base: aa ? null : op.base, cpu, placa, tolerancia: op.tolerancia, linhas,
