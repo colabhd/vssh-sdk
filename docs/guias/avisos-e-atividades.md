@@ -124,6 +124,13 @@ do painel do sino, e some quando você a encerra, sem rastro, a menos que peça 
 disso toca o `localStorage`: uma atividade que sobrevivesse ao processo que a declarou estaria
 mentindo sobre o estado do ambiente. Encerre sempre.
 
+Quando `feito` e `total` contam bytes, mande `unidade: 'bytes'` junto (`progresso: { feito, total,
+unidade: 'bytes' }`). O painel escreve a contagem em tamanho legível ("340 MB de 1,2 GB") e mede a
+vazão pelos relatos dos últimos segundos, com o tempo que falta ao lado ("12,4 MB/s, faltam 2
+min"). A vazão só muda quando chega um relato, então relate de novo a cada segundo ou dois mesmo
+quando o número não mudou: com a transferência parada, ela cai até "parado". Sem `unidade`, os números são itens e saem como vieram
+("3 de 12").
+
 ## A bandeja
 
 Um ícone ao lado do relógio, com tooltip, badge e menu, para o app que continua fazendo algo com
