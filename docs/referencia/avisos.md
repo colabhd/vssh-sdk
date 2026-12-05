@@ -72,10 +72,11 @@ No fio: `type: "toast"`.
 
 Uma condição que é verdade agora, na bandeja e no painel de atividades: um progresso, algo tocando.
 `item` leva `titulo`, `texto`, `formato` (`simples`, `progresso` ou `midia`), `progresso`
-(`{ feito, total }` ou `{ indeterminado: true }`) e `acoes`; a mesma `chave` atualiza no lugar,
-então relatar progresso não empilha linhas. O clique numa ação volta pelo evento `acaoDeAtividade`.
-A resposta é a chave completa, `app:<id>:<chave>`, que é a que o ambiente usa. Sem `item`, o mesmo
-fio encerra a atividade, como `encerrarAtividade`.
+(`{ feito, total }`, com `unidade: 'bytes'` para o painel mostrar tamanhos, vazão e o tempo que
+falta, ou `{ indeterminado: true }`) e `acoes`; a mesma `chave` atualiza no lugar, então relatar
+progresso não empilha linhas. O clique numa ação volta pelo evento `acaoDeAtividade`. A resposta é a
+chave completa, `app:<id>:<chave>`, que é a que o ambiente usa. Sem `item`, o mesmo fio encerra a
+atividade, como `encerrarAtividade`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
 Num hiperlink: vale.

@@ -223,11 +223,12 @@ def atividade(chave, item, env=None):
     não empilha vinte linhas no painel de quem está trabalhando.
 
     Campos do `item`: `titulo`, `texto`, `level`, `formato` (`simples` ou `progresso`),
-    `progresso` (`{feito, total}` ou `{indeterminado: True}`), `acoes` (`[{id, label}]`). Só
-    dados. O `at` é escrito aqui a cada chamada; uma atividade que fica minutos sem novidade
-    precisa de `manter_atividades_vivas()`, porque o coletor descarta o que passa ~60 s sem
-    renovar. É de propósito: um arquivo sobrevive a um `kill -9`, e sem prazo o primeiro
-    processo que morresse no meio pregaria "Sincronizando 3 de 12" no painel para sempre.
+    `progresso` (`{feito, total}`, com `unidade: 'bytes'` quando os números são bytes, ou
+    `{indeterminado: True}`), `acoes` (`[{id, label}]`). Só dados. O `at` é escrito aqui a cada
+    chamada; uma atividade que fica minutos sem novidade precisa de `manter_atividades_vivas()`,
+    porque o coletor descarta o que passa ~60 s sem renovar. É de propósito: um arquivo sobrevive
+    a um `kill -9`, e sem prazo o primeiro processo que morresse no meio pregaria "Sincronizando 3
+    de 12" no painel para sempre.
 
     Devolve `False`, sem levantar, quando não há onde escrever.
     """

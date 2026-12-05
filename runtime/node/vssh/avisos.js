@@ -186,11 +186,12 @@ function caminhoDaAtividade(chave, env = process.env) {
  * empilha vinte linhas no painel de quem está trabalhando.
  *
  * Campos do `item`: `titulo`, `texto`, `level`, `formato` (`simples|progresso`), `progresso`
- * (`{feito, total}` ou `{indeterminado: true}`), `acoes` (`[{id, label}]`). Só dados. O `at` é
- * escrito aqui a cada chamada; uma atividade que fica minutos sem novidade precisa de
- * `manterAtividadesVivas()`, porque o coletor descarta o que passa ~60 s sem renovar. É de
- * propósito: um arquivo sobrevive a um `kill -9`, e sem prazo o primeiro processo que morresse no
- * meio pregaria "Sincronizando 3 de 12" no painel para sempre.
+ * (`{feito, total}`, com `unidade: 'bytes'` quando os números são bytes, ou
+ * `{indeterminado: true}`), `acoes` (`[{id, label}]`). Só dados. O `at` é escrito aqui a cada
+ * chamada; uma atividade que fica minutos sem novidade precisa de `manterAtividadesVivas()`,
+ * porque o coletor descarta o que passa ~60 s sem renovar. É de propósito: um arquivo sobrevive a
+ * um `kill -9`, e sem prazo o primeiro processo que morresse no meio pregaria "Sincronizando 3 de
+ * 12" no painel para sempre.
  *
  * Devolve `false`, sem lançar, quando não há onde escrever.
  */

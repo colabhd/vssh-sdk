@@ -2,7 +2,7 @@
   "shellVersion": "5.0.0-rc0",
   "artifacts": {
     "api/abi.json": {
-      "sha256": "ab8f1ee0464aa512d8982cdea8b2a1381990ba04db4f68f89afae76855a9244d"
+      "sha256": "e417bb5d8be31673a8b0cdd7ebeb939162ea3ad060de93c04c6a320b1dbb5876"
     },
     "api/afericao/ancora.json": {
       "sha256": "b1ad85acb8a1bc75ae2022539be87ab960d8290ea5a56166068d7d0c64b56b3e"
@@ -89,10 +89,10 @@
       "sha256": "159ad0e2676ceeff30b0d787ed0441213901f7642cf3a549778f5b9422b71593"
     },
     "api/vssh.d.ts": {
-      "sha256": "71a4bef7cad9cdae7d46b4d7d5a28d780850acd3687f20a0983b05c5dc582333"
+      "sha256": "c81b3b2517db2c6812d7f114075bf30ebee73253f259b26c67e358f799b271d2"
     },
     "api/vssh.js": {
-      "sha256": "20b07b7ceda5636e6855eb68e5eec6983b8fe8e54bf73b2c0f8c9a6ec662f586"
+      "sha256": "424a9d7e873e13cc370aedb68753b4c44030b4c75c2b9f9f98648f5dbf21a810"
     },
     "docs/referencia/README.md": {
       "sha256": "05d8565d48edd826106012beaabb388ed0c662477db3182ce10bd4a5cfd88c92"
@@ -116,7 +116,7 @@
       "sha256": "a68007548646d25a65652318406073ca8aff33f91352dfee907368c512d59a5d"
     },
     "docs/referencia/avisos.md": {
-      "sha256": "6b8835ecd4510fac63a90491858d16b5657ca832d77f6e32e2421c3d6d922e4f"
+      "sha256": "4db5ffcd09d31388e98652b63b4852ec45073f0816b3021e418e6003f287c2af"
     },
     "docs/referencia/configuracoes.md": {
       "sha256": "d80a542ea2cf872048888e66436ce29fc124e78bd309a4fe73a8d3f6582202d3"
@@ -167,7 +167,7 @@
       "sha256": "a6341e74c21a0c9a2709f117c6950ff41ec9f8d7ddeaa881dbb700efcf2a497f"
     },
     "runtime/node/vssh/avisos.js": {
-      "sha256": "92e3d6793dde0448acbbdabec42509e32848bad4833e7f37d1602b12ac9d2aa1"
+      "sha256": "cb1aaa08d643a1ea0bae24d4753e7e17058b5d22548f20c6a7d27c1c02b33138"
     },
     "runtime/node/vssh/banco.js": {
       "sha256": "0ac6caf01d426f905ccdb4df52bb3657e7cea46edb5c0cdb5116e1441e99dd90"
@@ -221,7 +221,7 @@
       "sha256": "aff23ac21b1d02f7d9f53656d2fec3e0300b4400739d318ccdd843c31e3fd1aa"
     },
     "runtime/python/vssh/avisos.py": {
-      "sha256": "301c25a8c86c3c61c4f062756fc971015e9e60a368f9723b2fd1fb1be52572db"
+      "sha256": "8a3d23193ed3ebcdea00231ec1cb1e1501f3c2a26b14fb843b870ecad316f792"
     },
     "runtime/python/vssh/banco.py": {
       "sha256": "7232a7587e907534f1504443ba1744fa46fe2b58b37a03057cf5477444370ffa"
