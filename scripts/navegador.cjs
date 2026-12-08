@@ -257,11 +257,26 @@ async function apagarPerfil(dir) {
   }
 }
 
+/** O tempo ocupado e o total de cada núcleo, do `/proc/stat`. */
+function tempoDosNucleos() {
+  const r = new Map();
+  for (const linha of fs.readFileSync('/proc/stat', 'utf8').split('\n')) {
+    const m = /^cpu(\d+) (.*)$/.exec(linha);
+    if (!m) continue;
+    const v = m[2].trim().split(/\s+/).map(Number);
+    const total = v.reduce((a, b) => a + b, 0);
+    r.set(Number(m[1]), { ocupado: total - v[3] - (v[4] || 0), total });
+  }
+  return r;
+}
+
 /**
- * Os primeiros `n` núcleos da afinidade deste processo, pelo `taskset`: num contêiner, a afinidade
- * pode ser só uma parte dos núcleos da máquina.
+ * Os `n` núcleos menos ocupados da afinidade deste processo, medidos num segundo. Num nó de runners
+ * sem cpuset, vários jobs da bancada sobem ao mesmo tempo, e prender todos aos primeiros núcleos
+ * os poria na mesma fila; o sorteio desempata os núcleos igualmente livres, para dois jobs que
+ * medem no mesmo segundo não escolherem os mesmos.
  */
-function primeirosNucleos(n) {
+function nucleosLivres(n) {
   if (process.platform !== 'linux') throw new Error('prender o navegador a núcleos pede o Linux');
   const r = require('node:child_process').spawnSync('taskset', ['-pc', String(process.pid)], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`o taskset não respondeu a afinidade deste processo: ${r.error?.message || r.stderr}`);
@@ -270,7 +285,17 @@ function primeirosNucleos(n) {
     return Array.from({ length: b - a + 1 }, (_, i) => a + i);
   });
   if (lista.length < n) throw new Error(`este processo pode usar ${lista.length} núcleos, e o pedido foi de ${n}`);
-  return lista.slice(0, n);
+  const antes = tempoDosNucleos();
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+  const depois = tempoDosNucleos();
+  const uso = (c) => {
+    const a = antes.get(c), d = depois.get(c);
+    return a && d && d.total > a.total ? (d.ocupado - a.ocupado) / (d.total - a.total) : 1;
+  };
+  // Um núcleo com até 10% de uso conta como livre; entre os livres, a ordem é sorteada.
+  return lista.map((c) => ({ c, uso: Math.round(uso(c) * 10), sorte: Math.random() }))
+    .sort((x, y) => x.uso - y.uso || x.sorte - y.sorte)
+    .slice(0, n).map((x) => x.c).sort((a, b) => a - b);
 }
 
 /**
@@ -286,11 +311,11 @@ async function abrirNavegador({ timeoutMs = Number(process.env.VSSH_TEST_CHROME_
   if (!exe) throw new Error(motivoDoSkip());
   if (placa && !PLACAS[placa]) throw new Error(`placa desconhecida: ${placa} (software ou padrao)`);
   const args = placa ? PLACAS[placa](ARGS) : ARGS;
-  // `nucleos` prende o navegador inteiro, com os workers e o processo da placa, aos primeiros
-  // núcleos que este processo pode usar, como num aparelho de dois núcleos: o estrangulamento do CDP
+  // `nucleos` prende o navegador inteiro, com os workers e o processo da placa, aos núcleos menos
+  // ocupados que este processo pode usar, como num aparelho de dois núcleos: o estrangulamento do CDP
   // só alcança a thread da página, e um worker que disputa a CPU com os decodificadores só se vê
   // assim. O `taskset` troca de programa no mesmo processo, e o pid continua o do navegador.
-  const prender = nucleos ? ['taskset', '-c', primeirosNucleos(nucleos).join(',')] : [];
+  const prender = nucleos ? ['taskset', '-c', nucleosLivres(nucleos).join(',')] : [];
   const dirTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'vssh-cdp-'));
   const linha = [...prender, exe, ...args, `--user-data-dir=${dirTemp}`, 'about:blank'];
   const proc = spawn(linha[0], linha.slice(1), {

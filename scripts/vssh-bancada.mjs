@@ -10,7 +10,7 @@
 //   --ciclos <n>        ciclos de quatro rodadas (base, cabeça, cabeça, base); o padrão é 2
 //   --cpu calibrar|<n>  o multiplicador do estrangulamento da CPU pelo CDP; o padrão é calibrar
 //   --placa <perfil>    `software` (SwiftShader, o padrão, a placa de um runner) ou `padrao`
-//   --nucleos <n>       o navegador inteiro preso a `n` núcleos da máquina (Linux, pelo `taskset`)
+//   --nucleos <n>       o navegador inteiro preso aos `n` núcleos menos ocupados (Linux, pelo `taskset`)
 //   --tolerancia <x>    a fração que a cabeça pode passar da base; o padrão é 0,15
 //   --prazo <min>       o teto de uma rodada, em minutos; o padrão é 20
 //   --parada <s>        a janela parada depois das cenas, medida pelo CDP; o padrão é 10, e 0 a desliga

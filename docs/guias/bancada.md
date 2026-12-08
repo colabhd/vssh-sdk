@@ -155,7 +155,7 @@ de quem usa. Levar trabalho da página a um Worker sempre parece de graça no la
 Celeron de dois núcleos ele alivia a thread da janela, e a espera continua do mesmo tamanho.
 
 O que o laboratório consegue dar é a disputa pela CPU. `--nucleos 2` prende o navegador inteiro,
-com os Workers, aos dois primeiros núcleos que a bancada pode usar (Linux, pelo `taskset`), e um
+com os Workers, aos dois núcleos menos ocupados que a bancada pode usar (Linux, pelo `taskset`), e um
 Worker que só acompanha o ritmo quando tem um núcleo para ele aparece atrasado como no aparelho.
 No workflow reutilizável, a entrada é `nucleos: 2`. O ruído dessas rodadas é outro, e o histórico
 do A/A o guarda com o nome do runner seguido de `-2nucleos`.
