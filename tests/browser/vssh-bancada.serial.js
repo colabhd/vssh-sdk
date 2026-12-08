@@ -226,6 +226,20 @@ test('--cenas mede só as cenas pedidas, e a janela parada só entra com _parada
   assert.deepEqual([...new Set(comParada.json.linhas.map((l) => l.cena))], ['outra', '_parada']);
 });
 
+// O navegador preso a um núcleo: a cena lê quantos núcleos a página vê, e é um em cada rodada dos
+// dois lados.
+test('--nucleos prende o navegador, com a página e os Workers, aos núcleos pedidos', { skip: falta || (process.platform !== 'linux' ? 'o taskset é do Linux' : spawnSync('taskset', ['-V']).status !== 0 && 'sem o taskset') }, async () => {
+  const app = repositorio('nucleos');
+  const arq = join(app, 'frontend', 'cenas.js');
+  writeFileSync(arq, readFileSync(arq, 'utf8').replace("vssh.desempenho.cenas([{", "vssh.desempenho.cenas([{ id: 'nucleos', nome: 'Os núcleos', medidas: { n: { rotulo: 'núcleos', unidade: 'contagem', informa: true } }, rodar: async () => ({ n: navigator.hardwareConcurrency }) }, {"));
+  git(app, 'commit', '-qam', 'a cena dos núcleos');
+  const r = await bancada('aa', app, '--cenas', 'nucleos', '--nucleos', '1');
+  assert.equal(r.codigo, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /o navegador preso a 1 núcleo/);
+  const linha = r.json.linhas.find((l) => l.medida === 'n');
+  assert.deepEqual([...linha.base, ...linha.cabeca], [1, 1, 1, 1]);
+});
+
 test('a página que para de responder estoura o prazo da rodada, e a bancada sai com erro', { skip: falta }, async () => {
   const app = repositorio('presa');
   // A cena entra num laço sem fim: a página não responde mais nem ao CDP.

@@ -258,6 +258,22 @@ async function apagarPerfil(dir) {
 }
 
 /**
+ * Os primeiros `n` núcleos da afinidade deste processo, pelo `taskset`: num contêiner, a afinidade
+ * pode ser só uma parte dos núcleos da máquina.
+ */
+function primeirosNucleos(n) {
+  if (process.platform !== 'linux') throw new Error('prender o navegador a núcleos pede o Linux');
+  const r = require('node:child_process').spawnSync('taskset', ['-pc', String(process.pid)], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`o taskset não respondeu a afinidade deste processo: ${r.error?.message || r.stderr}`);
+  const lista = r.stdout.split(':').pop().trim().split(',').flatMap((faixa) => {
+    const [a, b = a] = faixa.split('-').map(Number);
+    return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  });
+  if (lista.length < n) throw new Error(`este processo pode usar ${lista.length} núcleos, e o pedido foi de ${n}`);
+  return lista.slice(0, n);
+}
+
+/**
  * Sobe um navegador headless. Lança se não houver nenhum instalado — quem quer pular em vez de
  * falhar deve checar `caminhoDoNavegador()` antes.
  *
@@ -265,14 +281,19 @@ async function apagarPerfil(dir) {
  * aperta é a que menos se controla: num runner compartilhado, com os arquivos de teste rodando em
  * paralelo, um Chrome frio pode levar mais que os 20 s que este número já foi.
  */
-async function abrirNavegador({ timeoutMs = Number(process.env.VSSH_TEST_CHROME_TIMEOUT) || 45000, placa = null } = {}) {
+async function abrirNavegador({ timeoutMs = Number(process.env.VSSH_TEST_CHROME_TIMEOUT) || 45000, placa = null, nucleos = null } = {}) {
   const exe = caminhoDoNavegador();
   if (!exe) throw new Error(motivoDoSkip());
   if (placa && !PLACAS[placa]) throw new Error(`placa desconhecida: ${placa} (software ou padrao)`);
   const args = placa ? PLACAS[placa](ARGS) : ARGS;
-
+  // `nucleos` prende o navegador inteiro, com os workers e o processo da placa, aos primeiros
+  // núcleos que este processo pode usar, como num aparelho de dois núcleos: o estrangulamento do CDP
+  // só alcança a thread da página, e um worker que disputa a CPU com os decodificadores só se vê
+  // assim. O `taskset` troca de programa no mesmo processo, e o pid continua o do navegador.
+  const prender = nucleos ? ['taskset', '-c', primeirosNucleos(nucleos).join(',')] : [];
   const dirTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'vssh-cdp-'));
-  const proc = spawn(exe, [...args, `--user-data-dir=${dirTemp}`, 'about:blank'], {
+  const linha = [...prender, exe, ...args, `--user-data-dir=${dirTemp}`, 'about:blank'];
+  const proc = spawn(linha[0], linha.slice(1), {
     stdio: ['ignore', 'ignore', 'pipe'],
   });
 

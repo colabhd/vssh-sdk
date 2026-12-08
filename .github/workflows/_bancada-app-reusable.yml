@@ -64,6 +64,10 @@ on:
         description: 'software (SwiftShader) ou padrao (a placa da máquina, quando há)'
         type: string
         default: 'software'
+      nucleos:
+        description: 'Prende o navegador a esse número de núcleos (o aparelho de dois núcleos); 0 não prende'
+        type: number
+        default: 0
       grupos:
         description: 'Os grupos de cenas, um job paralelo por grupo: uma lista em JSON de ids separados por vírgula; [""] é um job com todas'
         type: string
@@ -152,6 +156,7 @@ jobs:
           WORKFLOW_REF: ${{ github.workflow_ref }}
           RAMO: ${{ github.ref_name }}
           PLACA: ${{ inputs.placa }}
+          NUCLEOS: ${{ inputs.nucleos }}
           BASE_PEDIDA: ${{ inputs.base }}
           EVENTO: ${{ github.event_name }}
           DESTINO: ${{ github.base_ref }}
@@ -162,6 +167,7 @@ jobs:
         run: |
           OPCOES=(--ciclos "$CICLOS" --cpu "$CPU" --placa "$PLACA" --prazo "$PRAZO" --saida "$RUNNER_TEMP/bancada.json")
           if [ -n "$GRUPO" ]; then OPCOES+=(--cenas "$GRUPO"); fi
+          if [ "$NUCLEOS" -gt 0 ]; then OPCOES+=(--nucleos "$NUCLEOS"); fi
           if [ "$MODO" = aa ]; then
             node ../_tools/scripts/vssh-bancada.mjs aa "$APP_DIR" "${OPCOES[@]}"
             exit $?
