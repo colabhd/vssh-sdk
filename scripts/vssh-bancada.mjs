@@ -10,6 +10,7 @@
 //   --ciclos <n>        ciclos de quatro rodadas (base, cabeça, cabeça, base); o padrão é 2
 //   --cpu calibrar|<n>  o multiplicador do estrangulamento da CPU pelo CDP; o padrão é calibrar
 //   --placa <perfil>    `software` (SwiftShader, o padrão, a placa de um runner) ou `padrao`
+//   --nucleos <n>       o navegador inteiro preso a `n` núcleos da máquina (Linux, pelo `taskset`)
 //   --tolerancia <x>    a fração que a cabeça pode passar da base; o padrão é 0,15
 //   --prazo <min>       o teto de uma rodada, em minutos; o padrão é 20
 //   --parada <s>        a janela parada depois das cenas, medida pelo CDP; o padrão é 10, e 0 a desliga
@@ -115,7 +116,7 @@ const avisar = (texto) => process.stderr.write(`${texto}\n`);
 function argumentos(argv) {
   const [modo, ...resto] = argv;
   const r = {
-    modo, app: null, base: null, cabeca: null, ciclos: 2, cpu: 'calibrar', placa: 'software', tolerancia: 0.15, prazo: 20, parada: 10, cenas: null, saida: null,
+    modo, app: null, base: null, cabeca: null, ciclos: 2, cpu: 'calibrar', placa: 'software', nucleos: null, tolerancia: 0.15, prazo: 20, parada: 10, cenas: null, saida: null,
     portal: process.env.VSSH_BANCADA_PORTAL || null, runner: process.env.VSSH_BANCADA_RUNNER || 'local',
   };
   const valor = (i) => { if (resto[i + 1] === undefined) throw new Error(`${resto[i]} pede um valor`); return resto[i + 1]; };
@@ -126,6 +127,7 @@ function argumentos(argv) {
     else if (a === '--ciclos') r.ciclos = Number(valor(i++));
     else if (a === '--cpu') r.cpu = valor(i++);
     else if (a === '--placa') r.placa = valor(i++);
+    else if (a === '--nucleos') r.nucleos = Number(valor(i++));
     else if (a === '--tolerancia') r.tolerancia = Number(valor(i++));
     else if (a === '--prazo') r.prazo = Number(valor(i++));
     else if (a === '--parada') r.parada = Number(valor(i++));
@@ -141,6 +143,10 @@ function argumentos(argv) {
   if (modo === 'comparar' && !r.base) throw new Error('comparar pede --base <ref>');
   if (!(r.ciclos >= 1)) throw new Error('--ciclos é um inteiro de 1 para cima');
   if (r.cpu !== 'calibrar' && !(Number(r.cpu) >= 1)) throw new Error('--cpu é calibrar ou um multiplicador de 1 para cima');
+  if (r.nucleos !== null && !(Number.isInteger(r.nucleos) && r.nucleos >= 1)) throw new Error('--nucleos é um inteiro de 1 para cima');
+  // O ruído de uma medida com o navegador preso a poucos núcleos é outro, e o histórico do A/A o
+  // guarda à parte, como o de outra máquina.
+  if (r.nucleos) r.runner = `${r.runner}-${r.nucleos}nucleos`;
   if (!(r.parada >= 0)) throw new Error('--parada é um número de segundos, de 0 para cima');
   if (!(r.prazo > 0)) throw new Error('--prazo é um número de minutos, acima de 0');
   if (r.cenas) {
@@ -502,7 +508,7 @@ async function main() {
     process.exit(2);
   }, tetoMin * 60000).unref();
   if (!caminhoDoNavegador()) throw new Error('nenhum Chrome nesta máquina (VSSH_TEST_CHROME aponta um)');
-  const navegador = await abrirNavegador({ placa: op.placa });
+  const navegador = await abrirNavegador({ placa: op.placa, nucleos: op.nucleos });
   try {
     return await medir(op, navegador);
   } finally {
@@ -552,9 +558,10 @@ async function medir(op, navegador) {
   const cpuTexto = op.cpu === 'calibrar'
     ? `a CPU da página estrangulada ${cpu.multiplicador} vezes, que a leva de ${cpu.indiceSemEstrangular} a ${cpu.indice} (o Celeron de referência é 100)`
     : `a CPU da página estrangulada ${cpu.multiplicador} vezes`;
+  const nucleosTexto = op.nucleos ? `, o navegador preso a ${op.nucleos} ${op.nucleos === 1 ? 'núcleo' : 'núcleos'}` : '';
   const cabecalho = aa
-    ? `A pasta \`${relative(process.cwd(), app) || '.'}\` contra ela mesma, ${op.ciclos * 2} rodadas de cada lado, alternadas, com ${cpuTexto}, na placa ${placa}.`
-    : `Base \`${op.base}\` e cabeça \`${relative(process.cwd(), raizDaCabeca) || '.'}\`, ${op.ciclos * 2} rodadas de cada, alternadas, com ${cpuTexto}, na placa ${placa}.`;
+    ? `A pasta \`${relative(process.cwd(), app) || '.'}\` contra ela mesma, ${op.ciclos * 2} rodadas de cada lado, alternadas, com ${cpuTexto}${nucleosTexto}, na placa ${placa}.`
+    : `Base \`${op.base}\` e cabeça \`${relative(process.cwd(), raizDaCabeca) || '.'}\`, ${op.ciclos * 2} rodadas de cada, alternadas, com ${cpuTexto}${nucleosTexto}, na placa ${placa}.`;
   // O CDP recusa o estrangulamento num Worker ("only supported for pages"), e o que a janela manda a
   // um Worker roda aqui na velocidade da máquina: uma medida que espera por ele sai otimista, e
   // levar trabalho da página para um Worker parece de graça. A tabela diz quanto.
