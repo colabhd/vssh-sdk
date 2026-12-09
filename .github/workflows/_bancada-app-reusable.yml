@@ -194,6 +194,8 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: bancada-${{ inputs.modo }}-${{ strategy.job-index }}
+          # Um app que chama esta bancada duas vezes no mesmo run (em todos os núcleos e em dois)
+          # teria dois artefatos com o mesmo nome, e o segundo envio falharia.
+          name: bancada-${{ inputs.modo }}-${{ inputs.nucleos }}nucleos-${{ strategy.job-index }}
           path: ${{ runner.temp }}/bancada.json
           if-no-files-found: ignore
