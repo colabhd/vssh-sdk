@@ -182,7 +182,7 @@
       "sha256": "95a74ceee77e91e89999f67f09962ff6d64a10d877d95a4621cfa1bb11b13348"
     },
     "runtime/node/vssh/fila.js": {
-      "sha256": "3c86a673aed11119d92f6e5b7b075a44bb683c402444b74063c6537fed4e3174"
+      "sha256": "2fc33cfd7f10003b38636e0fa4257f50b06d7f5d8a2ed0fffd958cc3d374e665"
     },
     "runtime/node/vssh/gpu.js": {
       "sha256": "6643de6528771774c3bef5dbc4a08f30701a1d4db6db7951af565c24b8cded29"
@@ -206,7 +206,7 @@
       "sha256": "9df37deffffceb3fb4aee9ca77462cc2608c11720c1610316a428cdedf911295"
     },
     "runtime/node/vssh/trabalhos.js": {
-      "sha256": "52693a7927ae86c1bf90436d225f99c9cef3c47a536f8efb57019c070614d488"
+      "sha256": "1a4019f802d4e3fc2cfa90e50af24c0e48685b9eea37befa4afe8fda24540d6d"
     },
     "runtime/node/vssh/web.js": {
       "sha256": "4509b6e8b36401048ca6ace6606025cd3f96f3ed25f3aa91f26c1a84f2fd9421"
@@ -236,7 +236,7 @@
       "sha256": "c3c0933fa30de37c480d32bd8053505484822e501ed00b25d9b876149294d36a"
     },
     "runtime/python/vssh/fila.py": {
-      "sha256": "d5667bdab2c5551a87af308e6678a70e907c89ac9b4979270a7c8415193240b2"
+      "sha256": "2a5ed08288ca444c2e4465e6c5917fd80cb000f432d11f524467b0a1fea67cf2"
     },
     "runtime/python/vssh/gpu.py": {
       "sha256": "cac9d2600fe1b505847c5ff0b080cf10436b301a9cafc910e011d654789cc076"
@@ -254,7 +254,7 @@
       "sha256": "6882e26c554536e190a5d09b99ecb1ed49cd018f4b7cd48dbdf8a25caa61e7bb"
     },
     "runtime/python/vssh/trabalhos.py": {
-      "sha256": "b046e614f7733ba20aa168f2a97a12ac972f8a8d151c86c7c71c6a36958f9964"
+      "sha256": "29cec362fe83d121794e8238708f53f3d9a0b2dbbcd2e1293c47a10bd33f88be"
     },
     "runtime/python/vssh/web.py": {
       "sha256": "c23d0cf6490efbba52380ff4effb3298aca660dddba9edeb72398aab8adfb751"

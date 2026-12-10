@@ -14,7 +14,9 @@ vssh.trabalhos: um trabalho longo que o app acompanha, na estação ou na fila, 
 
 `ao_evento(evento, registro)` recebe:
 
-    estado      o trabalho mudou de estado (enviando, enviado, na_fila, rodando)
+    estado      o trabalho mudou de estado (enviando, enviado, na_fila, rodando), com a hora da
+                mudança em `estadoDesde`; na fila, enquanto as entradas sobem, também a cada
+                segundo, com `envio` (`nome`, `enviados`, `total`, `bytesPorS`)
     progresso   o trabalho informou um progresso novo (`vssh.progresso`)
     linha       uma linha do stdout que não é de progresso, sem o `\\n`: o protocolo do próprio app
     saida       na fila, com `saidasAoVivo` no pedido: uma saída que subiu com o job rodando, em
@@ -172,6 +174,8 @@ class Trabalho:
 
     def _mudar(self, evento, **campos):
         with self._tranca:
+            if 'estado' in campos and campos['estado'] != self._reg.get('estado'):
+                campos['estadoDesde'] = _agora_ms()
             self._reg.update(campos)
             registro = dict(self._reg)
             _gravar(registro, self._env)
@@ -244,8 +248,10 @@ def _registrar(chave, onde, titulo, env, **extra):
         vivo = _em_curso.get(chave)
         if vivo is not None and not vivo._fim.is_set():
             raise ValueError('já há um trabalho em curso com a chave %s' % chave)
+    agora = _agora_ms()
     return dict({'chave': chave, 'titulo': titulo or chave, 'onde': onde, 'estado': 'enviando' if onde == 'fila' else 'rodando',
-                 'progresso': None, 'motivo': None, 'codigo': None, 'criadoEm': _agora_ms(), 'terminadoEm': None}, **extra)
+                 'progresso': None, 'motivo': None, 'codigo': None, 'criadoEm': agora, 'estadoDesde': agora,
+                 'terminadoEm': None}, **extra)
 
 
 # ── Na estação ────────────────────────────────────────────────────────────────
@@ -550,7 +556,7 @@ def na_fila(chave, pedido, titulo=None, ao_evento=None, linhas=False, env=None):
     # thread calada, e o trabalho ficaria no último estado para sempre, sem motivo na tela.
     def submeter():
         try:
-            ident = fila.submeter(pedido, env=env)
+            ident = fila.submeter(pedido, ao_progresso=_contar_envio(t, pedido), env=env)
         except fila.ErroDaFila as e:
             t._terminar('falhou', motivo=e.mensagem, codigo=None)
             return
@@ -564,6 +570,28 @@ def na_fila(chave, pedido, titulo=None, ao_evento=None, linhas=False, env=None):
 
     threading.Thread(target=submeter, name='vssh-trabalho-%s' % chave, daemon=True).start()
     return t
+
+
+def _contar_envio(t, pedido):
+    """O envio das entradas no registro, em `envio`: `enviados` e `total` somam todas as entradas,
+    `nome` é a que está subindo, e `bytesPorS` é a média desde o primeiro byte."""
+    try:
+        tamanhos = {nome: os.path.getsize(caminho) for nome, caminho in fila._entradas_de(pedido)}
+    except (fila.ErroDaFila, OSError):
+        return None
+    feitos, inicio = {}, time.monotonic()
+
+    def ao_progresso(p):
+        nome = p.get('nome')
+        if nome not in tamanhos:
+            return
+        feitos[nome] = p['bytes'] if p.get('fase') == 'entrada' else p.get('enviados', 0)
+        enviados = sum(feitos.values())
+        segundos = time.monotonic() - inicio
+        t._mudar('estado', envio={'nome': nome, 'enviados': enviados, 'total': sum(tamanhos.values()),
+                                  'bytesPorS': round(enviados / segundos) if segundos > 0 else None})
+
+    return ao_progresso
 
 
 def _seguir(t, linhas, env):

@@ -181,10 +181,45 @@ def _entradas_de(trabalho):
     return pares
 
 
-def _subir(url, caminho, ao_progresso=None):
+class _Contado:
+    """O arquivo que sobe, contando os bytes que o `http.client` lê dele para o socket."""
+
+    def __init__(self, f, ao_ler):
+        self._f, self._ao_ler = f, ao_ler
+
+    def read(self, n=-1):
+        bloco = self._f.read(n)
+        if bloco:
+            self._ao_ler(len(bloco))
+        return bloco
+
+
+def _avisar(ao_progresso, evento):
+    if ao_progresso:
+        try:
+            ao_progresso(evento)
+        except Exception as e:  # o app que ouve não derruba o envio
+            print('[vssh.fila] ao_progresso falhou: %s' % e)
+
+
+def _subir(url, caminho, ao_progresso=None, nome=None):
+    """Sobe uma entrada. Com `ao_progresso`, avisa `{'fase': 'enviando', 'nome', 'arquivo',
+    'enviados', 'total'}` no máximo uma vez por segundo enquanto os bytes saem, e `{'fase':
+    'entrada', 'nome', 'arquivo', 'bytes'}` quando o S3 aceita o arquivo."""
     tamanho = os.path.getsize(caminho)
+    nome = nome or os.path.basename(caminho)
+    conta = {'enviados': 0, 'aviso': time.monotonic()}
+
+    def ao_ler(n):
+        conta['enviados'] += n
+        agora = time.monotonic()
+        if agora - conta['aviso'] >= 1.0:
+            conta['aviso'] = agora
+            _avisar(ao_progresso, {'fase': 'enviando', 'nome': nome, 'arquivo': caminho,
+                                   'enviados': conta['enviados'], 'total': tamanho})
+
     with open(caminho, 'rb') as f:
-        req = urllib.request.Request(url, data=f, method='PUT',
+        req = urllib.request.Request(url, data=_Contado(f, ao_ler) if ao_progresso else f, method='PUT',
                                      headers={'Content-Length': str(tamanho), 'Content-Type': 'application/octet-stream'})
         try:
             with urllib.request.urlopen(req, timeout=_TEMPO_HTTP) as r:
@@ -196,8 +231,7 @@ def _subir(url, caminho, ao_progresso=None):
             raise ErroDaFila(0, 'o S3 não respondeu ao subir %s: %s' % (caminho, e.reason))
         except _QUEDA as e:
             raise ErroDaFila(0, 'o S3 não respondeu ao subir %s: %s' % (caminho, _porque(e)))
-    if ao_progresso:
-        ao_progresso({'fase': 'entrada', 'arquivo': caminho, 'bytes': tamanho})
+    _avisar(ao_progresso, {'fase': 'entrada', 'nome': nome, 'arquivo': caminho, 'bytes': tamanho})
 
 
 def submeter(trabalho, ao_progresso=None, env=None):
@@ -224,7 +258,7 @@ def submeter(trabalho, ao_progresso=None, env=None):
         for nome, caminho in pares:
             if teto and os.path.getsize(caminho) > teto:
                 raise ErroDaFila(413, 'a entrada %s passa do teto de %d bytes' % (caminho, teto))
-            _subir(urls[nome], caminho, ao_progresso)
+            _subir(urls[nome], caminho, ao_progresso, nome)
         _pedir('POST', '/jobs/%s/iniciar' % ident, env=env)
     except ErroDaFila:
         # O que ficou declarado não pode contar na cota de quem nem chegou a submeter.

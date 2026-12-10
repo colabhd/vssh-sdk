@@ -10,7 +10,9 @@
 //   await t.esperar();   // o registro final
 //   t.cancelar();
 //
-// `aoEvento(evento, registro)` recebe `estado`, `progresso`, `linha` (o stdout que não é progresso,
+// `aoEvento(evento, registro)` recebe `estado` (com a hora da mudança em `estadoDesde`; na fila,
+// enquanto as entradas sobem, também a cada segundo, com `envio`: `nome`, `enviados`, `total` e
+// `bytesPorS`), `progresso`, `linha` (o stdout que não é progresso,
 // com o texto em `registro.linha`), `saida` (na fila, com `saidasAoVivo` no pedido: uma saída que
 // subiu com o job rodando, em `registro.saida`, com `nome` e `tamanho`) e `fim` (concluido, falhou
 // ou cancelado, com `motivo` e `codigo`). Cada saída chega uma vez por acompanhamento; depois de um
@@ -121,6 +123,7 @@ class Trabalho {
   }
 
   _mudar(evento, campos) {
+    if ('estado' in campos && campos.estado !== this._reg.estado) campos = { ...campos, estadoDesde: Date.now() };
     Object.assign(this._reg, campos);
     const registro = { ...this._reg };
     gravar(registro, this._env);
@@ -164,9 +167,10 @@ function registrar(chave, onde, titulo, extra) {
   }
   const vivo = emCurso.get(chave);
   if (vivo && !vivo._terminado) throw new Error(`já há um trabalho em curso com a chave ${chave}`);
+  const agora = Date.now();
   return {
     chave, titulo: titulo || chave, onde, estado: onde === 'fila' ? 'enviando' : 'rodando',
-    progresso: null, motivo: null, codigo: null, criadoEm: Date.now(), terminadoEm: null, ...extra,
+    progresso: null, motivo: null, codigo: null, criadoEm: agora, estadoDesde: agora, terminadoEm: null, ...extra,
   };
 }
 
@@ -409,12 +413,35 @@ function naFila(chave, pedido, opcoes = {}) {
   t._mudar('estado', {});
   (async () => {
     let id;
-    try { id = await fila.submeter(pedido, undefined, env); } catch (e) { t._terminar('falhou', e.mensagem || e.message); return; }
+    try { id = await fila.submeter(pedido, contarEnvio(t, pedido), env); } catch (e) { t._terminar('falhou', e.mensagem || e.message); return; }
     t._mudar('estado', { job: id, estado: 'enviado' });
     if (t._cancelado) t.cancelar();
     await seguir(t, !!opcoes.linhas, env);
   })();
   return t;
+}
+
+/**
+ * O envio das entradas no registro, em `envio`: `enviados` e `total` somam todas as entradas, `nome`
+ * é a que está subindo, e `bytesPorS` é a média desde o primeiro byte.
+ */
+function contarEnvio(t, pedido) {
+  let tamanhos;
+  try {
+    const bruto = pedido.entradas || {};
+    const pares = Array.isArray(bruto) ? bruto.map((c) => [path.basename(c), c]) : Object.entries(bruto);
+    tamanhos = Object.fromEntries(pares.map(([nome, caminho]) => [nome, fs.statSync(caminho).size]));
+  } catch { return undefined; }
+  const feitos = {};
+  const inicio = Date.now();
+  const total = Object.values(tamanhos).reduce((a, b) => a + b, 0);
+  return (p) => {
+    if (!(p.nome in tamanhos)) return;
+    feitos[p.nome] = p.fase === 'entrada' ? p.bytes : (p.enviados || 0);
+    const enviados = Object.values(feitos).reduce((a, b) => a + b, 0);
+    const segundos = (Date.now() - inicio) / 1000;
+    t._mudar('estado', { envio: { nome: p.nome, enviados, total, bytesPorS: segundos > 0 ? Math.round(enviados / segundos) : null } });
+  };
 }
 
 async function seguir(t, linhas, env) {

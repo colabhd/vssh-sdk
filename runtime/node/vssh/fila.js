@@ -107,9 +107,21 @@ function entradasDe(trabalho) {
   return pares;
 }
 
-function subir(url, caminho) {
+function avisar(aoProgresso, evento) {
+  if (!aoProgresso) return;
+  try { aoProgresso(evento); } catch (e) { console.warn(`[vssh.fila] aoProgresso falhou: ${e.message}`); }
+}
+
+/**
+ * Sobe uma entrada. Com `aoProgresso`, avisa `{ fase: 'enviando', nome, arquivo, enviados, total }`
+ * no máximo uma vez por segundo enquanto os bytes saem, e `{ fase: 'entrada', nome, arquivo, bytes }`
+ * quando o S3 aceita o arquivo.
+ */
+function subir(url, caminho, aoProgresso, nome = path.basename(caminho)) {
   const tamanho = fs.statSync(caminho).size;
   const u = new URL(url);
+  let enviados = 0;
+  let aviso = Date.now();
   return new Promise((resolve, reject) => {
     const req = modulo(u.href).request(u, {
       method: 'PUT', timeout: TEMPOS.http,
@@ -122,7 +134,16 @@ function subir(url, caminho) {
     });
     req.on('timeout', () => req.destroy(new Error(`nenhum byte em ${TEMPOS.http / 1000} s`)));
     req.on('error', (e) => reject(new ErroDaFila(0, `o S3 não respondeu ao subir ${caminho}: ${e.message}`)));
-    fs.createReadStream(caminho).on('error', reject).pipe(req);
+    const leitura = fs.createReadStream(caminho).on('error', reject);
+    if (aoProgresso) {
+      leitura.on('data', (bloco) => {
+        enviados += bloco.length;
+        if (Date.now() - aviso < 1000) return;
+        aviso = Date.now();
+        avisar(aoProgresso, { fase: 'enviando', nome, arquivo: caminho, enviados, total: tamanho });
+      });
+    }
+    leitura.pipe(req);
   });
 }
 
@@ -145,8 +166,8 @@ async function submeter(trabalho, aoProgresso, env = process.env) {
       if (decl.maxEntradaBytes && fs.statSync(caminho).size > decl.maxEntradaBytes) {
         throw new ErroDaFila(413, `a entrada ${caminho} passa do teto de ${decl.maxEntradaBytes} bytes`);
       }
-      const bytes = await subir(urls[nome], caminho);
-      if (aoProgresso) { try { aoProgresso({ fase: 'entrada', arquivo: caminho, bytes }); } catch { /* do app */ } }
+      const bytes = await subir(urls[nome], caminho, aoProgresso, nome);
+      avisar(aoProgresso, { fase: 'entrada', nome, arquivo: caminho, bytes });
     }
     await pedir('POST', `/jobs/${decl.id}/iniciar`, { env });
   } catch (e) {
