@@ -1334,13 +1334,14 @@ seletor que o navegador não aceita.
 
 ### `window.permissoes`
 
-`array` de `string`, opcional, cada item um de `"microfone"`.
+`array` de `string`, opcional, cada item um de `"microfone"`, `"camera"`.
 
 O que o quadro do app pode pedir ao navegador além da área de transferência e da tela cheia, que
 todo app tem. `microfone` deixa a janela chamar `getUserMedia({ audio })`, para gravar uma nota de
-voz: na origem do shell o microfone já valeria, e é na origem própria do app, no cliente de desktop,
-que ele precisa da declaração. O navegador ainda pergunta à pessoa antes de abrir o microfone; a
-declaração só deixa o quadro perguntar. Um nome fora da lista é recusado aqui, e o shell o descarta.
+voz, e `camera` deixa chamar `getUserMedia({ video })`, para gravar a câmera: na origem do shell os
+dois já valeriam, e é na origem própria do app, no cliente de desktop, que eles precisam da
+declaração. O navegador ainda pergunta à pessoa antes de abrir cada um; a declaração só deixa o
+quadro perguntar. Um nome fora da lista é recusado aqui, e o shell o descarta.
 
 ### `window.icone`
 

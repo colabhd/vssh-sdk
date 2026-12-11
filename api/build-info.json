@@ -86,7 +86,7 @@
       "sha256": "43e440ec551e92f28376acdecdf1b285362a85f5b4afddfb028fef2213929862"
     },
     "api/vssh-app.schema.json": {
-      "sha256": "159ad0e2676ceeff30b0d787ed0441213901f7642cf3a549778f5b9422b71593"
+      "sha256": "c30e8ee6c0d4408eaf93ce09cbb293ae628430d150ce9181482727a9ecfd4a63"
     },
     "api/vssh.d.ts": {
       "sha256": "c81b3b2517db2c6812d7f114075bf30ebee73253f259b26c67e358f799b271d2"
@@ -143,7 +143,7 @@
       "sha256": "0efb25322947bb431cce0971cecde89d83ae760c7b3a05fab9b03307451e5cd4"
     },
     "docs/referencia/manifesto.md": {
-      "sha256": "cfd3364c45d8844f93d462de7e774398d4f300848cc6126f44d539507145f1d8"
+      "sha256": "ff5d8f51aef28662ed7465623616de1ddc87f82f4222ea7791cd1d2e29aa4e0f"
     },
     "docs/referencia/midia.md": {
       "sha256": "97c1bd04f2b70355c93d668872c2547395b4450df48bb5352ea99a1183d3f6d9"
