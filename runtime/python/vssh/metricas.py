@@ -44,7 +44,10 @@ import os
 import threading
 import time
 import traceback
+import urllib.error
 import urllib.request
+
+from . import app as _app
 
 __all__ = ['disponivel', 'contar', 'duracao', 'cronometro', 'relatar_erro', 'enviar']
 
@@ -169,7 +172,7 @@ def relatar_erro(erro, tipo=None):
         pass
 
 
-def _postar(rota, corpo, env=None):
+def _postar(rota, corpo, env=None, de_novo=True):
     cred = _credencial(env)
     if not cred:
         return False
@@ -182,6 +185,11 @@ def _postar(rota, corpo, env=None):
         with urllib.request.urlopen(req, timeout=_TEMPO_HTTP) as r:
             r.read()
         return True
+    except urllib.error.HTTPError as e:
+        # A credencial revogada por um start que não substituiu este processo: a nova está no `env`.
+        if e.code == 401 and de_novo and _app.reler_credencial(env):
+            return _postar(rota, corpo, env, de_novo=False)
+        return False
     except Exception:
         return False
 

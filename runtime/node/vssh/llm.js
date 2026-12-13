@@ -33,6 +33,7 @@
 
 const http = require('node:http');
 const https = require('node:https');
+const { relerCredencial } = require('./app.js');
 
 const AGENTE = 'vssh-sdk-llm/node';
 
@@ -72,7 +73,16 @@ function _erroDaResposta(status, texto, cabecalhos) {
  * Abre o pedido e resolve com a resposta HTTP, sem ler o corpo. Um `corpo` em Buffer vai como veio,
  * com o `tipo` dado; um objeto vai em JSON.
  */
-function _pedir(metodo, verbo, corpo, { env = process.env, signal } = {}, tipo = 'application/json') {
+// Um 401 relê a credencial do `env` do app (`app.relerCredencial`), e com uma credencial nova o
+// pedido vai mais uma vez.
+async function _pedir(metodo, verbo, corpo, opcoes = {}, tipo = 'application/json') {
+  const res = await _pedirUmaVez(metodo, verbo, corpo, opcoes, tipo);
+  if (res.statusCode !== 401 || !relerCredencial(opcoes.env || process.env)) return res;
+  res.resume();
+  return _pedirUmaVez(metodo, verbo, corpo, opcoes, tipo);
+}
+
+function _pedirUmaVez(metodo, verbo, corpo, { env = process.env, signal } = {}, tipo = 'application/json') {
   const cred = credencial(env);
   if (!cred) return Promise.reject(new ErroDoLlm('sem_escopo', disponivel(env).motivo, 0));
   const dados = corpo === undefined ? null : Buffer.isBuffer(corpo) ? corpo : Buffer.from(JSON.stringify(corpo), 'utf8');

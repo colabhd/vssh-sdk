@@ -28,6 +28,7 @@
 
 const http = require('node:http');
 const https = require('node:https');
+const { relerCredencial } = require('./app.js');
 
 const INTERVALO_MS = 10_000;
 const TEMPO_HTTP_MS = 10_000;
@@ -106,7 +107,7 @@ function relatarErro(erro, tipo = 'erro') {
   } catch { /* publicar não lança */ }
 }
 
-function postar(rota, corpo, env) {
+function postar(rota, corpo, env, deNovo = true) {
   const cred = credencial(env);
   if (!cred) return Promise.resolve(false);
   let dados, u;
@@ -126,7 +127,14 @@ function postar(rota, corpo, env) {
       timeout: TEMPO_HTTP_MS,
     }, (res) => {
       res.resume();
-      res.on('end', () => resolve(res.statusCode >= 200 && res.statusCode < 300));
+      res.on('end', () => {
+        // A credencial revogada por um start que não substituiu este processo: a nova está no `env`.
+        if (res.statusCode === 401 && deNovo && relerCredencial(env || process.env)) {
+          resolve(postar(rota, corpo, env, false));
+          return;
+        }
+        resolve(res.statusCode >= 200 && res.statusCode < 300);
+      });
     });
     req.on('timeout', () => req.destroy(new Error('o portal não respondeu a tempo')));
     req.on('error', () => resolve(false));

@@ -40,6 +40,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import app as _app
+
 AGENTE = 'vssh-sdk-llm/python'
 TEMPO_HTTP_S = 300
 
@@ -81,7 +83,7 @@ def _erro(status, texto, depois):
                      status, depois_de)
 
 
-def _abrir(metodo, verbo, corpo=None, env=None, timeout=TEMPO_HTTP_S, tipo='application/json'):
+def _abrir(metodo, verbo, corpo=None, env=None, timeout=TEMPO_HTTP_S, tipo='application/json', de_novo=True):
     cred = _credencial(env)
     if not cred:
         raise ErroDoLlm('sem_escopo', disponivel(env)['motivo'])
@@ -97,6 +99,9 @@ def _abrir(metodo, verbo, corpo=None, env=None, timeout=TEMPO_HTTP_S, tipo='appl
     try:
         return urllib.request.urlopen(req, timeout=timeout)
     except urllib.error.HTTPError as e:
+        # A credencial revogada por um start que não substituiu este processo: a nova está no `env`.
+        if e.code == 401 and de_novo and _app.reler_credencial(env):
+            return _abrir(metodo, verbo, corpo, env, timeout, tipo, de_novo=False)
         raise _erro(e.code, e.read().decode('utf-8', 'replace'), e.headers.get('Retry-After')) from None
 
 

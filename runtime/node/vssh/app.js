@@ -70,4 +70,38 @@ function dados(env = process.env) {
   return path.join(env.HOME || os.homedir(), '.vssh-apps', ident(env), 'data');
 }
 
-module.exports = { ident, dados, raiz, manifesto, versao };
+/** O `env` que o portal escreve a cada start, na pasta de estado do app. */
+function arquivoEnv(env) {
+  if (env.VSSH_APP_DATA_DIR) return path.join(path.dirname(path.normalize(env.VSSH_APP_DATA_DIR)), 'env');
+  if (env.VSSH_APP_ID && env.HOME) return path.join(env.HOME, '.vssh-apps', env.VSSH_APP_ID, 'env');
+  return null;
+}
+
+/**
+ * Relê a credencial do portal (`VSSH_PORTAL_URL` e `VSSH_PORTAL_TOKEN`) do `env` do app e a põe em
+ * `env`. Devolve `true` quando o token mudou.
+ *
+ * Cada start do portal emite uma credencial nova, revoga a anterior e a grava no `env`, e um start
+ * que encontra o backend de pé não o substitui. Esse backend fica com a credencial revogada no
+ * ambiente do processo, e a fila, as métricas e o LLM a recebem de volta com 401. Quem recebe o 401
+ * chama esta função, e com a credencial nova tenta mais uma vez.
+ */
+function relerCredencial(env = process.env) {
+  const arquivo = arquivoEnv(env);
+  if (!arquivo) return false;
+  let texto;
+  try { texto = fs.readFileSync(arquivo, 'utf8'); } catch { return false; }
+  const valores = {};
+  for (const linha of texto.split('\n')) {
+    const i = linha.indexOf('=');
+    const chave = i > 0 ? linha.slice(0, i) : '';
+    if (chave === 'VSSH_PORTAL_URL' || chave === 'VSSH_PORTAL_TOKEN') valores[chave] = linha.slice(i + 1);
+  }
+  const token = valores.VSSH_PORTAL_TOKEN;
+  if (!token || token === env.VSSH_PORTAL_TOKEN) return false;
+  env.VSSH_PORTAL_TOKEN = token;
+  if (valores.VSSH_PORTAL_URL) env.VSSH_PORTAL_URL = valores.VSSH_PORTAL_URL;
+  return true;
+}
+
+module.exports = { ident, dados, raiz, manifesto, versao, relerCredencial };

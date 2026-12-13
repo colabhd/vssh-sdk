@@ -27,6 +27,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const https = require('node:https');
+const { relerCredencial } = require('./app.js');
 
 // Os tempos são de silêncio no socket, e não de duração: um envio de gigabytes anda enquanto os
 // bytes andam, e para quando o outro lado fica mudo por esse tanto. O SSE do portal manda um
@@ -51,7 +52,16 @@ function modulo(url) { return url.startsWith('https:') ? https : http; }
 // bots dele julga pelo User-Agent. O Node não manda nenhum, e passa; o nome diz no log quem chamou.
 const AGENTE = 'vssh-sdk-fila/node';
 
-function pedir(metodo, rota, { corpo, env, stream = false } = {}) {
+// Um 401 relê a credencial do `env` do app (`app.relerCredencial`), e com uma credencial nova o
+// pedido vai mais uma vez.
+function pedir(metodo, rota, opcoes = {}) {
+  return pedirUmaVez(metodo, rota, opcoes).catch((e) => {
+    if (e.status !== 401 || !relerCredencial(opcoes.env || process.env)) throw e;
+    return pedirUmaVez(metodo, rota, opcoes);
+  });
+}
+
+function pedirUmaVez(metodo, rota, { corpo, env, stream = false } = {}) {
   const cred = credencial(env);
   if (!cred) return Promise.reject(new ErroDaFila(0, 'o app não tem credencial da fila: declare recursos.fila no manifesto e reinicie o app'));
   const dados = corpo === undefined ? null : Buffer.from(JSON.stringify(corpo), 'utf8');

@@ -63,6 +63,8 @@ import time
 import urllib.error
 import urllib.request
 
+from . import app as _app
+
 __all__ = ['ErroDaFila', 'disponivel', 'submeter', 'estado', 'acompanhar', 'log', 'cancelar', 'remover', 'baixar', 'listar',
            'pedir_vez_de_baixar', 'bater_vez_de_baixar', 'soltar_vez_de_baixar']
 
@@ -109,6 +111,17 @@ _AGENTE = 'vssh-sdk-fila/python'
 
 
 def _pedir(metodo, rota, corpo=None, env=None, stream=False):
+    """Um pedido ao portal. Um 401 relê a credencial do `env` do app (`app.reler_credencial`), e
+    com uma credencial nova o pedido vai mais uma vez."""
+    try:
+        return _pedir_uma_vez(metodo, rota, corpo, env, stream)
+    except ErroDaFila as e:
+        if e.status != 401 or not _app.reler_credencial(env):
+            raise
+    return _pedir_uma_vez(metodo, rota, corpo, env, stream)
+
+
+def _pedir_uma_vez(metodo, rota, corpo=None, env=None, stream=False):
     cred = _credencial(env)
     if not cred:
         raise ErroDaFila(0, 'o app não tem credencial da fila: declare recursos.fila no manifesto e reinicie o app')

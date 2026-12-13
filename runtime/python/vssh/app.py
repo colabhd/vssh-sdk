@@ -11,7 +11,7 @@ import json
 import os
 import sys
 
-__all__ = ['ident', 'dados', 'raiz', 'manifesto', 'versao']
+__all__ = ['ident', 'dados', 'raiz', 'manifesto', 'versao', 'reler_credencial']
 
 _MANIFESTO = 'vssh-app.json'
 
@@ -82,3 +82,45 @@ def dados(env=None):
     if declarado:
         return declarado
     return os.path.join(env.get('HOME') or os.path.expanduser('~'), '.vssh-apps', ident(env), 'data')
+
+
+def _arquivo_env(env):
+    """O `env` que o portal escreve a cada start, na pasta de estado do app: a que tem o diretório
+    de dados, ou `~/.vssh-apps/<id>/`."""
+    dados_ = env.get('VSSH_APP_DATA_DIR')
+    if dados_:
+        return os.path.join(os.path.dirname(os.path.normpath(dados_)), 'env')
+    if env.get('VSSH_APP_ID') and env.get('HOME'):
+        return os.path.join(env['HOME'], '.vssh-apps', env['VSSH_APP_ID'], 'env')
+    return None
+
+
+def reler_credencial(env=None):
+    """Relê a credencial do portal (`VSSH_PORTAL_URL` e `VSSH_PORTAL_TOKEN`) do `env` do app e a
+    põe em `env`. Devolve `True` quando o token mudou.
+
+    Cada start do portal emite uma credencial nova, revoga a anterior e a grava no `env`, e um start
+    que encontra o backend de pé não o substitui. Esse backend fica com a credencial revogada no
+    ambiente do processo, e a fila, as métricas e o LLM a recebem de volta com 401. Quem recebe o
+    401 chama esta função, e com a credencial nova tenta mais uma vez.
+    """
+    env = os.environ if env is None else env
+    arquivo = _arquivo_env(env)
+    if not arquivo:
+        return False
+    valores = {}
+    try:
+        with open(arquivo, encoding='utf-8') as f:
+            for linha in f:
+                chave, igual, valor = linha.rstrip('\n').partition('=')
+                if igual and chave in ('VSSH_PORTAL_URL', 'VSSH_PORTAL_TOKEN'):
+                    valores[chave] = valor
+    except OSError:
+        return False
+    token = valores.get('VSSH_PORTAL_TOKEN')
+    if not token or token == env.get('VSSH_PORTAL_TOKEN'):
+        return False
+    env['VSSH_PORTAL_TOKEN'] = token
+    if valores.get('VSSH_PORTAL_URL'):
+        env['VSSH_PORTAL_URL'] = valores['VSSH_PORTAL_URL']
+    return True
