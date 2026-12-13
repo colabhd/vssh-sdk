@@ -498,7 +498,7 @@ def encerrar(d):
 
 
 def rodar(chave, comando, titulo=None, ao_evento=None, cwd=None, ambiente=None, registrar=True,
-          acoes=None, rota=None, abrir=None, retomavel=False, env=None):
+          acoes=None, rota=None, abrir=None, retomavel=False, atividade=True, env=None):
     """Sobe `comando` (uma lista) destacado do backend e o acompanha. Devolve o `Trabalho`.
 
     Com `retomavel=True`, o `retomar()` de um backend que reiniciou volta a seguir o trabalho; sem
@@ -510,12 +510,16 @@ def rodar(chave, comando, titulo=None, ao_evento=None, cwd=None, ambiente=None, 
     `rota` e `abrir` são os de `avisos.notificar`: botões na notificação, e o caminho dentro do
     app aonde o clique nela leva. O que não é função fica gravado com o trabalho, e vale também
     depois de um `retomar`.
+
+    `atividade=False` tira o trabalho da bandeja: é para o app que mostra o andamento de muitos
+    trabalhos numa atividade dele, como uma playlist que conta os vídeos.
     """
     env = os.environ if env is None else env
     reg = _registrar(chave, 'estacao', titulo, env, pid=None, executor=None, dir=None, retomavel=bool(retomavel))
     notificacao = {'registrar': 'funcao' if callable(registrar) else bool(registrar), 'acoes': acoes, 'rota': rota, 'abrir': abrir}
     d, processo = disparar(comando, cwd=cwd, ambiente=ambiente, env=env, pedido={
-        'chave': chave, 'titulo': reg['titulo'], 'notificacao': notificacao, 'criadoEm': reg['criadoEm']})
+        'chave': chave, 'titulo': reg['titulo'], 'notificacao': notificacao, 'criadoEm': reg['criadoEm'],
+        'atividade': bool(atividade)})
     t = Trabalho(dict(reg, dir=d), ao_evento, env)
     with _tranca:
         _em_curso[chave] = t

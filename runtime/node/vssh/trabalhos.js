@@ -383,8 +383,9 @@ const fimDoTrabalho = (d) => (fs.existsSync(path.join(d, 'exit')) ? lerJson(path
  * `registrar` (`true`, `false` ou `(registro) => ({ titulo, texto, level })`), `acoes`, `rota` e
  * `abrir` (os de `avisos.notificar`: botões na notificação, e o caminho dentro do app aonde o
  * clique nela leva), `retomavel` (com `true`, o `retomar()` de um backend que reiniciou volta a
- * seguir o trabalho; sem ele, o `retomar()` o encerra), `env`. O que não é função fica gravado com
- * o trabalho, e vale também depois de um `retomar`.
+ * seguir o trabalho; sem ele, o `retomar()` o encerra), `atividade` (com `false`, o trabalho fica
+ * fora da bandeja: é para o app que mostra o andamento de muitos trabalhos numa atividade dele),
+ * `env`. O que não é função fica gravado com o trabalho, e vale também depois de um `retomar`.
  */
 function rodar(chave, comando, opcoes = {}) {
   const env = opcoes.env || process.env;
@@ -396,7 +397,7 @@ function rodar(chave, comando, opcoes = {}) {
   };
   const { dir: d, processo } = disparar(comando, {
     cwd: opcoes.cwd, ambiente: opcoes.ambiente, env,
-    pedido: { chave, titulo: reg.titulo, notificacao, criadoEm: reg.criadoEm },
+    pedido: { chave, titulo: reg.titulo, notificacao, criadoEm: reg.criadoEm, atividade: opcoes.atividade !== false },
   });
   const t = new Trabalho({ ...reg, dir: d }, opcoes.aoEvento, env);
   emCurso.set(chave, t);

@@ -224,8 +224,9 @@ def atividade(chave, item, env=None):
 
     Campos do `item`: `titulo`, `texto`, `level`, `formato` (`simples` ou `progresso`),
     `progresso` (`{feito, total}`, com `unidade: 'bytes'` quando os números são bytes, ou
-    `{indeterminado: True}`), `acoes` (`[{id, label}]`). Só dados. O `at` é escrito aqui a cada
-    chamada; uma atividade que fica minutos sem novidade precisa de `manter_atividades_vivas()`,
+    `{indeterminado: True}`), `acoes` (`[{id, label}]`). Só dados. O `appId` é o `VSSH_APP_ID` do
+    processo, e é por ele que a bandeja junta as atividades do app num ícone só. O `at` é escrito
+    aqui a cada chamada; uma atividade que fica minutos sem novidade precisa de `manter_atividades_vivas()`,
     porque o coletor descarta o que passa ~60 s sem renovar. É de propósito: um arquivo sobrevive
     a um `kill -9`, e sem prazo o primeiro processo que morresse no meio pregaria "Sincronizando 3
     de 12" no painel para sempre.
@@ -237,6 +238,10 @@ def atividade(chave, item, env=None):
         return False
     corpo = dict(item or {})
     corpo['at'] = int(time.time() * 1000)
+    if env is None:
+        env = os.environ
+    if env.get('VSSH_APP_ID') and not corpo.get('appId'):
+        corpo['appId'] = str(env['VSSH_APP_ID'])[:64]
     try:
         _pasta_fechada(os.path.dirname(os.path.dirname(arquivo)))
         _escrever_atomico(arquivo, corpo)

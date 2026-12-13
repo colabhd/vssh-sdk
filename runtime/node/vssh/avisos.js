@@ -187,8 +187,9 @@ function caminhoDaAtividade(chave, env = process.env) {
  *
  * Campos do `item`: `titulo`, `texto`, `level`, `formato` (`simples|progresso`), `progresso`
  * (`{feito, total}`, com `unidade: 'bytes'` quando os números são bytes, ou
- * `{indeterminado: true}`), `acoes` (`[{id, label}]`). Só dados. O `at` é escrito aqui a cada
- * chamada; uma atividade que fica minutos sem novidade precisa de `manterAtividadesVivas()`,
+ * `{indeterminado: true}`), `acoes` (`[{id, label}]`). Só dados. O `appId` é o `VSSH_APP_ID` do
+ * processo, e é por ele que a bandeja junta as atividades do app num ícone só. O `at` é escrito
+ * aqui a cada chamada; uma atividade que fica minutos sem novidade precisa de `manterAtividadesVivas()`,
  * porque o coletor descarta o que passa ~60 s sem renovar. É de propósito: um arquivo sobrevive a
  * um `kill -9`, e sem prazo o primeiro processo que morresse no meio pregaria "Sincronizando 3 de
  * 12" no painel para sempre.
@@ -200,7 +201,8 @@ function atividade(chave, item, env = process.env) {
   if (!arquivo) return false;
   try {
     pastaFechada(path.dirname(path.dirname(arquivo)));
-    escreverAtomico(arquivo, { ...item, at: Date.now() });
+    const doApp = env.VSSH_APP_ID && !(item && item.appId) ? { appId: String(env.VSSH_APP_ID).slice(0, 64) } : {};
+    escreverAtomico(arquivo, { ...doApp, ...item, at: Date.now() });
     vivas.set(chave, item);
     return true;
   } catch (err) {
