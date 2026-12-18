@@ -729,6 +729,17 @@ Os canais em que o portal registra quem escreveu cada chave de um mapa de topo, 
 `GET /api/salas/:id/autoria/:canal`. O registro não passa pela compactação e sai com a sala. Uma
 chave apagada também conta como escrita.
 
+#### `recursos.salas.historico`
+
+`array` de `string`, opcional.
+
+Os canais em que o portal guarda o texto apagado (o Y.Doc sem coleta de lixo) e diz de quem é cada
+`clientID` que escreveu neles: `GET /api/salas/:id/historico/:canal` e `vssh.salas.historico`. Com
+isso o app mostra uma versão antiga com o nome de quem inseriu e de quem apagou cada trecho. Um
+`clientID` que já é de uma pessoa não escreve pela conexão de outra. A tabela padrão, a de
+`"salas": true`, tem `["documento"]`. Um canal com histórico cresce com tudo que já foi escrito
+nele, então um mapa que muda a cada segundo (uma posição, um cursor) fica num canal sem histórico.
+
 ### `recursos.metricas`
 
 `boolean`, opcional, padrão `false`.

@@ -2,7 +2,7 @@
   "shellVersion": "5.0.0-rc0",
   "artifacts": {
     "api/abi.json": {
-      "sha256": "e417bb5d8be31673a8b0cdd7ebeb939162ea3ad060de93c04c6a320b1dbb5876"
+      "sha256": "2a3fe44a03d41296599b490149cea43fdbe4220de4cc04ee22cbddb99f9d1c5a"
     },
     "api/afericao/ancora.json": {
       "sha256": "b1ad85acb8a1bc75ae2022539be87ab960d8290ea5a56166068d7d0c64b56b3e"
@@ -32,7 +32,7 @@
       "sha256": "5a065fe7d8eab2a582f428e11c2ea63aaf70607a54f69cfd5c711b5c53d91b32"
     },
     "api/superficie.json": {
-      "sha256": "a3e31961e215419952139d7f8dc1812ad05d0f52d1033d06ce83158ba579aa55"
+      "sha256": "ac20c5c7eeec31d53e5144babb08b0ad587c24d4d34d201dace2fe876eadac44"
     },
     "api/tauri.js": {
       "sha256": "0bf07c92217fe6ef27c9653a262e2476ae97bcb40a519f31c574652e974ef593"
@@ -86,16 +86,16 @@
       "sha256": "43e440ec551e92f28376acdecdf1b285362a85f5b4afddfb028fef2213929862"
     },
     "api/vssh-app.schema.json": {
-      "sha256": "c30e8ee6c0d4408eaf93ce09cbb293ae628430d150ce9181482727a9ecfd4a63"
+      "sha256": "7d61b52bf85ddee20ca5b0f841b1ac1c0adb29e3413a5403ce26bb21517a4275"
     },
     "api/vssh.d.ts": {
-      "sha256": "c81b3b2517db2c6812d7f114075bf30ebee73253f259b26c67e358f799b271d2"
+      "sha256": "adf7aface2672cee9dc2b1f7f441ae744396f3a9c8b877e7f353241afb7d807c"
     },
     "api/vssh.js": {
-      "sha256": "424a9d7e873e13cc370aedb68753b4c44030b4c75c2b9f9f98648f5dbf21a810"
+      "sha256": "481eb0ef2ca5b8fff73faeb206f1c3015225c036935d8aeb83b9f011fa92bb7c"
     },
     "docs/referencia/README.md": {
-      "sha256": "05d8565d48edd826106012beaabb388ed0c662477db3182ce10bd4a5cfd88c92"
+      "sha256": "4a62d1db68945a7a47b2474da1aaac7c1e69a7300b655df5a34d38563332c8c1"
     },
     "docs/referencia/ajuda.md": {
       "sha256": "f4e1ee1a4b08d1fa4e4432e98cb4417da03a21a4b6e14103257641755c551517"
@@ -143,7 +143,7 @@
       "sha256": "0efb25322947bb431cce0971cecde89d83ae760c7b3a05fab9b03307451e5cd4"
     },
     "docs/referencia/manifesto.md": {
-      "sha256": "ff5d8f51aef28662ed7465623616de1ddc87f82f4222ea7791cd1d2e29aa4e0f"
+      "sha256": "a5a3a54595e217e2136af49f39a83ad1dff8ac5d1d8ec4832d5205b5910772b9"
     },
     "docs/referencia/midia.md": {
       "sha256": "97c1bd04f2b70355c93d668872c2547395b4450df48bb5352ea99a1183d3f6d9"
@@ -152,7 +152,7 @@
       "sha256": "282f071387b0a89f8b1e0d46b9cc3a879a8fbac0c7994fd7e05b9501f3e111b9"
     },
     "docs/referencia/salas.md": {
-      "sha256": "b270b0e8e7beef55fb90bd931b81f57024596afeb35b249cd3d68f9862bc70a4"
+      "sha256": "7af4129e8a72dc409d744942747fed3aedf85ddd2aadef44c0d04ecebe782ce1"
     },
     "docs/referencia/segredos.md": {
       "sha256": "d834536a979665ab937c40023bc6eea57e6c1abdf09b68bbe631ac26a21bb33d"

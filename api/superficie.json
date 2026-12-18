@@ -158,6 +158,7 @@
       "darAcesso": "verbo",
       "darAcessoAoGrupo": "verbo",
       "entrar": "funcao",
+      "historico": "verbo",
       "ler": "verbo",
       "listar": "verbo",
       "renomear": "verbo",

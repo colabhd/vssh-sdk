@@ -573,11 +573,12 @@ declare namespace vssh {
      */
     function criar(titulo?: string): Promise<unknown>;
     /**
-     * A sala e quem está nela, em `{ sala, pessoas, grupos, canais, papeis, autoria }`: as pessoas
-     * com `usuario`, `nome`, `login`, `iniciais` e `papel`, a dona primeiro, e os grupos com
-     * `grupo` e `papel`. `canais`, `papeis` (cada um com `id`, `rotulo` e `escreve`) e `autoria`
-     * são a tabela da sala: a que o manifesto do app declara em `recursos.salas`, ou a do portal. A
-     * sala de outro app, ou uma em que a pessoa não está, responde o erro de sala não encontrada.
+     * A sala e quem está nela, em `{ sala, pessoas, grupos, canais, papeis, autoria, historico }`:
+     * as pessoas com `usuario`, `nome`, `login`, `iniciais` e `papel`, a dona primeiro, e os grupos
+     * com `grupo` e `papel`. `canais`, `papeis` (cada um com `id`, `rotulo` e `escreve`), `autoria`
+     * e `historico` são a tabela da sala: a que o manifesto do app declara em `recursos.salas`, ou
+     * a do portal. A sala de outro app, ou uma em que a pessoa não está, responde o erro de sala
+     * não encontrada.
      */
     function ler(id: string): Promise<unknown>;
     /** Troca o título da sala e responde a sala. Só a dona renomeia. */
@@ -612,13 +613,13 @@ declare namespace vssh {
      */
     function tirarAcessoDoGrupo(id: string, grupo: string): Promise<unknown>;
     /**
-     * Avisa de 1 a 20 pessoas da sala de uma menção ou de uma resposta num comentário. `ancora` é o
-     * id do comentário (letras, dígitos, `_` e `-`, até 64), e o aviso abre o app em
-     * `?sala=<id>&comentario=<ancora>`. O texto é do portal, e a mesma âncora não avisa a mesma
-     * pessoa duas vezes. Só quem escreve comentários na sala avisa, e só quem está nela recebe.
-     * Responde `{ avisados }`.
+     * Avisa de 1 a 20 pessoas da sala de uma menção, de uma resposta ou de um comentário atribuído
+     * a elas (`atribuicao`). `ancora` é o id do comentário (letras, dígitos, `_` e `-`, até 64), e
+     * o aviso abre o app em `?sala=<id>&comentario=<ancora>`. O texto é do portal, e a mesma âncora
+     * não avisa a mesma pessoa duas vezes. Só quem escreve comentários na sala avisa, e só quem
+     * está nela recebe. Responde `{ avisados }`.
      */
-    function avisar(id: string, tipo: 'mencao' | 'resposta', para: string[], ancora: string): Promise<unknown>;
+    function avisar(id: string, tipo: 'mencao' | 'resposta' | 'atribuicao', para: string[], ancora: string): Promise<unknown>;
     /**
      * Quem escreveu cada chave dos mapas de topo de um canal que o manifesto põe em
      * `recursos.salas.autoria`, da escrita mais nova para a mais antiga:
@@ -628,6 +629,18 @@ declare namespace vssh {
      * `sem_autoria`.
      */
     function autoria(id: string, canal: string): Promise<unknown>;
+    /**
+     * De quem é cada `clientID` do Yjs que escreveu num canal que guarda histórico
+     * (`recursos.salas.historico`, ou o `documento` da tabela do portal):
+     * `{ canal, clientes, exclusoes, reenvios }`. Cada cliente tem `cliente`, `forte` (a pessoa o
+     * publicou na presença) e `pessoa`; cada exclusão, `ds` (um snapshot do Yjs em base64, com o
+     * que a pessoa apagou: `Y.decodeSnapshot(...).ds`) e `pessoa`; cada reenvio, `cliente`, `de`,
+     * `ate`, `em` e `pessoa`, um trecho daquele cliente que chegou pela conexão de outra pessoa.
+     * Quem diz é o portal, que sabe qual pessoa está em cada conexão, e o canal com histórico
+     * guarda o texto apagado: com os dois, o app desenha uma versão antiga com o nome de quem
+     * inseriu e de quem apagou cada trecho. Um canal sem histórico responde o erro `sem_historico`.
+     */
+    function historico(id: string, canal: string): Promise<unknown>;
     /**
      * O bilhete que abre o WebSocket da sala por 60 s:
      * `{ bilhete, validoAte, usuario, papel, caminho, canais, escreve, anexos }`, com `escreve` os

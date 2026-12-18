@@ -23,6 +23,7 @@ conexão; os verbos abaixo são a lista, a criação, quem entra, os avisos e o 
 | [`vssh.salas.tirarAcessoDoGrupo(id, grupo)`](#tiraracessodogrupo) | sim, em até 5 s |
 | [`vssh.salas.avisar(id, tipo, para, ancora)`](#avisar) | sim, em até 5 s |
 | [`vssh.salas.autoria(id, canal)`](#autoria) | sim, em até 5 s |
+| [`vssh.salas.historico(id, canal)`](#historico) | sim, em até 5 s |
 | [`vssh.salas.bilhete(id)`](#bilhete) | sim, em até 5 s |
 
 ### `listar`
@@ -58,11 +59,12 @@ No fio: `type: "salas", op: "create"`.
 
 `vssh.salas.ler(id)`
 
-A sala e quem está nela, em `{ sala, pessoas, grupos, canais, papeis, autoria }`: as pessoas com
-`usuario`, `nome`, `login`, `iniciais` e `papel`, a dona primeiro, e os grupos com `grupo` e
-`papel`. `canais`, `papeis` (cada um com `id`, `rotulo` e `escreve`) e `autoria` são a tabela da
-sala: a que o manifesto do app declara em `recursos.salas`, ou a do portal. A sala de outro app, ou
-uma em que a pessoa não está, responde o erro de sala não encontrada.
+A sala e quem está nela, em `{ sala, pessoas, grupos, canais, papeis, autoria, historico }`: as
+pessoas com `usuario`, `nome`, `login`, `iniciais` e `papel`, a dona primeiro, e os grupos com
+`grupo` e `papel`. `canais`, `papeis` (cada um com `id`, `rotulo` e `escreve`), `autoria` e
+`historico` são a tabela da sala: a que o manifesto do app declara em `recursos.salas`, ou a do
+portal. A sala de outro app, ou uma em que a pessoa não está, responde o erro de sala não
+encontrada.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
@@ -175,10 +177,10 @@ No fio: `type: "salas", op: "unshare-group"`.
 
 `vssh.salas.avisar(id, tipo, para, ancora)`
 
-Avisa de 1 a 20 pessoas da sala de uma menção ou de uma resposta num comentário. `ancora` é o id do
-comentário (letras, dígitos, `_` e `-`, até 64), e o aviso abre o app em
-`?sala=<id>&comentario=<ancora>`. O texto é do portal, e a mesma âncora não avisa a mesma pessoa
-duas vezes. Só quem escreve comentários na sala avisa, e só quem está nela recebe. Responde
+Avisa de 1 a 20 pessoas da sala de uma menção, de uma resposta ou de um comentário atribuído a elas
+(`atribuicao`). `ancora` é o id do comentário (letras, dígitos, `_` e `-`, até 64), e o aviso abre o
+app em `?sala=<id>&comentario=<ancora>`. O texto é do portal, e a mesma âncora não avisa a mesma
+pessoa duas vezes. Só quem escreve comentários na sala avisa, e só quem está nela recebe. Responde
 `{ avisados }`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
@@ -188,7 +190,7 @@ No fio: `type: "salas", op: "notify"`.
 | argumento | tipo | opcional | no fio |
 |---|---|---|---|
 | `id` | `string` | não | `sala` |
-| `tipo` | `'mencao' \| 'resposta'` | não | `tipo` |
+| `tipo` | `'mencao' \| 'resposta' \| 'atribuicao'` | não | `tipo` |
 | `para` | `string[]` | não | `para` |
 | `ancora` | `string` | não | `ancora` |
 
@@ -205,6 +207,29 @@ autoria responde o erro `sem_autoria`.
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "authorship"`.
+
+| argumento | tipo | opcional | no fio |
+|---|---|---|---|
+| `id` | `string` | não | `sala` |
+| `canal` | `string` | não | `canal` |
+
+### `historico`
+
+`vssh.salas.historico(id, canal)`
+
+De quem é cada `clientID` do Yjs que escreveu num canal que guarda histórico
+(`recursos.salas.historico`, ou o `documento` da tabela do portal):
+`{ canal, clientes, exclusoes, reenvios }`. Cada cliente tem `cliente`, `forte` (a pessoa o publicou
+na presença) e `pessoa`; cada exclusão, `ds` (um snapshot do Yjs em base64, com o que a pessoa
+apagou: `Y.decodeSnapshot(...).ds`) e `pessoa`; cada reenvio, `cliente`, `de`, `ate`, `em` e
+`pessoa`, um trecho daquele cliente que chegou pela conexão de outra pessoa. Quem diz é o portal,
+que sabe qual pessoa está em cada conexão, e o canal com histórico guarda o texto apagado: com os
+dois, o app desenha uma versão antiga com o nome de quem inseriu e de quem apagou cada trecho. Um
+canal sem histórico responde o erro `sem_historico`.
+
+Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
+No fio: `type: "salas", op: "history"`.
 
 | argumento | tipo | opcional | no fio |
 |---|---|---|---|
