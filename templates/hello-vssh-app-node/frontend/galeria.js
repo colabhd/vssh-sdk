@@ -1339,12 +1339,8 @@ function montarGaleria() {
         await vssh.arquivos.escrever(txt, `escrito pela galeria em ${new Date().toISOString()}\n`);
         await vssh.arquivos.escreverBytes(bin, paraBase64(new Uint8Array([0xde, 0xad, 0xbe, 0xef])));
         const l = await vssh.arquivos.listar(pasta);
-        const linhas = l.items.map((e) => {
-          // Duas grafias para a mesma coisa chegam de respostas diferentes, e tratar só uma faz
-          // toda pasta parecer arquivo em metade dos caminhos.
-          const dir = e.type === 'directory' || e.isDirectory === true;
-          return `  ${dir ? 'd' : '-'} ${e.name}${e.size != null ? ` (${e.size} bytes)` : ''}`;
-        });
+        // Na listagem o tipo vem em `type`; quem responde `isDirectory` é o `consultar`.
+        const linhas = l.items.map((e) => `  ${e.type === 'directory' ? 'd' : '-'} ${e.name} (${e.size} bytes)`);
         await vssh.arquivos.apagar(bin);
         const depois = await vssh.arquivos.listar(pasta);
         escrever('fs-escrita', [
