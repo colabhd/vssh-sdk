@@ -5,16 +5,14 @@ reabre sem seletor o que ela já concedeu, sabe que um arquivo mudou por fora, a
 visualizador certo do ambiente, e recebe e produz arquivos arrastados. O modelo por trás disso está
 em [consentimento](../conceitos/consentimento.md).
 
-Os nomes de verbo deste guia seguem a [nota sobre os nomes](../README.md#sobre-os-nomes-dos-verbos).
-A maior parte do código aqui é a API padrão do navegador, que não muda de nome; o que é do
-ambiente vive em `vssh.arquivos`, e o shim de hoje o expõe como `vssh.fs.*`, `vssh.pickFile` e
-afins.
+A maior parte do código aqui é a API padrão do navegador; o que é do ambiente vive em
+`vssh.arquivos`, com cada verbo na [referência](../referencia/arquivos.md).
 
 ## O que carregar
 
-Dois scripts, servidos pelo seu backend e injetados pelo `static-spa` (os templates já vêm com os
-dois): o shim, que publica o objeto `vssh`, e o polyfill de File System Access, que depende dele.
-A ordem em `SHIMS` já é a certa. Sem o polyfill, `showDirectoryPicker` não existe no iframe.
+Um script, `_sdk/vssh.js`, que o sistema serve dentro do endereço do app e os templates já incluem.
+Ele publica o objeto `vssh` e o polyfill de File System Access. Sem ele, `showDirectoryPicker` não
+existe no iframe.
 
 ## Escolher, ler, gravar
 
@@ -42,9 +40,9 @@ o resto da home, não. Não há segunda confirmação.
 Os seletores também existem fora da API padrão, quando você quer só o caminho:
 
 ```js
-const pasta   = await vssh.arquivos.escolherPasta({ titulo: 'Escolher grafo' });
-const arquivo = await vssh.arquivos.escolherArquivo({ filtro: '*.md' });
-const destino = await vssh.arquivos.escolherDestino({ nome: 'export.pdf' });
+const pasta   = await vssh.arquivos.escolherPasta('Escolher grafo');
+const arquivo = await vssh.arquivos.escolherArquivo('Abrir nota', 'Markdown (*.md)');
+const destino = await vssh.arquivos.escolherDestino('Exportar', 'PDF (*.pdf)', undefined, 'export.pdf');
 ```
 
 Devolvem o caminho absoluto no servidor, ou `null` se a pessoa cancelou, e concedem do mesmo jeito.
@@ -82,7 +80,7 @@ novo o app acorda com a permissão concedida e sem handle nenhum. Trate essa ter
 boot, antes de mostrar "abrir pasta":
 
 ```js
-const [grafo] = await vssh.arquivos.concedidos();   // handles, sem abrir seletor
+const [grafo] = await vssh.arquivos.handlesConcedidos();   // sem abrir seletor
 if (grafo) await carregar(grafo);
 else       await carregar(await showDirectoryPicker());
 ```
@@ -109,22 +107,22 @@ contexto da janela.
 ## Existe? Renomear, mover, copiar
 
 ```js
-if (await vssh.arquivos.existe(destino)) { /* … */ }
+const { exists } = await vssh.arquivos.existe(destino);   // a resposta é um objeto, sempre verdadeiro num if
 
 await vssh.arquivos.renomear('/casa/proj/rascunho.md', '/casa/proj/final.md');   // renomear é o mover
 await vssh.arquivos.copiar('/casa/proj/final.md', '/casa/backup/final.md');
-await vssh.arquivos.renomear(a, b, { sobrescrever: true });                     // opt-in explícito
+await vssh.arquivos.renomear(a, b, 'overwrite');                                // opt-in explícito
 ```
 
 Três precisões, cada uma por um modo de falha concreto:
 
-- `existe()` devolve `false` só quando o arquivo não existe. Falta de permissão, servidor fora e
+- `exists` é `false` só quando o arquivo não existe. Falta de permissão, servidor fora e
   rede piscando lançam. O idioma `stat(p).then(() => true).catch(() => false)` colapsa três
   respostas em duas, e o app cria por cima de um arquivo que estava lá, ou conclui que a pasta da
   pessoa está vazia porque um `fetch` falhou. Não escreva `existe(p).catch(() => false)`;
 - origem e destino precisam ambos estar concedidos, e a recusa é `403` nomeando o caminho
   reprovado;
-- destino existente falha; `{ sobrescrever: true }` é a forma de dizer que você quer mesmo.
+- destino existente falha; `'overwrite'` é a forma de dizer que você quer mesmo.
   Sobrescrever sem pedir não tem desfazer.
 
 `removeEntry('pasta')` recusa apagar uma pasta com conteúdo, como manda a especificação
@@ -134,7 +132,7 @@ a chamada apagaria tudo em silêncio. `{ recursive: true }` é explícito.
 ## Saber que um arquivo mudou por fora
 
 ```js
-const parar = await vssh.arquivos.vigiar(dir, ({ caminho, encerrado }) => {
+const parar = await vssh.arquivos.acompanhar('/casa/proj', ({ caminho, encerrado }) => {
   if (encerrado) return;     // a assinatura acabou; peça de novo se ainda precisar
   recarregar(caminho);
 });
@@ -167,13 +165,13 @@ dois lados sem declarar nada no manifesto.
 
 ```js
 // receber: o arquivo que a pessoa arrastou do gerenciador para dentro do app
-const desligar = vssh.arquivos.ao('soltos', ({ caminhos, x, y, alvo }) => {
+const desligar = vssh.arquivos.aoSoltarArquivos(({ caminhos, x, y, alvo }) => {
   for (const p of caminhos) abrirNoEditor(p);
 });
 
 // produzir: arrastar de dentro do app para a área de trabalho, o gerenciador ou a lixeira
 aba.draggable = true;
-aba.addEventListener('dragstart', (e) => vssh.arquivos.arrastar(e.dataTransfer, [caminhoDaAba]));
+aba.addEventListener('dragstart', (e) => vssh.arquivos.arrastarArquivos(e.dataTransfer, [caminhoDaAba]));
 ```
 
 Três coisas que economizam uma tarde:
@@ -181,7 +179,7 @@ Três coisas que economizam uma tarde:
 - o ouvinte de soltura chama `preventDefault` no `dragover`. Sem isso o navegador entende que o
   elemento recusa a soltura: o `drop` nunca acontece, o cursor fica proibido, e não há erro nem
   log. Se você escrever o ouvinte à mão, é essa a linha que falta;
-- `arrastar` avisa o shell sozinho, inclusive o fim do gesto. Todo alvo de soltura do ambiente
+- `arrastarArquivos` avisa o shell sozinho, inclusive o fim do gesto. Todo alvo de soltura do ambiente
   decide se acende olhando um estado que vive no documento do shell, e um `dragend` não atravessa
   documentos;
 - o caminho tem de ser absoluto. Um relativo é descartado, e a função devolve `false`.

@@ -3,7 +3,7 @@
 Ao terminar esta página você sabe o que cada campo do `vssh-app.json` declara, o que o ambiente
 faz com a declaração antes de rodar uma linha do app, e por que um campo que o schema não conhece
 é recusado em vez de ignorado. A referência campo a campo é o schema
-(`schema/vssh-app.schema.json`, no toolkit); esta página é sobre o que declarar significa.
+([`api/vssh-app.schema.json`](../../api/vssh-app.schema.json)); esta página é sobre o que declarar significa.
 
 ## Por que declarar
 
@@ -116,8 +116,8 @@ publicação recusa `requiredPackage` sem o `s`, `gpuu` e `widht`, e nomeia o vi
 Sem isso um campo digitado errado publicava limpo e era descartado em silêncio por quem lê: um
 `widht: 900` abria a janela no tamanho padrão sem uma linha de log em lugar nenhum.
 
-A consequência para quem escreve: um manifesto feito para um toolkit mais novo é recusado por um
-mais velho, e é o comportamento desejado. "Este toolkit não conhece este campo" é a informação;
+A consequência para quem escreve: um manifesto feito para um SDK mais novo é recusado por um
+mais velho, e é o comportamento desejado. "Este SDK não conhece este campo" é a informação;
 publicar um app cujo campo ninguém vai ler é a alternativa. Se você precisa de um campo que o
 schema não tem, ele entra no schema antes de entrar no manifesto.
 

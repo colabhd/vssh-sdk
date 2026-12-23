@@ -5,13 +5,9 @@ certo, responde aos controles da janela, sabe abrir uma segunda janela sobre o m
 volta no lugar certo quando a sessão é restaurada e, se precisar, desenha a própria barra de
 título. O que a janela é para o shell está em [a janela](../conceitos/a-janela.md).
 
-Os nomes de verbo deste guia seguem a [nota sobre os nomes](../README.md#sobre-os-nomes-dos-verbos):
-o SDK que os expõe chega com a sub-etapa 5.2, e o shim de hoje fala os nomes antigos
-(`vssh.window.minimize`, `vssh.setTitle`, `vssh.lembrarRota`, `vssh.onOpenContext`).
-
 ## Título
 
-Você não precisa de API para o caso comum. O shim observa `document.title` e o repassa ao shell:
+Você não precisa de API para o caso comum. O SDK observa `document.title` e o repassa ao shell:
 
 ```js
 document.title = `${nome} - Editor`;   // a janela do ambiente acompanha
@@ -68,7 +64,7 @@ vê as janelas disputando esse estado.
 O app também pede a própria janela extra, numa rota dentro dele:
 
 ```js
-await vssh.janela.abrir('?painel=notas', { titulo: 'Notas', largura: 380, altura: 520 });
+await vssh.janela.abrir('?painel=notas', 'Notas', 380, 520);
 ```
 
 Sem rota, a janela nova abre a mesma página. Com rota, o app escolhe o que vai dentro. A rota é um
@@ -122,22 +118,21 @@ para o filesystem da pessoa.
 
 Com `"richChrome": true` no manifesto, a barra de abas é do shell e o dono do estado é o app. O app
 reporta a lista de abas e a ativa sempre que o conjunto muda, e recebe de volta os pedidos de nova
-aba, fechar e ativar, além de `restore-tabs` depois de um F5. No fio de hoje:
+aba, fechar e ativar. As abas da sessão anterior chegam uma vez, na carga:
 
 ```js
-// app -> shell, sempre que o conjunto de abas ou a aba ativa mudar
-window.parent.postMessage({ vsshApp: true, type: 'tabs',
-  tabs: [{ id: 't1', title: 'nota.md', sessionName: 's1' }], activeTabId: 't1' }, location.origin);
+// sempre que o conjunto de abas ou a aba ativa mudar
+vssh.janela.abas([{ id: 't1', title: 'nota.md', sessionName: 's1' }], 't1');
 
-// shell -> app
-// { vsshApp: true, type: 'new-tab' | 'close-tab' | 'activate-tab', tabId? }
-// { vsshApp: true, type: 'restore-tabs', tabs: [{ sessionName }] | null, activeSessionName }
+vssh.janela.ao('novaAba', () => criarAba());
+vssh.janela.ao('fecharAba', ({ abaId }) => fecharAba(abaId));
+vssh.janela.ao('ativarAba', ({ abaId }) => ativarAba(abaId));
+vssh.janela.ao('restaurarAbas', ({ abas, sessaoAtiva }) => restaurar(abas, sessaoAtiva));   // `abas` é null sem nada salvo
 ```
 
 `sessionName` é o identificador estável por aba que sobrevive a um reload; é o que persiste na
-janela e volta em `restore-tabs`. Recrie uma aba por `sessionName` recebido, sem reaproveitar o
+janela e volta em `restaurarAbas`. Recrie uma aba por `sessionName` recebido, sem reaproveitar o
 `id` antigo, que é bookkeeping local. Apps sem `sessionName` não têm abas restauradas, sem erro.
-A forma desses verbos no SDK está na referência gerada, sob `vssh.janela`.
 
 ## A própria barra de título
 

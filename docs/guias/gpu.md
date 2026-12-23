@@ -80,7 +80,7 @@ const cartoes = fs.readdirSync('/sys/class/drm').filter((c) => c.startsWith('car
 Para o render node, `/sys/class/drm/card0/device/drm/renderD*` diz o caminho em `/dev/dri`, e
 tentar abri-lo diz se este processo tem acesso. Para a contenção de memória, `/proc/self/cgroup`
 aponta o cgroup, e `memory.max` dentro dele diz o teto que está valendo (`max` é o valor do kernel
-para "sem teto"). Os dois templates do toolkit trazem uma peça de galeria que faz exatamente essas
+para "sem teto"). Os dois templates trazem uma peça de galeria que faz exatamente essas
 leituras e as mostra ao lado do que o manifesto pediu.
 
 A entrada de vídeo por hardware é por driver, e o par vale saber antes de escolher um codec:

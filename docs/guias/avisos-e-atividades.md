@@ -5,8 +5,9 @@ emitir cada um com a janela aberta pelo espaço `vssh.avisos`, e emitir os mesmo
 backend sem janela, por arquivo. A escolha decide se o sino do ambiente continua querendo dizer
 alguma coisa.
 
-Os nomes de verbo deste guia seguem a [nota sobre os nomes](../README.md#sobre-os-nomes-dos-verbos);
-o shim de hoje os expõe como `vssh.notify`, `vssh.toast` e `vssh.live`.
+Os verbos da janela recebem os argumentos por posição, e quem quer só o último passa `undefined` nos
+do meio. O runtime do backend recebe as mesmas coisas por nome. A assinatura de cada verbo está na
+[referência](../referencia/avisos.md).
 
 ## Três superfícies, três tempos de vida
 
@@ -27,8 +28,11 @@ sino cheio de "arquivo salvo" ensina a ser ignorado, e o badge deixa de informar
 ## Notificação
 
 ```js
-vssh.avisos.notificar('Índice reconstruído', { titulo: 'Busca', nivel: 'success' });
+vssh.avisos.notificar('Índice reconstruído', 'Busca', 'success');
 ```
+
+A ordem é `notificar(mensagem, titulo, nivel, prioridade, chave, acoes, abrir, figura)`, e só a
+mensagem é obrigatória.
 
 `nivel` é o tom, a cor da barrinha: `info`, `success`, `warning`, `error`. `prioridade` é outra
 coisa: quanto isso interrompe.
@@ -47,7 +51,7 @@ resposta, `vssh.dialogos` abre uma pergunta que a pessoa escolheu abrir.
 faz "3 de 5 baixados" ser uma linha, e não cinco:
 
 ```js
-vssh.avisos.notificar(`${feitos} de ${total} baixados`, { chave: 'downloads', prioridade: 'baixa' });
+vssh.avisos.notificar(`${feitos} de ${total} baixados`, 'Downloads', 'info', 'baixa', 'downloads');
 ```
 
 O clique numa notificação abre o seu app. `abrir` diz onde: um caminho dentro dele, que o ambiente
@@ -56,8 +60,8 @@ cola na URL da janela nova ou entrega à janela aberta no evento `abertura`, com
 estiver.
 
 ```js
-vssh.avisos.notificar('Transcrição pronta.', { titulo: 'entrevista-03.m4a', nivel: 'success',
-  abrir: `?documento=${encodeURIComponent(caminho)}` });
+vssh.avisos.notificar('Transcrição pronta.', 'entrevista-03.m4a', 'success', undefined, undefined, undefined,
+  `?documento=${encodeURIComponent(caminho)}`);
 ```
 
 Uma rota que sai do app (um esquema, um caminho absoluto, um `..`) é recusada, e o clique volta a
@@ -73,20 +77,15 @@ notificação dele, a tela não é interrompida; a entrada fica no histórico do
 ### Uma notificação que pede resposta
 
 ```js
-vssh.avisos.notificar('Backup falhou: disco cheio', {
-  titulo: 'Backup',
-  nivel: 'error',
-  prioridade: 'alta',
-  acoes: [
-    { id: 'retry',  rotulo: 'Tentar de novo' },
-    { id: 'ignore', rotulo: 'Ignorar' },
-  ],
-});
+vssh.avisos.notificar('Backup falhou: disco cheio', 'Backup', 'error', 'alta', 'backup', [
+  { id: 'retry',  label: 'Tentar de novo' },
+  { id: 'ignore', label: 'Ignorar' },
+]);
 
-vssh.avisos.ao('acao', ({ notificacao, acao }) => { if (acao === 'retry') tentarDeNovo(); });
+vssh.avisos.ao('acaoDeNotificacao', ({ notificacaoId, acaoId }) => { if (acaoId === 'retry') tentarDeNovo(); });
 ```
 
-No máximo três ações, cada uma `{ id, rotulo }`, e são dados: nunca uma função, nunca um caminho
+No máximo três ações, cada uma `{ id, label }`, e são dados: nunca uma função, nunca um caminho
 por botão. Os botões aparecem no aviso na tela e na linha do painel, porque o aviso some, e uma
 notificação que só pudesse ser respondida enquanto ele estivesse na tela expiraria sem avisar.
 
@@ -94,8 +93,10 @@ notificação que só pudesse ser respondida enquanto ele estivesse na tela expi
 
 ```js
 vssh.avisos.avisar('Copiado');
-vssh.avisos.avisar('Enviando 3 de 5…', { chave: 'envio' });   // a mesma chave reescreve no lugar
+vssh.avisos.avisar('Enviando 3 de 5…', undefined, 'info', undefined, 'envio');   // a mesma chave reescreve no lugar
 ```
+
+A ordem é `avisar(mensagem, titulo, nivel, duracao, chave)`, com a duração em milissegundos.
 
 Nunca entra no histórico. Teto de 4 na tela, com "+N avisos" para o que a rajada engoliu; quem
 está sendo lido (ponteiro em cima) não é derrubado. Se a pessoa vai querer reencontrar o que você
@@ -109,15 +110,17 @@ vssh.avisos.atividade('sync', {
   texto: arquivoAtual,
   formato: 'progresso',                     // 'simples' | 'progresso' | 'midia'
   progresso: { feito, total },              // ou { indeterminado: true }
-  acoes: [{ id: 'pausar', rotulo: 'Pausar' }],
+  acoes: [{ id: 'pausar', label: 'Pausar' }],
 });
 
 // terminou, e o fim não interessa a ninguém:
-vssh.avisos.encerrar('sync');
+vssh.avisos.encerrarAtividade('sync');
 
 // terminou, e o desfecho vale um registro:
-vssh.avisos.encerrar('sync', { registrar: { titulo: 'Pronto', texto: `${total} arquivos` } });
+vssh.avisos.encerrarAtividade('sync', { titulo: 'Pronto', texto: `${total} arquivos`, level: 'success' });
 ```
+
+O clique numa ação chega pelo evento `acaoDeAtividade`, com `{ chave, acaoId }`.
 
 A atividade aparece como ícone com porcentagem na bandeja e como linha com barra na seção "Agora"
 do painel do sino, e some quando você a encerra, sem rastro, a menos que peça `registrar`. Nada

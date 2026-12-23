@@ -42,7 +42,7 @@ Antes de escrever uma linha de API, vale saber o que já acontece por conta do s
 - o `document.title` do frontend vira o título da janela; um `<a target="_blank">` ou um
   `window.open` de uma biblioteca abre no navegador do ambiente, e o clique direito mostra só o
   que o app montou ([a janela](a-janela.md));
-- o volume do app obedece ao mixer da barra, e o app aparece nele por carregar o shim;
+- o volume do app obedece ao mixer da barra, e o app aparece nele por carregar o SDK web;
 - a janela sobrevive a uma queda do portal ([o que o sistema garante](o-que-o-sistema-garante.md)).
 
 ## O que o SDK expõe
