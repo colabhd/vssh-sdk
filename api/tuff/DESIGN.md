@@ -38,7 +38,10 @@ três escolhas que dão identidade ao ambiente:
   lado. É o visual de biblioteca de traço fino que o anti-slop lista entre os padrões; aqui ele
   fica, porque é o par do fio e porque um ícone de outra família denuncia a janela que não é do
   ambiente. Os ícones de arquivo ficam fora dessa regra e têm a família deles (abaixo), porque
-  representam o conteúdo da pessoa, e não um controle.
+  representam o conteúdo da pessoa, e não um controle. Cada ação tem o glifo dela, e duas ações do
+  mesmo menu não dividem um: a borracha limpa a tela do terminal e a lixeira apaga, a caixa com a
+  seta extrai e a bandeja com a seta baixa, o alfinete prende a janela no topo e o quadro da barra
+  fixa o app na barra.
 - A cor é da pessoa. A moldura não tem matiz próprio: os degraus são cinza, a cor de destaque sai
   de Configurações, e a paleta é medida contra todas as opções de lá. A cor forte do ambiente fica
   com o que é da pessoa: os arquivos dela e a cor que ela escolheu.
@@ -223,6 +226,8 @@ confunda no menu:
 | Loja de apps | verde-azulado, #2bb89c | a sacola |
 | Lupa | ciano, #3fc1d0, com o branco quente | a lente |
 | Agente do sistema | céu, #4fb8e8 | a engrenagem |
+| Agentes | menta, #b9f1d4 a #2fa86a, vizinha do Terminal porque o app não aparece no menu | os dois balões de conversa |
+| Escritório | a marca do ONLYOFFICE, nas três cores dela | as três folhas empilhadas |
 | Navegador | azul, #2f80ea | o globo |
 | Lápis | ultramarino, #2a45c9 a #7d98ff, com a pirita | o l cursivo |
 | Editor de texto | violeta, #8f63ec, com o branco quente | as chaves e o cursor |

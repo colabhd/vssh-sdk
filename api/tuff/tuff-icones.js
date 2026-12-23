@@ -37,21 +37,25 @@
 
   // ── Os que o shell pede ───────────────────────────────────────────────────
   //
-  // Os 66 primeiros são o sprite do ambiente: barra de tarefas, menus, gerenciador de arquivos,
-  // Configurações e a central de mídia os pedem por `<use href="#ico-…">`. O traço é um só, 1,5, e
-  // o centro da caixa de cada glifo fica a meio pixel do centro do quadro (o play e o pular, que
-  // apontam para um lado, ficam no centro óptico). Os sólidos são os que nascem cheios: `more`,
-  // `audio`, os de transporte e as aspas, que vazadas viram um 6.
+  // O sprite do ambiente: barra de tarefas, menus, gerenciador de arquivos, Configurações e a
+  // central de mídia os pedem por `<use href="#ico-…">`. O traço é 1,5, e 2 nas barras de uso e nos
+  // pontos de arrastar, que com 1,5 somem a 16 px. Entre dois traços vizinhos sobra perto de 1 px
+  // ou mais, e o canto de uma moldura tem raio de 1 a 1,5. O centro da caixa de cada glifo fica a
+  // meio pixel do centro do quadro (o play e o pular, que apontam para um lado, ficam no centro
+  // óptico; o alto-falante fica no mesmo lugar nos três níveis, e só as ondas mudam). Os sólidos
+  // são os que nascem cheios: `more`, os de transporte e as aspas, que vazadas viram um 6.
   'folder':
     '<symbol id="ico-folder" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.25v4.25a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6.25a1 1 0 0 0-1-1H7.5L6 3.75H3a1 1 0 0 0-1 1v2.5z"/></symbol>',
   'folder-plus':
     '<symbol id="ico-folder-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6.75v-.5a1 1 0 0 0-1-1H7.5L6 3.75H3a1 1 0 0 0-1 1v6.75a1 1 0 0 0 1 1h5.5"/><path d="M12 8.75v4M10 10.75h4"/></symbol>',
+  'folder-upload':
+    '<symbol id="ico-folder-upload" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6.75v-.5a1 1 0 0 0-1-1H7.5L6 3.75H3a1 1 0 0 0-1 1v6.75a1 1 0 0 0 1 1h5.5"/><path d="M12 13.25v-4.5M10 10.75l2-2 2 2"/></symbol>',
   'drive':
     '<symbol id="ico-drive" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5"/><path d="M1.75 9h12.5"/><path d="M4.5 11h.01M6.75 11h.01"/></symbol>',
   'server':
     '<symbol id="ico-server" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.75h.01M4.5 11.25h.01"/></symbol>',
   'folder-open':
-    '<symbol id="ico-folder-open" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.5L3.5 12.5h9L14 7.5H7.5L6 6H3a1 1 0 0 0-1 1v.5z"/><path d="M2 7.5v-2a1 1 0 0 1 1-1h3L7.5 6h6"/></symbol>',
+    '<symbol id="ico-folder-open" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.75 5.35 8a1 1 0 0 1 .9-.55h7.05a1 1 0 0 1 .96 1.27l-.83 3.05a1 1 0 0 1-.96.73H3a1 1 0 0 1-1-1V4.75a1 1 0 0 1 1-1h3l1.5 1.5H12a1 1 0 0 1 1 1v1.2"/></symbol>',
 
   // No gerenciador de arquivos, a nuvem é uma pasta de rede: o símbolo que diz "isto não está
   // neste servidor" sem legenda. O cadeado logo abaixo é o estado `precisaSenha` da pasta de rede,
@@ -61,35 +65,49 @@
   'lock':
     '<symbol id="ico-lock" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.75 7V5.25a2.25 2.25 0 0 1 4.5 0V7"/></symbol>',
   'file':
-    '<symbol id="ico-file" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.75h5.75L13 5v8.25a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1z"/><path d="M9.75 1.75V5H13"/></symbol>',
+    '<symbol id="ico-file" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.75h5l4 4v7.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.75a1 1 0 0 1 1-1z"/><path d="M9 1.75v3a1 1 0 0 0 1 1h3"/></symbol>',
   'file-code':
-    '<symbol id="ico-file-code" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.75h5.75L13 5v8.25a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1z"/><path d="M9.75 1.75V5H13"/><path d="M6.5 8.25L5 9.75l1.5 1.5M9.5 8.25l1.5 1.5-1.5 1.5"/></symbol>',
+    '<symbol id="ico-file-code" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.75h5l4 4v7.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.75a1 1 0 0 1 1-1z"/><path d="M9 1.75v3a1 1 0 0 0 1 1h3"/><path d="M6.75 8.5 5.25 10l1.5 1.5M9.25 8.5l1.5 1.5-1.5 1.5"/></symbol>',
+  'file-text':
+    '<symbol id="ico-file-text" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.75h5l4 4v7.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.75a1 1 0 0 1 1-1z"/><path d="M9 1.75v3a1 1 0 0 0 1 1h3"/><path d="M5.75 8.75h4.5M5.75 11.25h3"/></symbol>',
+  'file-plus':
+    '<symbol id="ico-file-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.75h5l4 4v7.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.75a1 1 0 0 1 1-1z"/><path d="M9 1.75v3a1 1 0 0 0 1 1h3"/><path d="M8 8v4M6 10h4"/></symbol>',
+  'codigo':
+    '<symbol id="ico-codigo" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.75 4.75 1.75 8l3 3.25M11.25 4.75l3 3.25-3 3.25M9.25 3.5l-2.5 9"/></symbol>',
   'terminal':
     '<symbol id="ico-terminal" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5L7 8 2.5 11.5"/><path d="M9.5 12h4"/></symbol>',
   'settings':
     '<symbol id="ico-settings" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 3.37 6.74 1.52h2.52l.34 1.85 1.61.93 1.77-.63 1.26 2.18-1.43 1.22v1.86l1.43 1.22-1.26 2.18-1.77-.63-1.61.93-.34 1.85H6.74l-.34-1.85-1.61-.93-1.77.63-1.26-2.18 1.43-1.22V7.07L1.76 5.85l1.26-2.18 1.77.63z"/><circle cx="8" cy="8" r="2.25"/></symbol>',
   'search':
-    '<symbol id="ico-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M11 11L14.5 14.5"/></symbol>',
+    '<symbol id="ico-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.75" cy="6.75" r="4.75"/><path d="M10.25 10.25 14 14"/></symbol>',
   'refresh':
-    '<symbol id="ico-refresh" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89"/><path d="M12.4 1.4v3.2H9.2"/></symbol>',
+    '<symbol id="ico-refresh" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.75 8A5.75 5.75 0 1 1 8 2.25c1.65 0 3.2.65 4.35 1.8l1.4 1.45"/><path d="M13.75 2.25V5.5H10.5"/></symbol>',
   'cut':
     '<symbol id="ico-cut" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="11.5" r="2"/><circle cx="11.5" cy="11.5" r="2"/><path d="M6 10 12.5 2.5M10 10 3.5 2.5"/></symbol>',
   'copy':
-    '<symbol id="ico-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="8" height="9" rx="1"/><path d="M6 5V3.5A1.5 1.5 0 0 1 7.5 2H12.5A1.5 1.5 0 0 1 14 3.5v6A1.5 1.5 0 0 1 12.5 11H10"/></symbol>',
+    '<symbol id="ico-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="8" height="9" rx="1"/><path d="M6 5V3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-3"/></symbol>',
   'paste':
-    '<symbol id="ico-paste" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H10.5"/><path d="M5.5 1.5H10.5V4H5.5V1.5z"/><path d="M5.5 8.5h5M5.5 11h3.5"/></symbol>',
+    '<symbol id="ico-paste" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H10.5"/><rect x="5.5" y="1.75" width="5" height="2.5" rx=".75"/><path d="M5.5 8.25h5M5.5 11h3.5"/></symbol>',
   'trash':
-    '<symbol id="ico-trash" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11"/><path d="M5.5 4.5V3a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 .5.5v1.5"/><path d="M3.5 4.5L4.5 13.5h7l1-9"/></symbol>',
+    '<symbol id="ico-trash" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11"/><path d="M6 4.5V3.25a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V4.5"/><path d="M3.75 4.5l.62 8.08a1 1 0 0 0 1 .92h5.26a1 1 0 0 0 1-.92l.62-8.08"/><path d="M6.75 7.25v3.5M9.25 7.25v3.5"/></symbol>',
+  // A borracha: limpar a tela do terminal não apaga nada do disco, e por isso não é a lixeira.
+  'limpar':
+    '<symbol id="ico-limpar" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 13.25 2.4 10.15a1.25 1.25 0 0 1 0-1.77l5.65-5.65a1.25 1.25 0 0 1 1.77 0l3.45 3.45a1.25 1.25 0 0 1 0 1.77l-5.3 5.3z"/><path d="M5.25 5.55l5.2 5.2M5.5 13.25h8"/></symbol>',
   'edit':
-    '<symbol id="ico-edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2l3 3-9 9H2v-3L11 2z"/><path d="M9 4l3 3"/></symbol>',
+    '<symbol id="ico-edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 13.75l.75-3.25 7.7-7.7a1.5 1.5 0 0 1 2.1 0l.4.4a1.5 1.5 0 0 1 0 2.1L5.5 13z"/><path d="M9.25 4.25l2.5 2.5"/></symbol>',
   'minimize':
     '<symbol id="ico-minimize" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 8h10"/></symbol>',
   'maximize':
     '<symbol id="ico-maximize" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="11" height="10" rx="1"/></symbol>',
+  // A janela maximizada ou minimizada volta ao tamanho dela: o par do quadro inteiro.
+  'restaurar':
+    '<symbol id="ico-restaurar" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="9" height="9" rx="1"/><path d="M5 5V3a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-2"/></symbol>',
   'close':
     '<symbol id="ico-close" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 3L13 13M13 3L3 13"/></symbol>',
   'pin':
     '<symbol id="ico-pin" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.25 1.75h5.5"/><path d="M6.25 1.75v3.5L4.25 8.5h7.5l-2-3.25v-3.5"/><path d="M8 8.5v5.75"/></symbol>',
+  'pin-off':
+    '<symbol id="ico-pin-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.25 1.75h5.5M9.75 1.75v3.5l2 3.25M6.25 1.75v1.5M5.4 6.6 4.25 8.5H8v5.75"/><path d="M2.25 2.25l11.5 11.5"/></symbol>',
   'plus':
     '<symbol id="ico-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 2.5V13.5M2.5 8H13.5"/></symbol>',
 
@@ -103,21 +121,21 @@
 
   // O sino do centro de notificações, e o par com o sino cortado logo abaixo.
   'bell':
-    '<symbol id="ico-bell" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8a4.2 4.2 0 0 0-4.2 4.2c0 3.3-1.3 4.4-1.3 4.4h11c0 0-1.3-1.1-1.3-4.4A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.6 12.8a1.6 1.6 0 0 0 2.8 0"/></symbol>',
+    '<symbol id="ico-bell" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.75A4.1 4.1 0 0 0 3.9 5.85c0 2.6-.8 3.7-1.35 4.35a.5.5 0 0 0 .38.8h10.14a.5.5 0 0 0 .38-.8c-.55-.65-1.35-1.75-1.35-4.35A4.1 4.1 0 0 0 8 1.75z"/><path d="M6.6 13.4a1.7 1.7 0 0 0 2.8 0"/></symbol>',
   'info':
-    '<symbol id="ico-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.5V11.5M8 5V5.5"/></symbol>',
+    '<symbol id="ico-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.75v3.5M8 4.9h.01"/></symbol>',
   'warning':
-    '<symbol id="ico-warning" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L14.5 13.5H1.5L8 1.5z"/><path d="M8 6.5V9.5M8 11V12"/></symbol>',
+    '<symbol id="ico-warning" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.13 2.5a1 1 0 0 1 1.74 0l5.5 9.6a1 1 0 0 1-.87 1.5h-11a1 1 0 0 1-.87-1.5z"/><path d="M8 6v2.75M8 11.15h.01"/></symbol>',
   'download':
     '<symbol id="ico-download" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g class="tuff-ico-seta"><path d="M8 2V11M5 8l3 3 3-3"/></g><path d="M2.5 13.5h11"/></symbol>',
   'home':
-    '<symbol id="ico-home" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7L8 2l5.5 5V14H10v-4H6v4H2.5V7z"/></symbol>',
+    '<symbol id="ico-home" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.25 7.35 2.9a1 1 0 0 1 1.3 0l4.85 4.35V13a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M6.25 14v-3.5a.75.75 0 0 1 .75-.75h2a.75.75 0 0 1 .75.75V14"/></symbol>',
   'arrow-left':
     '<symbol id="ico-arrow-left" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3L5 8l5.5 5"/></symbol>',
   'arrow-right':
     '<symbol id="ico-arrow-right" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3L11 8 5.5 13"/></symbol>',
   'upload':
-    '<symbol id="ico-upload" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V4M5 7l3-3 3 3M2.5 13.5h11"/></symbol>',
+    '<symbol id="ico-upload" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V2.5M5 5.5l3-3 3 3M2.5 13.5h11"/></symbol>',
   'external':
     '<symbol id="ico-external" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4v4M14 2l-6 6"/><path d="M7 4H3.5A1.5 1.5 0 0 0 2 5.5v7A1.5 1.5 0 0 0 3.5 14h7A1.5 1.5 0 0 0 12 12.5V9"/></symbol>',
   'more':
@@ -125,28 +143,32 @@
   'grid':
     '<symbol id="ico-grid" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/></symbol>',
   'image':
-    '<symbol id="ico-image" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><circle cx="5.5" cy="6.25" r="1.25" fill="currentColor" stroke="none"/><path d="M1.75 11.25l3.5-3.5 3 3 2-2 4 4"/></symbol>',
+    '<symbol id="ico-image" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><circle cx="5.25" cy="6.25" r="1.25" fill="currentColor" stroke="none"/><path d="M14.25 10l-2.3-2.3a1.25 1.25 0 0 0-1.77 0L4.65 13.25"/></symbol>',
   'video':
-    '<symbol id="ico-video" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="4" width="9" height="8" rx="1.5"/><path d="M10.75 7.25l3.5-2v5.5l-3.5-2z" fill="currentColor"/></symbol>',
+    '<symbol id="ico-video" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="4" width="8.5" height="8" rx="1.5"/><path d="M10.25 7.25l3.25-2.1a.5.5 0 0 1 .75.45v4.8a.5.5 0 0 1-.75.45l-3.25-2.1"/></symbol>',
   'audio':
-    '<symbol id="ico-audio" viewBox="0 0 16 16" fill="currentColor"><circle cx="4.5" cy="11.5" r="2" opacity=".9"/><circle cx="11.5" cy="9.5" r="2" opacity=".9"/><path d="M6.5 11.5V4.5l7-1.5v5.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>',
+    '<symbol id="ico-audio" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11.75V4.25l7.25-1.5v7.5"/><circle cx="4.25" cy="11.75" r="1.75" fill="currentColor"/><circle cx="11.5" cy="10.25" r="1.75" fill="currentColor"/></symbol>',
   'archive':
     '<symbol id="ico-archive" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.25" width="12.5" height="3.5" rx="1"/><path d="M2.75 5.75v6.5a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5v-6.5"/><path d="M6.5 8.75h3"/></symbol>',
+  // Tirar de dentro do comprimido: a caixa do `archive`, com a seta que sai. O `download` é baixar.
+  'extrair':
+    '<symbol id="ico-extrair" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.25" width="12.5" height="3.5" rx="1"/><path d="M2.75 5.75v6.5a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5v-6.5"/><path d="M8 11.75v-3.5M6.25 9.75 8 8l1.75 1.75"/></symbol>',
   'pdf':
-    '<symbol id="ico-pdf" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.75h5.75L13 5v8.25a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10.5a1 1 0 0 1 1-1z"/><path d="M9.75 1.75V5H13"/><path d="M5.25 12.25c1.1-1.4 2.3-3.6 2.45-5.3.05-.75-.75-.85-.85-.15-.25 1.75 1.85 3.9 3.65 4.4.75.2.85-.55.15-.75-1.4-.4-3.6.1-5.4 1.8z" stroke-width="1.1"/></symbol>',
+    '<symbol id="ico-pdf" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.75h5l4 4v7.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.75a1 1 0 0 1 1-1z"/><path d="M9 1.75v3a1 1 0 0 0 1 1h3"/><path d="M5.25 12.25c1.1-1.4 2.3-3.6 2.45-5.3.05-.75-.75-.85-.85-.15-.25 1.75 1.85 3.9 3.65 4.4.75.2.85-.55.15-.75-1.4-.4-3.6.1-5.4 1.8z" stroke-width="1.1"/></symbol>',
   'palette':
     '<symbol id="ico-palette" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.75a6.25 6.25 0 0 0 0 12.5c.9 0 1.5-.6 1.5-1.4 0-.45-.2-.75-.4-1.05-.2-.3-.35-.55-.35-.95 0-.85.65-1.5 1.5-1.5h1.4a2.6 2.6 0 0 0 2.6-2.6c0-2.75-2.8-5-6.25-5z"/><circle cx="4.9" cy="7.6" r=".95" fill="currentColor" stroke="none"/><circle cx="6.6" cy="4.7" r=".95" fill="currentColor" stroke="none"/><circle cx="9.9" cy="4.8" r=".95" fill="currentColor" stroke="none"/></symbol>',
   'globe':
     '<symbol id="ico-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M8 1.75c-1.9 1.75-2.75 3.85-2.75 6.25s.85 4.5 2.75 6.25c1.9-1.75 2.75-3.85 2.75-6.25S9.9 3.5 8 1.75z"/><path d="M1.75 8h12.5"/></symbol>',
   'volume-off':
-    '<symbol id="ico-volume-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5L5 6H2.5v4H5l3 3V3.5z"/><path d="M11 6.5l2.5 3M13.5 6.5L11 9.5"/></symbol>',
+    '<symbol id="ico-volume-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.75 4.75 5.5h-2.5a.5.5 0 0 0-.5.5v4a.5.5 0 0 0 .5.5h2.5L8 13.25z"/><path d="M10.75 6.25l3.5 3.5M14.25 6.25l-3.5 3.5"/></symbol>',
   'volume-on':
-    '<symbol id="ico-volume-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5L5 6H2.5v4H5l3 3V3.5z"/><path d="M11 5.5c.9.8 1.5 1.8 1.5 2.5s-.6 1.7-1.5 2.5"/></symbol>',
+    '<symbol id="ico-volume-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.75 4.75 5.5h-2.5a.5.5 0 0 0-.5.5v4a.5.5 0 0 0 .5.5h2.5L8 13.25z"/><path d="M10.4 6a3 3 0 0 1 0 4"/><path d="M12.5 3.85a6 6 0 0 1 0 8.3"/></symbol>',
 
   // O nível intermediário: só com dois ícones, o botão da barra dizia "tem som" ou "não tem", e a
-  // diferença entre 15% e 100% ficava invisível até abrir o painel.
+  // diferença entre 15% e 100% ficava invisível até abrir o painel. A segunda onda fica apagada em
+  // vez de sair, para o glifo ocupar a mesma caixa dos vizinhos em todo volume.
   'volume-low':
-    '<symbol id="ico-volume-low" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5L5 6H2.5v4H5l3 3V3.5z"/><path d="M10.75 6.5c.5.45.75.95.75 1.5s-.25 1.05-.75 1.5"/></symbol>',
+    '<symbol id="ico-volume-low" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.75 4.75 5.5h-2.5a.5.5 0 0 0-.5.5v4a.5.5 0 0 0 .5.5h2.5L8 13.25z"/><path d="M10.4 6a3 3 0 0 1 0 4"/><path d="M12.5 3.85a6 6 0 0 1 0 8.3" opacity=".35"/></symbol>',
 
   // A bateria do aparelho, na bandeja: três níveis de carga e o raio de quando está na tomada.
   'bateria-cheia':
@@ -167,17 +189,17 @@
   // Janela sobre janela: a sessão de aplicativos nativos (o motor X11), que traz as janelas do
   // servidor para dentro do ambiente. O monitor ao lado é a tela inteira; este é o que se abre nela.
   'janelas':
-    '<symbol id="ico-janelas" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.25 5.5V3.25a1 1 0 0 1 1-1h7.25a1 1 0 0 1 1 1V9a1 1 0 0 1-1 1h-2.25M5.25 4.75h9.25"/><rect x="1.5" y="6" width="9.5" height="7.75" rx="1"/><path d="M1.5 8.5h9.5"/></symbol>',
+    '<symbol id="ico-janelas" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4V3.25a1 1 0 0 1 1-1h7.25a1 1 0 0 1 1 1V9a1 1 0 0 1-1 1h-.5"/><rect x="1.75" y="6" width="9" height="7.75" rx="1"/><path d="M1.75 8.75h9"/></symbol>',
   'keyboard':
-    '<symbol id="ico-keyboard" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="4.5" width="13" height="7" rx="1.5"/><path d="M4 7.5h.01M7 7.5h.01M10 7.5h.01M13 7.5h.01M5.5 9.5h5"/></symbol>',
+    '<symbol id="ico-keyboard" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M4.25 6.75h.01M6.75 6.75h.01M9.25 6.75h.01M11.75 6.75h.01M5.5 9.5h5"/></symbol>',
   'layout':
-    '<symbol id="ico-layout" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5H3a1.5 1.5 0 0 0-1.5 1.5v4.5A1.5 1.5 0 0 0 3 14h10a1.5 1.5 0 0 0 1.5-1.5V10"/><path d="M4.25 9.25h.01M7 9.25h.01M5 11.75h5"/><circle cx="12.5" cy="4.25" r="2.75"/><path d="M9.75 4.25h5.5M12.5 1.5c-.75.8-1.1 1.7-1.1 2.75s.35 1.95 1.1 2.75c.75-.8 1.1-1.7 1.1-2.75S13.25 2.3 12.5 1.5z" stroke-width="1"/></symbol>',
+    '<symbol id="ico-layout" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M5.5 10.75 8 5.25l2.5 5.5M6.4 9h3.2"/></symbol>',
   'tiling':
-    '<symbol id="ico-tiling" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6.5 2.5v11"/><rect x="1.5" y="2.5" width="5" height="11" rx="1.5" fill="currentColor" stroke="none" opacity=".35"/></symbol>',
+    '<symbol id="ico-tiling" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.25" y="2.25" width="11.5" height="11.5" rx="1.5"/><path d="M7.25 2.25v11.5M7.25 8h6.5"/></symbol>',
   'fullscreen':
-    '<symbol id="ico-fullscreen" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></symbol>',
+    '<symbol id="ico-fullscreen" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 5.75v-2.5a1 1 0 0 1 1-1h2.5M10.25 2.25h2.5a1 1 0 0 1 1 1v2.5M13.75 10.25v2.5a1 1 0 0 1-1 1h-2.5M5.75 13.75h-2.5a1 1 0 0 1-1-1v-2.5"/></symbol>',
   'fullscreen-exit':
-    '<symbol id="ico-fullscreen-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4"/></symbol>',
+    '<symbol id="ico-fullscreen-exit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.75 2.25v2.5a1 1 0 0 1-1 1h-2.5M10.25 2.25v2.5a1 1 0 0 0 1 1h2.5M13.75 10.25h-2.5a1 1 0 0 0-1 1v2.5M2.25 10.25h2.5a1 1 0 0 1 1 1v2.5"/></symbol>',
   'menu':
     '<symbol id="ico-menu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></symbol>',
 
@@ -186,30 +208,37 @@
   'certificado':
     '<symbol id="ico-certificado" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="6" r="3.25"/><path d="M5.9 8.6 5 13.75l3-1.5 3 1.5-.9-5.15"/></symbol>',
   'cookie':
-    '<symbol id="ico-cookie" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.25 8.5A5.25 5.25 0 1 1 7.5 2.75a2 2 0 0 0 2.5 2.5 2 2 0 0 0 3.25 3.25z"/><circle cx="5.75" cy="7" r=".6" fill="currentColor"/><circle cx="8.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="5.5" cy="10.25" r=".6" fill="currentColor"/></symbol>',
+    '<symbol id="ico-cookie" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2a6 6 0 1 0 6 6 2.6 2.6 0 0 1-3-3 2.6 2.6 0 0 1-3-3z"/><path d="M6 6.25h.01M5.25 9.5h.01M8.5 8.5h.01M9 11.5h.01"/></symbol>',
   'extensao':
     '<symbol id="ico-extensao" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.75 4.75h2.5v-.5a1.5 1.5 0 0 1 3 0v.5h3v3h.5a1.5 1.5 0 0 1 0 3h-.5v2.5h-8.5v-2.5h.5a1.5 1.5 0 0 0 0-3h-.5z"/></symbol>',
   'historico':
-    '<symbol id="ico-historico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.75 8a5.25 5.25 0 1 0 1.55-3.7"/><path d="M2.75 2.75v2.5h2.5"/><path d="M8 5.25V8l2 1.5"/></symbol>',
+    '<symbol id="ico-historico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 8A5.75 5.75 0 1 0 8 2.25c-1.65 0-3.2.65-4.35 1.8L2.25 5.5"/><path d="M2.25 2.25V5.5H5.5"/><path d="M8 5v3.25l2.25 1.25"/></symbol>',
   'chevron-down':
     '<symbol id="ico-chevron-down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></symbol>',
   'clock':
     '<symbol id="ico-clock" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></symbol>',
   'bell-off':
-    '<symbol id="ico-bell-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 3.3A4 4 0 0 1 12 6c0 3 1 4 1 4H6.5"/><path d="M4 4.6C3.7 5 3.5 5.5 3.5 6c0 3-1 4-1 4h7"/><path d="M6.6 13a1.8 1.8 0 0 0 2.8 0"/><path d="M2.2 2.2l11.6 11.6"/></symbol>',
+    '<symbol id="ico-bell-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 2.07A4.1 4.1 0 0 1 12.1 5.85c0 1.3.2 2.25.47 2.95"/><path d="M3.85 6.6c-.15 2-.8 2.98-1.3 3.6a.5.5 0 0 0 .38.8h5.1"/><path d="M6.6 13.4a1.7 1.7 0 0 0 2.8 0"/><path d="M2.25 2.25l11.5 11.5"/></symbol>',
   // O Não perturbe, na central: a lua de quem não quer ser chamado agora.
   'moon':
     '<symbol id="ico-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.2 9.8A5.6 5.6 0 0 1 6.2 2.8a5.6 5.6 0 1 0 7 7z"/></symbol>',
   'power':
     '<symbol id="ico-power" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v6"/><path d="M12 4.2a5.5 5.5 0 1 1-8 0"/></symbol>',
+  'entrar':
+    '<symbol id="ico-entrar" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.75 2.25h2.75a1.25 1.25 0 0 1 1.25 1.25v9a1.25 1.25 0 0 1-1.25 1.25H9.75"/><path d="M6.75 5l3 3-3 3M9.5 8H2.25"/></symbol>',
+  'sair':
+    '<symbol id="ico-sair" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.25 2.25H3.5a1.25 1.25 0 0 0-1.25 1.25v9a1.25 1.25 0 0 0 1.25 1.25h2.75"/><path d="M10.75 5l3 3-3 3M13.5 8H6.25"/></symbol>',
   'cpu':
     '<symbol id="ico-cpu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="7" height="7" rx="1"/><path d="M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/></symbol>',
+  // As três barras de uso do ícone do Gerenciador de tarefas. O chip é o processador e a placa.
+  'barras':
+    '<symbol id="ico-barras" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.25 13V9.5M8 13V3M12.75 13V6.25" stroke-width="2"/></symbol>',
 
   // O Chaveiro: uma credencial de app é uma chave; a seção de atalho em Configurações usa o escudo.
   'key':
     '<symbol id="ico-key" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.25" cy="10.75" r="3"/><path d="M7.4 8.6 13.5 2.5M11 5l2 2M9.25 6.75l2 2"/></symbol>',
   'shield':
-    '<symbol id="ico-shield" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.75 13 3.5v4.25c0 3-2.1 5.4-5 6.5-2.9-1.1-5-3.5-5-6.5V3.5L8 1.75z"/></symbol>',
+    '<symbol id="ico-shield" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.75c1.4 1.1 3 1.7 4.6 1.8a.5.5 0 0 1 .4.5v3.7c0 3-2.1 5.4-5 6.5-2.9-1.1-5-3.5-5-6.5v-3.7a.5.5 0 0 1 .4-.5c1.6-.1 3.2-.7 4.6-1.8z"/></symbol>',
   'bar-bottom':
     '<symbol id="ico-bar-bottom" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect x="1.5" y="10.5" width="13" height="3" rx="1" fill="currentColor" stroke="none"/></symbol>',
   'bar-top':
@@ -236,9 +265,9 @@
   'skip-forward':
     '<symbol id="ico-skip-forward" viewBox="0 0 16 16" fill="currentColor"><path d="M3.25 3.25v9.5L10.25 8z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><rect x="11" y="3" width="1.75" height="10" rx=".6"/></symbol>',
   'voltar-10':
-    '<symbol id="ico-voltar-10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5.5A5.5 5.5 0 0 0 3.6 3.6"/><path d="M3.25 1.25v2.6h2.6"/><path d="M4.25 8.75l1.25-.75v6"/><rect x="8.5" y="8" width="3.5" height="6" rx="1.75"/></symbol>',
+    '<symbol id="ico-voltar-10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.75 1.5v3h3"/><path d="M2.75 4.5C4 2.9 5.9 2 8 2c2.6 0 4.75 1.5 5.4 3.75"/><path d="M4 9.5l1.5-1V14"/><rect x="8.5" y="8.5" width="3.75" height="5.5" rx="1.85"/></symbol>',
   'avancar-10':
-    '<symbol id="ico-avancar-10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5a5.5 5.5 0 0 1 9.4-1.9"/><path d="M12.75 1.25v2.6h-2.6"/><path d="M4.25 8.75l1.25-.75v6"/><rect x="8.5" y="8" width="3.5" height="6" rx="1.75"/></symbol>',
+    '<symbol id="ico-avancar-10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.25 1.5v3h-3"/><path d="M13.25 4.5C12 2.9 10.1 2 8 2 5.4 2 3.25 3.5 2.6 5.75"/><path d="M4 9.5l1.5-1V14"/><rect x="8.5" y="8.5" width="3.75" height="5.5" rx="1.85"/></symbol>',
 
   // ── O que um player completo e um visualizador de imagens pedem ───────────
   //
@@ -247,11 +276,11 @@
   // chamam `arrow-left`/`arrow-right`, e o desenho é o mesmo chevron. Não há `cast`: um ícone sem
   // consumidor é a mesma dívida de uma classe CSS que não estiliza nada.
   'pip':
-    '<symbol id="ico-pip" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1"/><rect x="8" y="7.9" width="4.4" height="3.4" rx=".6"/></symbol>',
+    '<symbol id="ico-pip" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><rect x="7.5" y="7.5" width="4.75" height="3.75" rx=".75" fill="currentColor" stroke="none"/></symbol>',
   'subtitles':
-    '<symbol id="ico-subtitles" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M4.25 8.25h3.5M9.25 8.25h2.5M4.25 10.75h7.5"/></symbol>',
+    '<symbol id="ico-subtitles" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M4.5 7.75h2.25M9.25 7.75h2.25M4.5 10.5h7"/></symbol>',
   'speed':
-    '<symbol id="ico-speed" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 11.25a5.75 5.75 0 1 1 11.5 0"/><path d="M8 11.25l3-3.5"/><path d="M4.1 7.2l.9.6M8 5.5v1M11.9 7.2l-.9.6"/><circle cx="8" cy="11.25" r="1" fill="currentColor" stroke="none"/></symbol>',
+    '<symbol id="ico-speed" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12.6a6 6 0 1 1 8.8 0"/><path d="M8 8.5l2.5-2.5"/><circle cx="8" cy="8.5" r="1.1" fill="currentColor" stroke="none"/></symbol>',
   'repeat':
     '<symbol id="ico-repeat" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 1.5L14 4l-2.5 2.5"/><path d="M2 7.25v-.5A2.75 2.75 0 0 1 4.75 4H14"/><path d="M4.5 14.5L2 12l2.5-2.5"/><path d="M14 8.75v.5A2.75 2.75 0 0 1 11.25 12H2"/></symbol>',
   'repeat-one':
@@ -259,27 +288,29 @@
   'shuffle':
     '<symbol id="ico-shuffle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12h.9c.9 0 1.7-.4 2.2-1.1l4-5.8c.5-.7 1.3-1.1 2.2-1.1h3.7"/><path d="M12 1.5l2.5 2.5L12 6.5"/><path d="M1.5 4h1.3c1 0 1.9.6 2.4 1.5"/><path d="M14.5 12h-3.9c-.9 0-1.7-.5-2.2-1.2l-.35-.5"/><path d="M12 9.5l2.5 2.5-2.5 2.5"/></symbol>',
   'zoom-in':
-    '<symbol id="ico-zoom-in" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M11 11l3.5 3.5"/><path d="M7 5.2v3.6M5.2 7h3.6"/></symbol>',
+    '<symbol id="ico-zoom-in" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.75" cy="6.75" r="4.75"/><path d="M10.25 10.25 14 14"/><path d="M6.75 4.9v3.7M4.9 6.75h3.7"/></symbol>',
   'zoom-out':
-    '<symbol id="ico-zoom-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M11 11l3.5 3.5"/><path d="M5.2 7h3.6"/></symbol>',
+    '<symbol id="ico-zoom-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.75" cy="6.75" r="4.75"/><path d="M10.25 10.25 14 14"/><path d="M4.9 6.75h3.7"/></symbol>',
   // O tamanho do texto é a letra com menos e mais, e não a lupa: a lupa é a busca, e as duas ficam
   // lado a lado na barra da Ajuda.
   'texto-menor':
     '<symbol id="ico-texto-menor" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.75 13 5.5 3.5 9.25 13M3.1 9.6h4.8"/><path d="M11 6h3.5"/></symbol>',
   'texto-maior':
     '<symbol id="ico-texto-maior" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.75 13 5.5 3.5 9.25 13M3.1 9.6h4.8"/><path d="M11 6h3.5M12.75 4.25v3.5"/></symbol>',
+  'texto-normal':
+    '<symbol id="ico-texto-normal" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.75 13 8 3l4.25 10M5.2 9.6h5.6"/></symbol>',
   'fit':
     '<symbol id="ico-fit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.75 5V3.25a1.5 1.5 0 0 1 1.5-1.5H5M11 1.75h1.75a1.5 1.5 0 0 1 1.5 1.5V5M14.25 11v1.75a1.5 1.5 0 0 1-1.5 1.5H11M5 14.25H3.25a1.5 1.5 0 0 1-1.5-1.5V11"/><rect x="5" y="5.5" width="6" height="5" rx="1"/></symbol>',
   'rotate-left':
-    '<symbol id="ico-rotate-left" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 8a5.4 5.4 0 1 0 1.7-3.9"/><path d="M2.2 3.2v3.3h3.3"/></symbol>',
+    '<symbol id="ico-rotate-left" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="8.25" y="7.75" width="6" height="6" rx="1"/><path d="M11 3.25H7a3.5 3.5 0 0 0-3.5 3.5v3.5"/><path d="M5.75 8.25L3.5 10.5 1.25 8.25"/></symbol>',
   'rotate-right':
-    '<symbol id="ico-rotate-right" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.4 8a5.4 5.4 0 1 1-1.7-3.9"/><path d="M13.8 3.2v3.3h-3.3"/></symbol>',
+    '<symbol id="ico-rotate-right" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="7.75" width="6" height="6" rx="1"/><path d="M5 3.25h4a3.5 3.5 0 0 1 3.5 3.5v3.5"/><path d="M10.25 8.25l2.25 2.25 2.25-2.25"/></symbol>',
   'crop':
     '<symbol id="ico-crop" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 1.6v9.8h9.8"/><path d="M1.6 4.6h9.8v9.8"/></symbol>',
   'eye':
     '<symbol id="ico-eye" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8S3.9 4 8 4s6.5 4 6.5 4-2.4 4-6.5 4-6.5-4-6.5-4z"/><circle cx="8" cy="8" r="1.8"/></symbol>',
   'eye-off':
-    '<symbol id="ico-eye-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 4.2A6.7 6.7 0 0 1 8 4c4.1 0 6.5 4 6.5 4a12.4 12.4 0 0 1-2.1 2.5M4.2 5.4A12.3 12.3 0 0 0 1.5 8s2.4 4 6.5 4c.8 0 1.6-.15 2.3-.4"/><path d="M2 2l12 12"/></symbol>',
+    '<symbol id="ico-eye-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.9 4.1A6.9 6.9 0 0 1 8 4c4.1 0 6.5 4 6.5 4a12.4 12.4 0 0 1-1.35 1.75"/><path d="M3.1 6.1A12 12 0 0 0 1.5 8s2.4 4 6.5 4c.35 0 .7-.03 1-.08"/><path d="M2.25 2.25l11.5 11.5"/></symbol>',
   'chevron-up':
     '<symbol id="ico-chevron-up" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10L8 5.5l4.5 4.5"/></symbol>',
   'estrela-cheia':
@@ -287,33 +318,37 @@
   'star':
     '<symbol id="ico-star" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2l1.8 3.75 4.05.58-2.93 2.9.7 4.15L8 11.62l-3.62 1.98.7-4.15L2.15 6.53l4.05-.58z"/></symbol>',
   'check-circle':
-    '<symbol id="ico-check-circle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M5.4 8.2l1.9 1.9 3.4-3.7"/></symbol>',
+    '<symbol id="ico-check-circle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.25 8.2l1.95 1.95 3.55-3.8"/></symbol>',
   'x-circle':
-    '<symbol id="ico-x-circle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M6.1 6.1l3.8 3.8M9.9 6.1l-3.8 3.8"/></symbol>',
+    '<symbol id="ico-x-circle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M6 6l4 4M10 6l-4 4"/></symbol>',
   'help':
-    '<symbol id="ico-help" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M6.35 6.3a1.7 1.7 0 1 1 2.3 1.7c-.5.2-.65.6-.65 1v.25"/><path d="M8 11.7h.01"/></symbol>',
+    '<symbol id="ico-help" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M6.25 6.2A1.8 1.8 0 1 1 8.7 7.9c-.5.2-.7.55-.7 1.1"/><path d="M8 11.4h.01"/></symbol>',
   'filter':
-    '<symbol id="ico-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 3.2h11.6l-4.55 5.35v4.05l-2.5 1.2V8.55z"/></symbol>',
+    '<symbol id="ico-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.9 2.75h10.2a.6.6 0 0 1 .46 1L9.5 8.6v3.9a.6.6 0 0 1-.33.54l-1.8.9a.6.6 0 0 1-.87-.54V8.6L2.44 3.75a.6.6 0 0 1 .46-1z"/></symbol>',
   'list':
     '<symbol id="ico-list" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.6 4h.01M2.6 8h.01M2.6 12h.01"/></symbol>',
+  'ordenar':
+    '<symbol id="ico-ordenar" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.75 13.25V2.75M2.25 5.25l2.5-2.5 2.5 2.5M11.25 2.75v10.5M8.75 10.75l2.5 2.5 2.5-2.5"/></symbol>',
+  'selecionar-tudo':
+    '<symbol id="ico-selecionar-tudo" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.25 2.25H3.5A1.25 1.25 0 0 0 2.25 3.5v.75M11.75 2.25h.75a1.25 1.25 0 0 1 1.25 1.25v.75M13.75 11.75v.75a1.25 1.25 0 0 1-1.25 1.25h-.75M4.25 13.75H3.5a1.25 1.25 0 0 1-1.25-1.25v-.75M7.5 2.25h1M7.5 13.75h1M2.25 7.5v1M13.75 7.5v1"/><rect x="5.25" y="5.25" width="5.5" height="5.5" rx=".75" fill="currentColor" stroke="none"/></symbol>',
   'columns':
-    '<symbol id="ico-columns" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.2" width="12" height="9.6" rx="1"/><path d="M8 3.2v9.6"/></symbol>',
+    '<symbol id="ico-columns" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M8 2.75v10.5"/></symbol>',
   'tag':
     '<symbol id="ico-tag" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 1.9H13a1 1 0 0 1 1 1v4.5a1 1 0 0 1-.3.7l-5.6 5.6a1 1 0 0 1-1.4 0L2.3 9.3a1 1 0 0 1 0-1.4l5.5-5.6a1 1 0 0 1 .7-.4z"/><path d="M11 5h.01"/></symbol>',
   'calendar':
-    '<symbol id="ico-calendar" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.4" width="12" height="10.6" rx="1"/><path d="M2 6.6h12M5.4 1.9v3M10.6 1.9v3"/></symbol>',
+    '<symbol id="ico-calendar" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="3.25" width="12.5" height="10.75" rx="1.5"/><path d="M1.75 6.75h12.5M5.25 1.75v3M10.75 1.75v3"/></symbol>',
   'link':
     '<symbol id="ico-link" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.7 9.3a2.9 2.9 0 0 0 4.1 0l1.9-1.9a2.9 2.9 0 1 0-4.1-4.1l-1 1"/><path d="M9.3 6.7a2.9 2.9 0 0 0-4.1 0L3.3 8.6a2.9 2.9 0 1 0 4.1 4.1l1-1"/></symbol>',
   // A seta curva no canto de um atalho: um arquivo do VSSH que aponta para outro lugar. O link
   // simbólico, que é do sistema de arquivos, fica com o elo.
   'atalho':
-    '<symbol id="ico-atalho" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5V10a4 4 0 0 1 4-4h4"/><path d="M9.5 3.5L12 6l-2.5 2.5"/></symbol>',
+    '<symbol id="ico-atalho" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.75 12.75V10.5a5 5 0 0 1 5-5h5.5"/><path d="M10 2.25l3.25 3.25L10 8.75"/></symbol>',
   'share':
     '<symbol id="ico-share" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11.8" cy="3.6" r="1.9"/><circle cx="4.2" cy="8" r="1.9"/><circle cx="11.8" cy="12.4" r="1.9"/><path d="M5.9 7.05l4.2-2.5M5.9 8.95l4.2 2.5"/></symbol>',
   'save':
-    '<symbol id="ico-save" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.6a1 1 0 0 1 1-1h7.1L13.5 5.5v7a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M5.2 2.6v3.6h5.4V2.6"/><path d="M5.2 13.5V9.6h5.6v3.9"/></symbol>',
+    '<symbol id="ico-save" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5a1 1 0 0 1 1-1h6.6a1 1 0 0 1 .7.3l2.4 2.4a1 1 0 0 1 .3.7v6.6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M5.25 2.5v2.75H9V2.5"/><path d="M5 13.5V9.75A.75.75 0 0 1 5.75 9h4.5a.75.75 0 0 1 .75.75v3.75"/></symbol>',
   'drag':
-    '<symbol id="ico-drag" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 4h.01M9.8 4h.01M6.2 8h.01M9.8 8h.01M6.2 12h.01M9.8 12h.01"/></symbol>',
+    '<symbol id="ico-drag" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 4h.01M9.8 4h.01M6.2 8h.01M9.8 8h.01M6.2 12h.01M9.8 12h.01"/></symbol>',
 
   // ── Edição de texto, comentários e pessoas ────────────────────────────────
   //
@@ -333,33 +368,37 @@
   'quote':
     '<symbol id="ico-quote" viewBox="0 0 16 16" fill="currentColor"><path d="M2.35 10.25C2.35 7.5 3.65 5.35 6.2 4.1L6.75 4.95C5.15 5.95 4.4 6.95 4.25 8.02A2.25 2.25 0 1 1 2.35 10.25Z"/><path d="M8.65 10.25C8.65 7.5 9.95 5.35 12.5 4.1L13.05 4.95C11.45 5.95 10.7 6.95 10.55 8.02A2.25 2.25 0 1 1 8.65 10.25Z"/></symbol>',
   'table':
-    '<symbol id="ico-table" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M2 6.5h12M2 9.75h12M6.5 6.5v6.5"/></symbol>',
+    '<symbol id="ico-table" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M1.75 6.25h12.5M1.75 9.75h12.5M6.25 6.25v7"/></symbol>',
   'sigma':
     '<symbol id="ico-sigma" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5H4l4.25 4.5L4 12.5h8"/></symbol>',
   'footnote':
     '<symbol id="ico-footnote" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5h6M2.5 9h9M2.5 13h11"/><path d="M11.5 3l1.2-.8v3.8" stroke-width="1.2"/></symbol>',
   'book':
-    '<symbol id="ico-book" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12.5V3.5A1.5 1.5 0 0 1 4.5 2H13v9.5H4.5A1.5 1.5 0 0 0 3 13a1.5 1.5 0 0 0 1.5 1.5H13"/><path d="M6 5h4"/></symbol>',
+    '<symbol id="ico-book" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12.75V3.5A1.5 1.5 0 0 1 4.5 2h7.75a.75.75 0 0 1 .75.75v10.75a.75.75 0 0 1-.75.75H4.5a1.5 1.5 0 0 1 0-3H13"/><path d="M6 5h4"/></symbol>',
   'comment':
-    '<symbol id="ico-comment" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7.5H7.5l-3 2.5V11h-2z"/></symbol>',
+    '<symbol id="ico-comment" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.25 2.75h9.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H7.5l-3 2.5v-2.5H3.25a1 1 0 0 1-1-1v-6.5a1 1 0 0 1 1-1z"/></symbol>',
   'users':
     '<symbol id="ico-users" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5.5" r="2.25"/><path d="M1.75 13c0-2.2 1.9-3.6 4.25-3.6s4.25 1.4 4.25 3.6"/><path d="M10.75 3.4a2.2 2.2 0 0 1 0 4.2"/><path d="M12.2 9.6c1.3.4 2.05 1.6 2.05 3.4"/></symbol>',
+  'user':
+    '<symbol id="ico-user" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5" r="2.75"/><path d="M2.75 13.75c0-2.6 2.35-4.25 5.25-4.25s5.25 1.65 5.25 4.25"/></symbol>',
   'outline':
     '<symbol id="ico-outline" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11M5 8h8.5M7.5 12.5h6"/></symbol>',
   'form':
-    '<symbol id="ico-form" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 2.5h5"/><rect x="2" y="4.25" width="12" height="3.25" rx="1"/><path d="M2.5 9.75h5"/><rect x="2" y="11.5" width="12" height="3.25" rx="1"/></symbol>',
+    '<symbol id="ico-form" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 1.75h4.5"/><rect x="1.75" y="4.25" width="12.5" height="2.5" rx=".75"/><path d="M2.25 9.25h4.5"/><rect x="1.75" y="11.75" width="12.5" height="2.5" rx=".75"/></symbol>',
   'heading':
     '<symbol id="ico-heading" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3v10M3.5 8h6M9.5 3v10"/><path d="M12 9.5l1.25-.8V13" stroke-width="1.2"/></symbol>',
   'paragraph':
     '<symbol id="ico-paragraph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M2.5 7h11M2.5 10h11M2.5 13h7"/></symbol>',
+  'quebra-linha':
+    '<symbol id="ico-quebra-linha" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 3.5h11.5M2.25 8h9a2.25 2.25 0 0 1 0 4.5H8.25M10 10.75 8.25 12.5 10 14.25M2.25 12.5h3"/></symbol>',
   'crossref':
-    '<symbol id="ico-crossref" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="1.75" width="6" height="5" rx="1"/><rect x="8.25" y="9.25" width="6" height="5" rx="1"/><path d="M4.75 6.75v3.75A1.25 1.25 0 0 0 6 11.75h1.75"/><path d="M6.5 10.25l1.5 1.5-1.5 1.5"/></symbol>',
+    '<symbol id="ico-crossref" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="1.75" width="6" height="5" rx="1"/><rect x="9.75" y="9.25" width="4.5" height="5" rx="1"/><path d="M4 6.75v3.75a1.25 1.25 0 0 0 1.25 1.25H7.5"/><path d="M6 10.25l1.5 1.5L6 13.25"/></symbol>',
   'reply':
     '<symbol id="ico-reply" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4L2.5 7.5 6 11"/><path d="M2.5 7.5H9a4 4 0 0 1 4 4v1"/></symbol>',
   'cloud-off':
-    '<symbol id="ico-cloud-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 12.5h6.65a2.75 2.75 0 0 0 .45-5.46A3.75 3.75 0 0 0 4.5 6.55 3 3 0 0 0 4.6 12.5z"/><path d="M2.5 2.5l11 11"/></symbol>',
+    '<symbol id="ico-cloud-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.95 4.1a3.75 3.75 0 0 1 4.75 2.94 2.75 2.75 0 0 1 2.17 3.56"/><path d="M3.4 6.75a3 3 0 0 0 1.2 5.75h4.9"/><path d="M2.25 2.25l11.5 11.5"/></symbol>',
   'pages':
-    '<symbol id="ico-pages" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.25 1.75h4L13 4.5v7.25a1 1 0 0 1-1 1H6.25a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M10.25 1.75V4.5H13"/><path d="M3 4.75v8.5a1 1 0 0 0 1 1h6.25"/></symbol>',
+    '<symbol id="ico-pages" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.25 1.75h3.8L13 4.7v7.05a1 1 0 0 1-1 1H6.25a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M2.75 4.75v8.5a1 1 0 0 0 1 1h6.25"/></symbol>',
 
   // ── Notas ligadas ─────────────────────────────────────────────────────────
   //
