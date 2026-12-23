@@ -2055,17 +2055,45 @@
 
   /* ── Tooltip ────────────────────────────────────────────────────────────────
      O `title` nativo é desenhado pelo sistema: no Windows, uma caixinha clara
-     com fonte do sistema, no meio de uma janela escura. Este é desenhado pela
-     folha.
+     com fonte do sistema, no meio de uma janela escura. Este é do Tuff, e o
+     texto vem de `data-tuff-dica`. O `tuff.js` o desenha (`TuffDica`), numa
+     caixa só por documento, acima de tudo. O documento que carrega só esta
+     folha fica com o `::after`, que a borda de uma lista que rola corta.
 
-     O texto vem de `data-tuff-dica`, e o elemento deve ter também um rótulo
-     acessível próprio (`aria-label`, ou texto visível): um tooltip em CSS puro
-     não é anunciado por leitor de tela, e usá-lo como única fonte da informação
-     a esconderia de quem mais precisa dela. Ele é reforço, nunca o único
-     caminho. */
+     O elemento deve ter também um rótulo acessível próprio (`aria-label`, ou
+     texto visível): o tooltip não é anunciado por leitor de tela, e usá-lo como
+     única fonte da informação a esconderia de quem mais precisa dela. */
+
+  .tuff-dica-flutuante {
+    position: fixed;
+    inset: auto;
+    z-index: 2147483000;
+    width: max-content;
+    max-width: min(320px, calc(100vw - 16px));
+    margin: 0;
+    padding: 5px 9px;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    font: var(--tuff-weight-m) var(--tuff-size-sm)/1.4 var(--ds-font);
+    text-align: left;
+    color: var(--ds-text-mid);
+    background: var(--ds-bg3);
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-md);
+    box-shadow: var(--ds-shadow-lg);
+    pointer-events: none;
+  }
+  .tuff-dica-flutuante[hidden] { display: none; }
+  .tuff-dica-flutuante--entra { animation: tuff-dica-entra var(--ds-dur-fast) var(--ds-ease-out); }
+  .tuff-dica-flutuante-linha { display: flex; align-items: baseline; gap: var(--ds-gap-lg); }
+  .tuff-dica-flutuante-atalho { flex: none; margin-left: auto; }
+  .tuff-dica-flutuante-atalho,
+  .tuff-dica-flutuante-mais { font-weight: var(--tuff-weight-n); color: var(--ds-text-dim); }
+  .tuff-dica-flutuante-caminho { font-family: var(--ds-font-mono); font-size: var(--tuff-size-xs); }
+  @keyframes tuff-dica-entra { from { opacity: 0; } }
 
   [data-tuff-dica] { position: relative; }
-  [data-tuff-dica]::after {
+  :root:not([data-dica-por-script]) [data-tuff-dica]::after {
     content: attr(data-tuff-dica);
     position: absolute;
     bottom: calc(100% + 6px);
@@ -2084,8 +2112,8 @@
     transition: opacity var(--ds-dur) var(--ds-ease);
     z-index: 10;
   }
-  [data-tuff-dica]:hover::after,
-  [data-tuff-dica]:focus-visible::after { opacity: 1; }
+  :root:not([data-dica-por-script]) [data-tuff-dica]:hover::after,
+  :root:not([data-dica-por-script]) [data-tuff-dica]:focus-visible::after { opacity: 1; }
 
   /* ── Pessoas ────────────────────────────────────────────────────────────────
      O avatar são as iniciais sobre a cor da pessoa, em `--tuff-cor`. Quem

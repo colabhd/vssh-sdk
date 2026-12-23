@@ -41,13 +41,13 @@
       "sha256": "0bf07c92217fe6ef27c9653a262e2476ae97bcb40a519f31c574652e974ef593"
     },
     "api/tuff/DESIGN.md": {
-      "sha256": "c82fc5d89775bbf676ba8d9e4d97724dc9e11c29b9bc8996e17df9a0315ccda1"
+      "sha256": "d3cf94ea8e1c9c86c9c589005b12dce440164c433801a9a3c307d03dd00cfd9e"
     },
     "api/tuff/contrato.json": {
-      "sha256": "3a63bfccddee89c687e393b44f9591225931d821ad6074ea451597bc8ecc0a3d"
+      "sha256": "887166fbcd786d8afe01ac0d099d764f09e0f04283aab8086ade82f9cf75869e"
     },
     "api/tuff/docs/componentes.html": {
-      "sha256": "a5a9138dd6eb8af24ea41d3af829257c106177b0272d88895644a10b67d9b360"
+      "sha256": "e39ff84687efd36436771a2762dd1d184bce40497d10a05fe62ba94a66458203"
     },
     "api/tuff/fonts/OFL.txt": {
       "sha256": "bf4dc6d13a8cccd4807133c77a1ee9619a16b92cb23322258725ab6731c2f6e5"
@@ -77,10 +77,10 @@
       "sha256": "cc0c7ae86684f105f4c7e8143d63bf75eee0dec6ba590e0e170bbbefb14a9fd5"
     },
     "api/tuff/tuff.css": {
-      "sha256": "633e418e906eafd59f52768f2fc0ea1c4ceac613c55fb4f503471292726c0c2d"
+      "sha256": "94b5d103630a2cc21de064f3ad1fc9c0dd00226224d573b5e27c15cba8355320"
     },
     "api/tuff/tuff.js": {
-      "sha256": "80718cf5138273fa82fbe091d16ce8902d3c2710ed33fbdcba2266975b7f8d26"
+      "sha256": "0d62f315c3f81a10d3bb5f26605958df638d991861feff0fa091f2214757d9ab"
     },
     "api/tuff/vendor/geotiff-LICENCAS.txt": {
       "sha256": "48fe558bdf8ac64674a9104c2e679400368d529dd36de972419c9d0cfc9d4a40"

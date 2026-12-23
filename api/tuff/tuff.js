@@ -21,9 +21,11 @@
 //     TuffArvore.ligar(recipiente, op)    pastas e itens sobre a lista longa, com o teclado
 //     TuffDialogo.abrir(opcoes)           uma pergunta dentro do documento; resolve o id do botão
 //     TuffDialogo.montar(opcoes)          só a marcação do diálogo, para quem tem a própria moldura
+//     TuffDica.titulos()                  o tooltip do Tuff no lugar de todo `title` do documento
 //
-// E dois comportamentos sem chamada: o `.tuff-busca-limpar` esvazia a busca ao lado dele, e o
-// `.tuff-codigo-copiar` copia o texto do bloco de código onde mora.
+// E três comportamentos sem chamada: o `.tuff-busca-limpar` esvazia a busca ao lado dele, o
+// `.tuff-codigo-copiar` copia o texto do bloco de código onde mora, e o `data-tuff-dica` mostra o
+// tooltip.
 //
 // Nasceu na biblioteca de componentes do toolkit de apps (`vssh-app-toolkit/lib/web/tuff/`); a
 // fonte é esta. O shell carrega este arquivo junto de `tuff.css`, e um app o recebe como
@@ -2060,6 +2062,294 @@
   }
 
   window.TuffArvore = { ligar };
+})();
+
+// ─── O tooltip ───────────────────────────────────────────────────────────────────────────────────
+//
+//     <button data-tuff-dica="Atualizar" data-tuff-dica-atalho="F5" aria-label="Atualizar">
+//     <button data-tuff-dica="Colar" data-tuff-dica-mais="Nenhum arquivo copiado" aria-label="Colar">
+//
+//     TuffDica.ligar(el, texto, { lado, borda })     a descrição de um elemento: a dica, e o mesmo
+//                                                    texto em `aria-description`
+//     TuffDica.mostrar(el, texto, { lado, borda })   mostra já; `esconder()` tira
+//     TuffDica.titulos({ zoom })                     o documento inteiro troca o `title` por ela
+//
+// Uma caixa só por documento, num `popover`: ela passa por cima de lista que rola, de diálogo e de
+// vídeo em tela cheia, onde um `::after` seria cortado pela borda de quem o pediu. Os ouvintes moram
+// no documento, então a dica de um botão que nasce depois vale sem ligar nada.
+//
+// Ela aparece com o ponteiro parado por meio segundo, e na hora quando a anterior acabou de sair,
+// para a pessoa percorrer uma barra sem esperar em cada botão. O Tab e as setas também a mostram.
+// Ela some com o clique, a rolagem, uma tecla e a saída do ponteiro. O dedo não a abre.
+//
+// O lugar é embaixo do elemento, e em cima quando não cabe. `data-tuff-dica-lado` (`acima`,
+// `abaixo`, `esquerda`, `direita`), no elemento ou num ancestral, troca o preferido. `borda` é o
+// elemento de cuja lateral a dica sai, para a de uma linha não cobrir a lista. Um atalho entre parênteses no fim do texto, "Voltar (Alt+←)", vai para a direita, apagado.
+//
+// Um texto igual ao que o elemento já mostra inteiro não abre dica: o nome de um arquivo só ganha
+// uma quando a linha o cortou, e ela sai alinhada ao começo do nome.
+//
+// A dica é reforço para o olho. O nome acessível do elemento continua sendo dele (`aria-label`, ou
+// o texto visível).
+//
+// ─── O `title` ────────────────────────────────────────────────────────────────
+//
+// `titulos()` é para quem já escreve `title` pela tela toda, como o shell. O navegador desenha o
+// `title` de qualquer ancestral do ponteiro e não oferece como recusar, então o atributo sai do
+// elemento enquanto o ponteiro está nele e volta quando sai. O elemento que só tem o `title` como
+// nome ganha um `aria-label` nesse intervalo. Um `title` escrito com o ponteiro em cima (o botão
+// que troca de rótulo no clique) é recolhido do mesmo jeito, e quem lê `el.title` nesse intervalo
+// recebe o texto de sempre.
+
+(function () {
+  if (typeof document === 'undefined' || !document.addEventListener || !document.documentElement) return;
+
+  const ESPERA_MS = 500;
+  const QUENTE_MS = 400;
+  const MARGEM = 8;
+  const VAO = 6;
+  const LARGO = 240;
+  const ATALHO = /^(.+?) \(((?:(?:Ctrl|Alt|AltGr|Shift|Mayús|Meta|Cmd|Win|Super)\+)*(?:F\d{1,2}|Esc|Enter|Intro|Tab|Del|Delete|Supr|Home|End|Espaço|Espacio|Space|[A-Z0-9←→↑↓]))\)$/;
+  const CAMINHO = /^(?:\/|~\/|[a-z][a-z0-9+.-]*:\/\/)\S/i;
+  const LADOS = new Set(['acima', 'abaixo', 'esquerda', 'direita']);
+
+  /** As dicas de `ligar`: do elemento ao texto e às opções. */
+  const ligados = new WeakMap();
+  /** Os `title` recolhidos: do elemento ao texto e se ele ganhou um `aria-label` no lugar. */
+  const recolhidos = new Map();
+
+  let caixa = null;
+  let zoomDe = null;
+  let comTitulos = false;
+  let relogio = 0;
+  let olhada = 0;
+  let sumiu = -Infinity;
+  let sob = null;       // o último elemento sob o ponteiro
+  let atual = null;     // o dono da dica que o ponteiro ou o foco escolheu
+  let ponteiroX = null;
+  let porTecla = false;
+
+  // ─── O texto ──────────────────────────────────────────────────────────────
+
+  function dicaDe(el) {
+    const l = ligados.get(el);
+    if (l) return { texto: l.texto, op: l.op };
+    if (el.dataset?.tuffDica) return { texto: el.dataset.tuffDica, atalho: el.dataset.tuffDicaAtalho, mais: el.dataset.tuffDicaMais };
+    const texto = recolhidos.get(el)?.texto || (comTitulos && el.getAttribute('title')) || '';
+    return texto ? { texto } : null;
+  }
+
+  function donoDe(no) {
+    for (let el = no; el && el.nodeType === 1; el = el.parentElement) if (dicaDe(el)) return el;
+    return null;
+  }
+
+  const limpo = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+
+  /** O pedaço de `el` que o corte escondeu, ou `null` quando ele aparece inteiro. */
+  function cortadoEm(el) {
+    for (const n of [el, ...el.querySelectorAll('*')]) {
+      if (window.TuffNome?.cortou(n)) return n;
+      if (n.childElementCount && n !== el) continue;
+      if (n.scrollWidth > n.clientWidth + 1 && n.clientWidth && getComputedStyle(n).overflowX !== 'visible') return n;
+    }
+    return null;
+  }
+
+  function desenhar(d) {
+    const linhas = String(d.texto).split('\n').map((l) => l.trim()).filter(Boolean);
+    let nome = linhas.shift() || '';
+    let atalho = d.atalho || '';
+    const m = !atalho && ATALHO.exec(nome);
+    if (m) [, nome, atalho] = m;
+    if (d.mais) linhas.push(d.mais);
+    const parte = (classe, texto) => {
+      const s = document.createElement('div');
+      s.className = classe;
+      s.textContent = texto;
+      return s;
+    };
+    const cab = parte('tuff-dica-flutuante-linha', '');
+    cab.append(parte('', nome));
+    if (atalho) cab.append(parte('tuff-dica-flutuante-atalho', atalho));
+    caixa.replaceChildren(cab, ...linhas.map((l) => parte(`tuff-dica-flutuante-mais${CAMINHO.test(l) ? ' tuff-dica-flutuante-caminho' : ''}`, l)));
+  }
+
+  // ─── A caixa ──────────────────────────────────────────────────────────────
+
+  const aberta = () => !!caixa && !caixa.hidden;
+
+  function abrir(el, d, { entra = false, x = null } = {}) {
+    clearTimeout(relogio);
+    if (!el.isConnected) { esconder(); return; }
+    const corte = cortadoEm(el);
+    if (!corte && !d.atalho && !d.mais && limpo(d.texto) === limpo(el.textContent)) { esconder(); return; }
+    if (!caixa?.isConnected) {
+      caixa = document.createElement('div');
+      caixa.className = 'tuff-dica-flutuante';
+      caixa.setAttribute('role', 'tooltip');
+      caixa.setAttribute('popover', 'manual');
+      document.body.append(caixa);
+    } else if (caixa.hidePopover && caixa.matches(':popover-open')) caixa.hidePopover();
+    desenhar(d);
+    caixa.classList.toggle('tuff-dica-flutuante--entra', entra);
+    caixa.hidden = false;
+    caixa.showPopover?.();
+
+    const z = zoomDe?.(el) || 1;
+    caixa.style.zoom = z === 1 ? '' : String(z);
+    const w = caixa.offsetWidth * z;
+    const h = caixa.offsetHeight * z;
+    const vw = document.documentElement.clientWidth;
+    const vh = window.innerHeight;
+    const r = el.getBoundingClientRect();
+    const op = d.op || {};
+    const pedido = op.lado || el.closest('[data-tuff-dica-lado]')?.dataset.tuffDicaLado;
+    const lado = LADOS.has(pedido) ? pedido : 'abaixo';
+    let left;
+    let top;
+    if (lado === 'direita' || lado === 'esquerda') {
+      const b = (op.borda || el).getBoundingClientRect();
+      const dir = b.right + VAO;
+      const esq = b.left - VAO - w;
+      if (lado === 'direita') left = dir + w > vw - MARGEM && esq >= MARGEM ? esq : dir;
+      else left = esq < MARGEM ? dir : esq;
+      top = r.top + r.height / 2 - h / 2;
+    } else {
+      // Num elemento largo, o meio dele fica longe do que a pessoa olha: o nome cortado, ou o ponteiro.
+      if (r.width <= LARGO) left = r.left + r.width / 2 - w / 2;
+      else if (corte && corte !== el) left = corte.getBoundingClientRect().left - 10 * z;
+      else left = x == null ? r.left : x - w / 2;
+      const abaixo = r.bottom + VAO;
+      const acima = r.top - VAO - h;
+      if (lado === 'acima') top = acima < MARGEM ? abaixo : acima;
+      else top = abaixo + h > vh - MARGEM && acima >= MARGEM ? acima : abaixo;
+    }
+    caixa.style.left = `${Math.max(MARGEM, Math.min(left, vw - w - MARGEM)) / z}px`;
+    caixa.style.top = `${Math.max(MARGEM, Math.min(top, vh - h - MARGEM)) / z}px`;
+  }
+
+  /** Tira a dica. `frio` faz a seguinte esperar de novo: o clique e a tecla encerram o passeio. */
+  function esconder(frio) {
+    clearTimeout(relogio);
+    if (aberta()) {
+      if (caixa.hidePopover && caixa.matches(':popover-open')) caixa.hidePopover();
+      caixa.hidden = true;
+      sumiu = performance.now();
+    }
+    if (frio) sumiu = -Infinity;
+  }
+
+  // ─── O `title` recolhido ──────────────────────────────────────────────────
+
+  const vigia = new MutationObserver((mudancas) => {
+    for (const { target: el } of mudancas) {
+      if (!recolhidos.has(el) || !el.hasAttribute('title')) continue;
+      recolher(el);
+      if (el === atual && aberta()) {
+        const d = dicaDe(el);
+        if (d) abrir(el, d, { x: ponteiroX }); else esconder();
+      }
+    }
+  });
+
+  function recolher(el) {
+    const texto = el.getAttribute('title');
+    const antes = recolhidos.get(el);
+    const semNome = antes ? antes.semNome
+      : !el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby') && !limpo(el.textContent);
+    if (semNome) el.setAttribute('aria-label', texto);
+    recolhidos.set(el, { texto, semNome });
+    el.removeAttribute('title');
+    if (antes) return;
+    vigia.observe(el, { attributes: true, attributeFilter: ['title'] });
+    Object.defineProperty(el, 'title', {
+      configurable: true,
+      get: () => el.getAttribute('title') ?? recolhidos.get(el)?.texto ?? '',
+      set: (v) => el.setAttribute('title', v),
+    });
+  }
+
+  function devolver(el) {
+    const { texto, semNome } = recolhidos.get(el);
+    recolhidos.delete(el);
+    delete el.title;
+    if (semNome && el.getAttribute('aria-label') === texto) el.removeAttribute('aria-label');
+    if (!el.hasAttribute('title')) el.setAttribute('title', texto);
+  }
+
+  function acertarTitulos(no) {
+    if (!comTitulos) return;
+    const cadeia = new Set();
+    for (let el = no; el && el.nodeType === 1; el = el.parentElement) cadeia.add(el);
+    let saiu = false;
+    for (const el of [...recolhidos.keys()]) if (!cadeia.has(el)) { devolver(el); saiu = true; }
+    // Um observador não larga um alvo só: ele recomeça com os que ficaram.
+    if (saiu) {
+      vigia.disconnect();
+      for (const el of recolhidos.keys()) vigia.observe(el, { attributes: true, attributeFilter: ['title'] });
+    }
+    for (const el of cadeia) if (el.hasAttribute('title') && !el.matches('iframe, webview')) recolher(el);
+  }
+
+  // ─── O ponteiro, o foco e as saídas ───────────────────────────────────────
+
+  function olhar() {
+    olhada = 0;
+    acertarTitulos(sob);
+    const el = donoDe(sob);
+    if (el === atual) return;
+    const quente = aberta() || performance.now() - sumiu < QUENTE_MS;
+    esconder();
+    atual = el;
+    if (!el) return;
+    const ir = (entra) => { const d = el === atual && dicaDe(el); if (d) abrir(el, d, { entra, x: ponteiroX }); };
+    if (quente) ir(false);
+    else relogio = setTimeout(() => ir(true), ESPERA_MS);
+  }
+
+  // A volta seguinte do laço, e não o próprio evento: quem escreve o `title` no `mouseenter` (a
+  // lista de Arquivos, que só então mede o corte) roda depois do `pointerover`.
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    sob = e.target;
+    ponteiroX = e.clientX;
+    if (!olhada) olhada = setTimeout(olhar, 0);
+  }, true);
+  document.addEventListener('pointermove', (e) => { ponteiroX = e.clientX; }, { capture: true, passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { sob = null; olhar(); });
+
+  document.addEventListener('pointerdown', () => { porTecla = false; esconder(true); }, true);
+  document.addEventListener('dragstart', () => esconder(true), true);
+  document.addEventListener('scroll', () => { if (aberta()) esconder(true); }, { capture: true, passive: true });
+  document.addEventListener('wheel', () => { if (aberta()) esconder(true); }, { capture: true, passive: true });
+  window.addEventListener('blur', () => esconder(true));
+  window.addEventListener('resize', () => esconder(true));
+  document.addEventListener('keydown', (e) => {
+    if (['Control', 'Shift', 'Alt', 'Meta', 'AltGraph'].includes(e.key)) return;
+    porTecla = /^(Tab|Arrow\w+|Home|End)$/.test(e.key);
+    esconder(true);
+  }, true);
+  document.addEventListener('focusin', (e) => {
+    if (!porTecla) return;
+    const d = e.target.nodeType === 1 && dicaDe(e.target);
+    if (d) { atual = e.target; abrir(e.target, d); }
+  });
+  document.addEventListener('focusout', () => { if (porTecla) esconder(); });
+
+  // A folha sozinha, sem este arquivo, desenha a dica num `::after`. O atributo a desliga.
+  document.documentElement.setAttribute('data-dica-por-script', '');
+
+  window.TuffDica = {
+    ligar(el, texto, op) {
+      if (!el) return;
+      if (texto) { ligados.set(el, { texto: String(texto), op }); el.setAttribute('aria-description', texto); }
+      else { ligados.delete(el); el.removeAttribute('aria-description'); }
+    },
+    mostrar(el, texto, op) { if (el && texto) abrir(el, { texto: String(texto), op }); else esconder(); },
+    esconder: () => esconder(),
+    titulos(op) { comTitulos = true; zoomDe = op?.zoom || null; },
+  };
 })();
 
 // ─── O limpar da busca ───────────────────────────────────────────────────────────────────────────

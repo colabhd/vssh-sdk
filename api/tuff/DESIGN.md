@@ -291,6 +291,14 @@ VSSH-378, VSSH-381):
   num detalhe fechado. Uma recarga que falha deixa na tela o que já estava, e o motivo vai a um
   aviso, nunca à lista.
 
+## Tooltip
+
+O tooltip é um só, do Tuff (`TuffDica`), no shell e nos apps: a caixa em `--ds-bg3` com o fio, raio
+de 4 px e a sombra do que flutua. O nome vai no texto forte, o atalho à direita e a segunda linha
+apagados, e um caminho em monoespaçada. Ele não tem seta nem cor de destaque. Aparece com o ponteiro
+parado por 0,5 s, e na hora no vizinho seguinte. Um controle desligado diz o motivo na segunda
+linha. Um texto que já está inteiro na tela não ganha tooltip.
+
 ## Tipografia
 
 - Instrument Sans, variável de 400 a 700, servida pelo próprio ambiente (41 KB nos dois
