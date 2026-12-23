@@ -85,6 +85,10 @@
       "titulo": "Desfazer o que acabou de fazer"
     },
     {
+      "id": "disco-cheio",
+      "titulo": "O disco está cheio"
+    },
+    {
       "id": "editor-de-texto",
       "titulo": "O Editor de texto"
     },

@@ -52,7 +52,7 @@ existe quando o manifesto declara o campo dela.
 
 ## Os tópicos do ambiente
 
-Um tópico de app liga a um do ambiente por `{{t:ambiente/<id>|texto}}`. Os 61 que existem:
+Um tópico de app liga a um do ambiente por `{{t:ambiente/<id>|texto}}`. Os 62 que existem:
 
 | id | título |
 |---|---|
@@ -77,6 +77,7 @@ Um tópico de app liga a um do ambiente por `{{t:ambiente/<id>|texto}}`. Os 61 q
 | `configuracoes` | Configurações |
 | `copiar-e-mover` | Copiar e mover arquivos |
 | `desfazer` | Desfazer o que acabou de fazer |
+| `disco-cheio` | O disco está cheio |
 | `editor-de-texto` | O Editor de texto |
 | `entrar-e-sair` | Entrar, trocar de estação e sair |
 | `enviar-arquivos` | Levar arquivos do seu computador para a estação |
