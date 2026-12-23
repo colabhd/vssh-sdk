@@ -136,7 +136,14 @@ class Banco:
             else:
                 self._fundo -= 1
                 if self._fundo == 0:
-                    self._con.execute('COMMIT')
+                    try:
+                        self._con.execute('COMMIT')
+                    except BaseException:
+                        # Um COMMIT recusado (uma chave estrangeira adiada, o disco cheio) deixa a
+                        # transação aberta, e a seguinte não começaria.
+                        if self._con.in_transaction:
+                            self._con.execute('ROLLBACK')
+                        raise
 
     def copiar(self, destino):
         """Escreve em `destino` uma cópia inteira e consistente do banco. O arquivo não pode
@@ -162,6 +169,11 @@ class Banco:
                 self._con.execute('BEGIN IMMEDIATE')
                 self._fundo += 1    # a função de migração pode abrir `transacao()`: é esta
                 try:
+                    # Com a trava na mão, a versão é lida de novo: outro processo do app (um comando,
+                    # um segundo backend) pode ter aplicado esta migração enquanto este esperava.
+                    if self.versao >= numero:
+                        self._con.execute('ROLLBACK')
+                        continue
                     if callable(passo):
                         passo(self)
                     else:
@@ -179,10 +191,12 @@ class Banco:
 
 def _comandos(sql):
     """Os comandos de um texto de SQL, um por vez. O `executescript` do `sqlite3` confirmaria a
-    transação em curso antes de rodar, e a migração deixaria de valer inteira ou nada."""
+    transação em curso antes de rodar, e a migração deixaria de valer inteira ou nada. O corte é em
+    cada `;`, e quem diz se ele fecha um comando é o SQLite: um dentro de um texto, de um comentário
+    ou do corpo de um gatilho não fecha."""
     comando = ''
-    for linha in str(sql).splitlines(keepends=True):
-        comando += linha
+    for pedaco in re.split('(?<=;)', str(sql)):
+        comando += pedaco
         if sqlite3.complete_statement(comando):
             if comando.strip().strip(';').strip():
                 yield comando

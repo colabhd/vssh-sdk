@@ -9,6 +9,7 @@ reescreve com o hash do conteúdo ao instalar. Ler as três coisas daqui, e de l
 
 import json
 import os
+import re
 import sys
 
 __all__ = ['ident', 'dados', 'raiz', 'manifesto', 'versao', 'reler_credencial']
@@ -93,6 +94,16 @@ def _arquivo_env(env):
     if env.get('VSSH_APP_ID') and env.get('HOME'):
         return os.path.join(env['HOME'], '.vssh-apps', env['VSSH_APP_ID'], 'env')
     return None
+
+
+def _utf8(texto):
+    """Os bytes UTF-8 de `texto`. Um nome de arquivo que não é UTF-8 chega do `os.listdir` com
+    substitutos soltos (`\\udcff`), que o `encode` recusa; eles saem como U+FFFD, que é o que o Node
+    escreve no lugar."""
+    try:
+        return texto.encode('utf-8')
+    except UnicodeEncodeError:
+        return re.sub('[\ud800-\udfff]', '\ufffd', texto).encode('utf-8')
 
 
 def reler_credencial(env=None):

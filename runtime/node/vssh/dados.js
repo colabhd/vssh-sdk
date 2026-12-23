@@ -69,9 +69,12 @@
 // `read-file`. Listá-lo com conteúdo vazio seria pior: para o app ele pareceria vazio, e o
 // primeiro save por cima apagaria o conteúdo real.
 
+const crypto = require('node:crypto');
+const { once } = require('node:events');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
+const { pipeline } = require('node:stream');
 const app = require('./app.js');
 
 // Erros com nome estável, para o transporte mapear em status sem casar frase.
@@ -110,6 +113,9 @@ const LIXEIRA = '.lixeira';
 
 /** Acima disto o arquivo fica fora de `open-dir`. */
 const MAX_BYTES = 16 * 1024 * 1024;
+
+// O nome de um arquivo vai até 255 bytes; o resto é do número que a lixeira pode acrescentar.
+const MAX_NOME = 240;
 
 /** O teto do corpo de um pedido às rotas. */
 const MAX_CORPO = 64 * 1024 * 1024;
@@ -152,21 +158,37 @@ const foraDaRaiz = (p) => new ErroDeDados(EACCES, `caminho fora da raiz: ${p}`);
 
 // ── O portão de caminho ─────────────────────────────────────────────────────
 
+// O teto do kernel do Linux para links num caminho só.
+const MAX_LINKS = 40;
+
+function linkSemAlvo(p) {
+  try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; }
+}
+
 const dentroDe = (raiz, candidato) => candidato === raiz || candidato.startsWith(raiz + path.sep);
 
 /**
  * O `realpath` do ancestral existente mais próximo, e os componentes que faltam abaixo dele. É o
  * que valida o destino de uma escrita cujo arquivo (às vezes o diretório pai) ainda não existe,
- * resolvendo os symlinks dos diretórios que existem.
+ * resolvendo os symlinks dos diretórios que existem. Um link cujo alvo não existe é seguido também:
+ * gravar por ele criaria o alvo, e é a posição do alvo que o portão tem de julgar.
  */
 function realDoAncestralExistente(alvo) {
   let atual = path.resolve(alvo);
   const faltando = [];
+  let links = 0;
   for (;;) {
     try {
       return { real: fs.realpathSync(atual), faltando: faltando.reverse() };
     } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
+      // `ENOTDIR` é um componente abaixo de um arquivo: não existe, e quem responde é a operação.
+      if (err.code !== 'ENOENT' && err.code !== 'ENOTDIR') throw err;
+      if (linkSemAlvo(atual)) {
+        links += 1;
+        if (links > MAX_LINKS) throw new ErroDeDados('ELOOP', `links demais em ${alvo}`);
+        atual = path.resolve(fs.realpathSync(path.dirname(atual)), fs.readlinkSync(atual));
+        continue;
+      }
       const pai = path.dirname(atual);
       if (pai === atual) return { real: atual, faltando: faltando.reverse() };
       faltando.push(path.basename(atual));
@@ -229,6 +251,26 @@ function infoDe(st) {
 }
 
 // ── As operações ────────────────────────────────────────────────────────────
+
+/**
+ * O caminho livre na lixeira para o que estava em `rel`: o relativo achatado (`pasta_nota.md`), com
+ * um número antes da extensão quando já há um com esse nome (`pasta_nota.2.md`). Um nome que não
+ * caberia no disco fica com o fim dele, precedido do hash do caminho inteiro.
+ */
+function lugarNaLixeira(dir, rel) {
+  const plano = rel.split(path.sep).join('/');
+  let nome = plano.replace(/\//g, '_');
+  const bytes = Buffer.from(nome, 'utf8');
+  if (bytes.length > MAX_NOME) {
+    const fim = bytes.subarray(-MAX_NOME + 20).toString('utf8').replace(/^\uFFFD+/, '');
+    nome = `${crypto.createHash('sha1').update(plano).digest('hex').slice(0, 12)}_${fim}`;
+  }
+  const { name, ext } = path.parse(nome);
+  for (let n = 1; ; n++) {
+    const candidato = path.join(dir, n === 1 ? nome : `${name}.${n}${ext}`);
+    if (!fs.lstatSync(candidato, { throwIfNoEntry: false })) return candidato;
+  }
+}
 
 /**
  * As operações sobre `raiz`: o diretório de dados do app por padrão, ou um caminho relativo a
@@ -387,11 +429,12 @@ function abrir(raiz, opcoes = {}) {
 
     /**
      * Move para a lixeira, com o caminho relativo achatado (`pasta_nota.md`), para um "desfazer"
-     * continuar possível. `lixeira: false` apaga de verdade, para o que é descartável por
+     * continuar possível. O que já está lá com o mesmo nome fica, e `recycled` diz onde este parou. `lixeira: false` apaga de verdade, para o que é descartável por
      * natureza (cache) e não deve inchar a lixeira.
      */
     async remover(entrada, { lixeira: paraLixeira = true } = {}) {
       const { abs, rel } = resolver(entrada);
+      if (!rel) throw new ErroDeDados(EINVAL, 'a raiz não se remove');
       if (!paraLixeira) {
         try {
           await fsp.unlink(abs);
@@ -403,7 +446,7 @@ function abrir(raiz, opcoes = {}) {
       }
       const { abs: destinoDir } = resolver(lixeira);
       await fsp.mkdir(destinoDir, { recursive: true });
-      const destino = path.join(destinoDir, rel.split(path.sep).join('/').replace(/\//g, '_'));
+      const destino = lugarNaLixeira(destinoDir, rel);
       try {
         await fsp.rename(abs, destino);
       } catch (err) {
@@ -513,8 +556,10 @@ function lerCorpo(req, teto) {
     req.on('data', (pedaco) => {
       total += pedaco.length;
       if (total > teto) {
+        // O resto do corpo continua sendo lido e descartado: derrubar a conexão aqui levaria junto a
+        // resposta que diz o motivo.
+        pedacos.length = 0;
         reject(new ErroDeDados(EINVAL, `corpo maior que o teto (${teto})`));
-        req.destroy();
         return;
       }
       pedacos.push(pedaco);
@@ -567,7 +612,7 @@ function rotas(dados, opcoes = {}) {
       return;
     }
     const nome = carga && typeof carga === 'object' ? carga.op : undefined;
-    const op = OPS[nome];
+    const op = typeof nome === 'string' && Object.hasOwn(OPS, nome) ? OPS[nome] : undefined;
     if (!op) return mandarJson(res, 400, { ok: false, error: { code: EINVAL, message: `op desconhecida: ${nome}` } });
     try {
       mandarJson(res, 200, { ok: true, result: await op(carga) });
@@ -618,6 +663,26 @@ function rotas(dados, opcoes = {}) {
       return res.end();
     }
 
+    // O arquivo abre antes dos cabeçalhos, para um que não se lê virar o status do erro. O
+    // `pipeline` o fecha quando o cliente desiste no meio, e o intervalo explícito segura a resposta
+    // no tamanho anunciado, com o arquivo crescendo.
+    async function mandar(status, inicio, fim) {
+      if (req.method === 'HEAD' || fim < inicio) {
+        res.writeHead(status, cabecalhos);
+        res.end();
+        return;
+      }
+      const fluxo = alvo.stream({ start: inicio, end: fim });
+      try {
+        await once(fluxo, 'open');
+      } catch (err) {
+        mandarErro(res, err);
+        return;
+      }
+      res.writeHead(status, cabecalhos);
+      pipeline(fluxo, res, () => {});
+    }
+
     // Um intervalo só: é o que um leitor de PDF ou um `<video>` usa para não baixar o arquivo
     // inteiro. Multipart não vale o custo, e nenhum cliente do ambiente o pede.
     const faixa = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
@@ -633,19 +698,15 @@ function rotas(dados, opcoes = {}) {
       }
       cabecalhos['Content-Range'] = `bytes ${inicio}-${fim}/${alvo.size}`;
       cabecalhos['Content-Length'] = fim - inicio + 1;
-      res.writeHead(206, cabecalhos);
-      if (req.method === 'HEAD') return res.end();
-      return void alvo.stream({ start: inicio, end: fim }).pipe(res);
+      return mandar(206, inicio, fim);
     }
 
     cabecalhos['Content-Length'] = alvo.size;
-    res.writeHead(200, cabecalhos);
-    if (req.method === 'HEAD') return res.end();
-    alvo.stream().pipe(res);
+    return mandar(200, 0, alvo.size - 1);
   }
 
   return async function servir(req, res, url) {
-    url = url || new URL(req.url || '/', 'http://app');
+    url = url || app.urlDoPedido(req);
     const caminho = url.pathname;
     if (caminho === prefixo) await rpc(req, res);
     else if (caminho === `${prefixo}/write-binary`) await escreverBinario(req, res, url);

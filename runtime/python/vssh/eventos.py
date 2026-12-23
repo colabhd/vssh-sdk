@@ -37,14 +37,23 @@ mesmos bytes nos dois runtimes.
 """
 
 import json
+import re
 import select
 import socket
 import threading
 import time
 
+from . import app as _app
+
 __all__ = ['Fluxo', 'abrir', 'Difusor']
 
 _KEEPALIVE_MS = 15000
+# Quanto uma escrita espera por um cliente que parou de ler (o notebook suspenso, a aba congelada)
+# antes de dá-lo por perdido. Quem publica é uma thread do app, e ela serve a todas as janelas.
+_ESPERA_DE_ESCRITA_S = 20.0
+
+
+_QUEBRA = re.compile(r'\r\n|\r|\n')
 
 
 def _serializar(dados):
@@ -60,6 +69,7 @@ class Fluxo:
     def __init__(self, pedido, reconexao_ms=None, keepalive_ms=_KEEPALIVE_MS):
         self._pedido = pedido
         self._tranca = threading.Lock()
+        self._fim = threading.Lock()
         self._timer = None
         self._ao_fechar = []
         self.fechado = False
@@ -76,6 +86,12 @@ class Fluxo:
         for k, v in getattr(pedido, 'cabecalhos_fixos', {}).items():
             pedido.send_header(k, v)
         pedido.end_headers()
+        conexao = getattr(pedido, 'connection', None)
+        if isinstance(conexao, socket.socket):
+            try:
+                conexao.settimeout(_ESPERA_DE_ESCRITA_S)
+            except OSError:
+                pass
         self._descarregar()
 
         if reconexao_ms:
@@ -103,7 +119,7 @@ class Fluxo:
             if self.fechado:
                 return False
             try:
-                self._pedido.wfile.write(texto.encode('utf-8'))
+                self._pedido.wfile.write(_app._utf8(texto))
                 self._pedido.wfile.flush()
                 return True
             except OSError:
@@ -113,12 +129,14 @@ class Fluxo:
     def _encerrar(self):
         """Marca o fim e avisa quem pediu (o difusor). Idempotente: o keepalive, o `esperar` e
         o próprio `fechar` podem descobrir o fim ao mesmo tempo."""
-        if self.fechado:
-            return
-        self.fechado = True
+        with self._fim:
+            if self.fechado:
+                return
+            self.fechado = True
+            avisar = list(self._ao_fechar)
         if self._timer:
             self._timer.cancel()
-        for cb in self._ao_fechar:
+        for cb in avisar:
             try:
                 cb(self)
             except Exception:
@@ -163,7 +181,9 @@ class Fluxo:
     def enviar(self, evento, dados):
         """Um evento nomeado. `dados` vira JSON, a menos que já seja texto. Devolve `False`
         quando o cliente já foi embora."""
-        return self._escrever('event: %s\ndata: %s\n\n' % (evento, _serializar(dados)))
+        # Um texto de várias linhas vai com um `data:` em cada uma; o `EventSource` as junta de volta.
+        carga = _QUEBRA.sub('\ndata: ', _serializar(dados))
+        return self._escrever('event: %s\ndata: %s\n\n' % (evento, carga))
 
     def comentar(self, texto=None):
         """Um comentário SSE: não vira evento no cliente, e mantém a conexão viva."""
@@ -180,8 +200,13 @@ class Fluxo:
                 self._encerrar()
 
     def ao_fechar(self, cb):
-        """Registra `cb(fluxo)` para o fim do stream, de qualquer origem."""
-        self._ao_fechar.append(cb)
+        """Registra `cb(fluxo)` para o fim do stream, de qualquer origem. Num que já acabou, chama na
+        hora."""
+        with self._fim:
+            if not self.fechado:
+                self._ao_fechar.append(cb)
+                return
+        cb(self)
 
 
 def abrir(pedido, reconexao_ms=None, keepalive_ms=_KEEPALIVE_MS):
@@ -214,9 +239,9 @@ class Difusor:
         """Abre um stream sobre o pedido e o registra. Quem chama segura a thread com
         `esperar()`, ou usa `atender`, que faz as duas coisas."""
         fluxo = Fluxo(pedido, reconexao_ms=self._reconexao_ms, keepalive_ms=self._keepalive_ms)
-        fluxo.ao_fechar(self._esquecer)
         with self._tranca:
             self._fluxos.add(fluxo)
+        fluxo.ao_fechar(self._esquecer)
         return fluxo
 
     def atender(self, pedido, ao_abrir=None):

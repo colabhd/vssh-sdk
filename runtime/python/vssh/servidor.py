@@ -31,6 +31,7 @@ o Python do Windows não tem `AF_UNIX`, e é de lá que os testes sobem o app.
     sys.exit(servidor.escutar(Pedido, sys.argv[1:]))
 """
 
+import errno
 import hmac
 import http.client
 import http.server
@@ -40,6 +41,7 @@ import socket
 import socketserver
 import sys
 import threading
+import traceback
 from datetime import datetime, timezone
 
 from . import app as _app
@@ -90,6 +92,7 @@ def criar_log(arquivo='app.log', stdout=True, env=None):
         # vez de derrubar o log; separadores compactos porque é o que o lado Node escreve, e um
         # `grep` que funciona num tem de funcionar no outro.
         linha = json.dumps(entrada, ensure_ascii=False, default=str, separators=(',', ':')) + '\n'
+        linha = _app._utf8(linha).decode('utf-8')
         if stdout:
             sys.stdout.write(linha)
             sys.stdout.flush()
@@ -198,7 +201,9 @@ def limpar_socket_orfao(caminho):
         return 'vivo'
     except socket.timeout:
         return 'vivo'   # alguém aceitou e travou: de pé, só ocupado
-    except OSError:
+    except OSError as e:
+        if e.errno == errno.EAGAIN:
+            return 'vivo'   # a fila de conexões cheia: há quem escute, e o socket é dele
         try:
             os.unlink(caminho)
             return 'removido'
@@ -254,6 +259,55 @@ class _ServidorTcp(_Comum, http.server.HTTPServer):
     allow_reuse_address = True
 
 
+class _Contado:
+    """O `rfile` de um pedido com corpo, contando o que o app leu dele. O que sobrar é lido e
+    descartado depois da resposta (`Pedido._descartar_o_corpo`)."""
+
+    def __init__(self, f):
+        self._f = f
+        self.lidos = 0
+
+    def _contar(self, dados):
+        self.lidos += len(dados)
+        return dados
+
+    def read(self, *a):
+        return self._contar(self._f.read(*a))
+
+    def read1(self, *a):
+        return self._contar(self._f.read1(*a))
+
+    def readline(self, *a):
+        return self._contar(self._f.readline(*a))
+
+    def readlines(self, *a):
+        linhas = self._f.readlines(*a)
+        self.lidos += sum(len(x) for x in linhas)
+        return linhas
+
+    def readinto(self, b):
+        n = self._f.readinto(b)
+        self.lidos += n or 0
+        return n
+
+    def readinto1(self, b):
+        n = self._f.readinto1(b)
+        self.lidos += n or 0
+        return n
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        linha = self.readline()
+        if not linha:
+            raise StopIteration
+        return linha
+
+    def __getattr__(self, nome):
+        return getattr(self._f, nome)
+
+
 # ── O handler base ────────────────────────────────────────────────────────────────────────────
 
 class Pedido(http.server.BaseHTTPRequestHandler):
@@ -281,7 +335,14 @@ class Pedido(http.server.BaseHTTPRequestHandler):
     # intervalo encontraria a conexão já fechada do outro lado.
     conexao_ociosa_s = float(os.environ.get('VSSH_CONEXAO_OCIOSA_S') or 300)
 
+    # Quanto o servidor espera por um pedaço do corpo que o app não quis ler.
+    descarte_s = 10.0
+    # Um corpo maior que isto não vale a leitura: a conexão fecha.
+    descarte_max = 64 * 1024 * 1024
+    _respondeu = False
+
     def send_response(self, code, message=None):
+        self._respondeu = True
         super().send_response(code, message)
         if code != 101:
             self.send_header('Keep-Alive', 'timeout=%d' % int(self.conexao_ociosa_s))
@@ -314,7 +375,9 @@ class Pedido(http.server.BaseHTTPRequestHandler):
     def do_HEAD(self):    self._receber('HEAD')
     def do_POST(self):    self._receber('POST')
     def do_PUT(self):     self._receber('PUT')
+    def do_PATCH(self):   self._receber('PATCH')
     def do_DELETE(self):  self._receber('DELETE')
+    def do_OPTIONS(self): self._receber('OPTIONS')
 
     # `token`, `nome` e `versao` são do servidor que `escutar` monta; um handler posto num
     # servidor montado à mão cai nos padrões do ambiente em vez de quebrar no primeiro pedido.
@@ -324,7 +387,9 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             token = os.environ.get('VSSH_APP_TOKEN', '')
         # `compare_digest` leva o mesmo tempo para qualquer palpite; um `!=` sairia no primeiro
         # byte diferente e contaria ao vizinho de loopback quantos bytes ele já acertou.
-        if token and not hmac.compare_digest(self.headers.get('X-Vssh-App-Token', ''), token):
+        # Em bytes, porque ele recusa um texto com acento, e o cabeçalho é de quem chama.
+        recebido = self.headers.get('X-Vssh-App-Token', '')
+        if token and not hmac.compare_digest(recebido.encode('utf-8', 'replace'), token.encode('utf-8', 'replace')):
             # O corpo do pedido recusado fica sem ler, e numa conexão keep-alive ele seria lido como
             # o começo do pedido seguinte: o pedido que o portal refaz com o token novo receberia
             # um 400 do `http.server`. A recusa fecha a conexão.
@@ -334,7 +399,68 @@ class Pedido(http.server.BaseHTTPRequestHandler):
         if metodo == 'GET' and self.path.partition('?')[0] == '/saude':
             self.responder_json(200, self.saude())
             return
-        self.atender(metodo)
+        self._respondeu = False
+        rfile, contado = self.rfile, None
+        em_pedacos = 'chunked' in (self.headers.get('Transfer-Encoding') or '').lower()
+        try:
+            tamanho = 0 if em_pedacos else max(0, int(self.headers.get('Content-Length') or 0))
+        except ValueError:
+            tamanho = 0
+            self.close_connection = True   # sem saber onde o corpo acaba, não há pedido seguinte
+        if em_pedacos or tamanho:
+            contado = self.rfile = _Contado(rfile)
+        try:
+            self.atender(metodo)
+        except (ConnectionError, TimeoutError):
+            raise   # o cliente foi embora
+        except Exception:
+            # Um erro que o app não tratou vira uma resposta, com a pilha no `run.log`. Com a
+            # resposta já começada não há status a mandar, e o corte diz que ela não chegou ao fim.
+            self.close_connection = True
+            registrar('%s %s: %s' % (metodo, self.path.partition('?')[0], traceback.format_exc().rstrip()),
+                      getattr(self.server, 'nome', None))
+            if not self._respondeu:
+                self.responder_json(500, {'error': 'O app encontrou um erro inesperado.'})
+        finally:
+            self.rfile = rfile
+        if contado is not None and not self.close_connection:
+            self._descartar_o_corpo(em_pedacos, tamanho - contado.lidos, contado.lidos)
+
+    def _descartar_o_corpo(self, em_pedacos, falta, lidos):
+        """Lê e descarta o corpo que o app respondeu sem ler (um 404 a um POST, uma recusa pelo
+        tamanho). Numa conexão keep-alive ele seria lido como o começo do pedido seguinte, que é de
+        outra tela e receberia um erro sem causa."""
+        try:
+            self.connection.settimeout(self.descarte_s)
+            try:
+                if em_pedacos:
+                    if lidos:
+                        return   # o app começou a ler, e só ele sabe onde parou
+                    while True:
+                        tamanho = int(self.rfile.readline(65537).split(b';', 1)[0].strip() or b'0', 16)
+                        if tamanho <= 0:
+                            break
+                        if not self._pular(tamanho + 2):   # o pedaço e o CRLF dele
+                            return
+                    while self.rfile.readline(65537) not in (b'\r\n', b'\n', b''):
+                        pass
+                elif falta > self.descarte_max:
+                    self.close_connection = True
+                elif falta > 0:
+                    self._pular(falta)
+            finally:
+                self.connection.settimeout(None)
+        except (OSError, ValueError):
+            self.close_connection = True
+
+    def _pular(self, falta):
+        while falta > 0:
+            pedaco = self.rfile.read(min(64 * 1024, falta))
+            if not pedaco:
+                self.close_connection = True
+                return False
+            falta -= len(pedaco)
+        return True
 
     def saude(self):
         """O que o healthcheck responde. Estenda com o que este app sabe de si."""
@@ -346,7 +472,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
         self.responder_json(404, {'error': 'Rota desconhecida.'})
 
     def responder_json(self, status, obj, cabecalhos=None):
-        corpo = json.dumps(obj, ensure_ascii=False).encode('utf-8')
+        corpo = _app._utf8(json.dumps(obj, ensure_ascii=False, separators=(',', ':')))
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(corpo)))

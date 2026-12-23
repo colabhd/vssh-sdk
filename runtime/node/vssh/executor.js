@@ -38,6 +38,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { StringDecoder } = require('node:string_decoder');
 
 const avisos = require('./avisos.js');
 const progresso = require('./progresso.js');
@@ -67,14 +68,30 @@ function sinalizar(grupo, sinal) {
   try { process.kill(process.platform === 'win32' ? grupo : -grupo, sinal); } catch { /* o grupo já acabou */ }
 }
 
-/** As linhas inteiras de um fluxo de bytes: guarda o pedaço sem `\n` para a próxima entrega. */
+/**
+ * As linhas inteiras de um fluxo de bytes: guarda o pedaço sem `\n` para a próxima entrega, e o
+ * caractere que o pedaço cortou ao meio. `fim` entrega a última linha, que pode não ter `\n`: é
+ * onde fica a mensagem de quem morreu ao escrevê-la.
+ */
 function porLinha(aoChegar) {
+  const letras = new StringDecoder('utf8');
   let resto = '';
-  return (pedaco) => {
-    const partes = (resto + pedaco.toString('utf8')).split('\n');
+  const receber = (pedaco) => {
+    const partes = (resto + letras.write(pedaco)).split('\n');
     resto = partes.pop();
     for (const linha of partes) aoChegar(linha.replace(/\r$/, ''));
   };
+  receber.fim = () => {
+    const linha = (resto + letras.end()).replace(/\r$/, '');
+    resto = '';
+    if (linha) aoChegar(linha);
+  };
+  return receber;
+}
+
+/** Acrescenta `pedaco` ao arquivo aberto. Com o disco cheio a cópia se perde, e o comando segue. */
+function copiar(fd, pedaco) {
+  try { fs.writeSync(fd, pedaco); } catch { /* o trabalho vale mais que o registro da saída dele */ }
 }
 
 async function executar(d) {
@@ -100,9 +117,10 @@ async function executar(d) {
   const filho = spawn(exe, args, { cwd: pedido.cwd || undefined, env: ambiente, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 
   let falhaAoSubir = null;
+  let sinalDoFim = null;
   const fechou = new Promise((resolve) => {
     filho.on('error', (e) => { falhaAoSubir = `não consegui rodar ${exe}: ${e.message}`; resolve(null); });
-    filho.on('close', (codigo, sinal) => resolve(codigo ?? (sinal ? -1 : null)));
+    filho.on('close', (codigo, sinal) => { sinalDoFim = sinal; resolve(codigo ?? (sinal ? -1 : null)); });
   });
   if (filho.pid) {
     const nasceu = nascimento(filho.pid);
@@ -124,8 +142,8 @@ async function executar(d) {
     ultimosErros.push(linha);
     if (ultimosErros.length > 20) ultimosErros.shift();
   });
-  filho.stdout.on('data', (pedaco) => { fs.writeSync(saida, pedaco); olharLinha(pedaco); });
-  filho.stderr.on('data', (pedaco) => { fs.writeSync(erros, pedaco); guardarErro(pedaco); });
+  filho.stdout.on('data', (pedaco) => { copiar(saida, pedaco); olharLinha(pedaco); });
+  filho.stderr.on('data', (pedaco) => { copiar(erros, pedaco); guardarErro(pedaco); });
 
   // Um SIGTERM ao executor (a estação desligando, alguém encerrando a árvore) encerra o comando
   // do mesmo jeito que um cancelamento, e o fim diz que foi interrompido.
@@ -153,11 +171,13 @@ async function executar(d) {
   let codigo = await Promise.race([
     fechou,
     new Promise((resolve) => filho.on('exit', (c, sinal) => {
+      sinalDoFim = sinal;
       if (pedidoDeFim !== null && filho.pid) sinalizar(filho.pid, 'SIGKILL');
       setTimeout(() => resolve(c ?? (sinal ? -1 : null)), 5000).unref();
     })),
   ]);
   clearInterval(volta);
+  guardarErro.fim();
   pararRenovacao();
   fs.closeSync(saida);
   fs.closeSync(erros);
@@ -167,7 +187,7 @@ async function executar(d) {
   else if (cancelado || fs.existsSync(path.join(d, 'cancel'))) terminar('cancelado', codigo, null);
   else if (interrompido) terminar('falhou', codigo, 'o trabalho foi interrompido');
   else if (codigo === 0) terminar('concluido', 0, null);
-  else terminar('falhou', codigo, ultimosErros.at(-1) || `saiu com o código ${codigo}`);
+  else terminar('falhou', codigo, ultimosErros.at(-1) || (sinalDoFim ? `encerrado pelo sinal ${sinalDoFim}` : `saiu com o código ${codigo}`));
 }
 
 if (require.main === module) {

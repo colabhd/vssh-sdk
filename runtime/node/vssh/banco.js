@@ -104,10 +104,12 @@ class Banco {
     this.caminho = arquivo;
     this._fundo = 0;      // quantas `transacao()` estão abertas, uma dentro da outra
     this._con = new DatabaseSync(arquivo);
+    // A espera vem primeiro: passar o diário a WAL já pede uma trava, e um comando do app pode estar
+    // abrindo o mesmo banco neste instante.
+    this._con.exec(`PRAGMA busy_timeout = ${ESPERA_MS}`);
     this._con.exec('PRAGMA journal_mode = WAL');
     this._con.exec('PRAGMA synchronous = NORMAL');
     this._con.exec('PRAGMA foreign_keys = ON');
-    this._con.exec(`PRAGMA busy_timeout = ${ESPERA_MS}`);
   }
 
   /** A versão em que o banco está: quantas migrações ele já recebeu. */
@@ -158,7 +160,16 @@ class Banco {
       throw erro;
     }
     this._fundo -= 1;
-    if (this._fundo === 0) this._con.exec('COMMIT');
+    if (this._fundo === 0) {
+      try {
+        this._con.exec('COMMIT');
+      } catch (erro) {
+        // Um COMMIT recusado (uma chave estrangeira adiada, o disco cheio) deixa a transação aberta,
+        // e a seguinte não começaria.
+        if (this._con.isTransaction) this._con.exec('ROLLBACK');
+        throw erro;
+      }
+    }
     return saida;
   }
 
@@ -191,6 +202,12 @@ class Banco {
       this._con.exec('BEGIN IMMEDIATE');
       this._fundo += 1;     // a função de migração pode abrir `transacao()`: é esta
       try {
+        // Com a trava na mão, a versão é lida de novo: outro processo do app (um comando, um
+        // segundo backend) pode ter aplicado esta migração enquanto este esperava.
+        if (this.versao >= numero) {
+          this._con.exec('ROLLBACK');
+          continue;
+        }
         if (typeof passo === 'function') passo(this);
         else this._con.exec(String(passo));
         this._con.exec(`PRAGMA user_version = ${numero}`);

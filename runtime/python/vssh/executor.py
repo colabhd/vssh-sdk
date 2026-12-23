@@ -82,6 +82,15 @@ def _sinalizar(grupo, sinal):
         pass
 
 
+def _como_saiu(codigo):
+    if codigo < 0:
+        try:
+            return 'encerrado pelo sinal %s' % signal.Signals(-codigo).name
+        except ValueError:
+            return 'encerrado pelo sinal %d' % -codigo
+    return 'saiu com o código %d' % codigo
+
+
 def executar(d):
     with open(os.path.join(d, 'pedido.json'), encoding='utf-8') as f:
         pedido = json.load(f)
@@ -114,12 +123,19 @@ def executar(d):
         avisos.atividade(chave, item_da_atividade(titulo, None))
     ultimos_erros = collections.deque(maxlen=20)
 
+    # Com o disco cheio a cópia se perde, e o comando segue: sem ninguém lendo o pipe, ele pararia na
+    # escrita seguinte, para sempre.
+    def copiar(arquivo, linha):
+        try:
+            arquivo.write(linha)
+        except OSError:
+            pass
+
     def copiar_saida():
         ultima = 0.0
-        with open(os.path.join(d, 'saida'), 'ab') as arquivo:
+        with open(os.path.join(d, 'saida'), 'ab', buffering=0) as arquivo:
             for linha in filho.stdout:
-                arquivo.write(linha)
-                arquivo.flush()
+                copiar(arquivo, linha)
                 p = progresso.ler(linha) if chave else None
                 if p is None:
                     continue
@@ -129,10 +145,9 @@ def executar(d):
                     avisos.atividade(chave, item_da_atividade(titulo, p))
 
     def copiar_erros():
-        with open(os.path.join(d, 'erros'), 'ab') as arquivo:
+        with open(os.path.join(d, 'erros'), 'ab', buffering=0) as arquivo:
             for linha in filho.stderr:
-                arquivo.write(linha)
-                arquivo.flush()
+                copiar(arquivo, linha)
                 texto = linha.decode('utf-8', 'replace').rstrip('\r\n')
                 if texto.strip():
                     ultimos_erros.append(texto)
@@ -182,7 +197,7 @@ def executar(d):
     elif codigo == 0:
         terminar('concluido', 0, None)
     else:
-        terminar('falhou', codigo, ultimos_erros[-1] if ultimos_erros else 'saiu com o código %d' % codigo)
+        terminar('falhou', codigo, ultimos_erros[-1] if ultimos_erros else _como_saiu(codigo))
 
 
 if __name__ == '__main__':

@@ -127,6 +127,7 @@ function postar(rota, corpo, env, deNovo = true) {
       timeout: TEMPO_HTTP_MS,
     }, (res) => {
       res.resume();
+      res.on('error', () => resolve(false));   // a resposta cortada no meio não tem `end`
       res.on('end', () => {
         // A credencial revogada por um start que não substituiu este processo: a nova está no `env`.
         if (res.statusCode === 401 && deNovo && relerCredencial(env || process.env)) {

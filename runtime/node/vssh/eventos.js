@@ -57,7 +57,8 @@ function abrir(res, opcoes = {}) {
     /** Um evento nomeado. `dados` vira JSON, a menos que já seja texto. `false` depois do fim. */
     enviar(evento, dados) {
       if (fluxo.fechado) return false;
-      const carga = typeof dados === 'string' ? dados : JSON.stringify(dados);
+      // Um texto de várias linhas vai com um `data:` em cada uma; o `EventSource` as junta de volta.
+      const carga = (typeof dados === 'string' ? dados : String(JSON.stringify(dados))).replace(/\r\n|\r|\n/g, '\ndata: ');
       res.write(`event: ${evento}\ndata: ${carga}\n\n`);
       return true;
     },
@@ -76,19 +77,22 @@ function abrir(res, opcoes = {}) {
       res.end();
     },
 
-    /** Registra `cb(fluxo)` para o fim do stream, de qualquer origem. */
+    /** Registra `cb(fluxo)` para o fim do stream, de qualquer origem. Num que já acabou, chama na hora. */
     aoFechar(cb) {
-      aoFechar.push(cb);
+      if (fluxo.fechado) avisar(cb);
+      else aoFechar.push(cb);
     },
   };
+
+  function avisar(cb) {
+    try { cb(fluxo); } catch { /* o fim do stream não depende de quem o observa */ }
+  }
 
   function encerrar() {
     if (fluxo.fechado) return;
     fluxo.fechado = true;
     clearInterval(timer);
-    for (const cb of aoFechar) {
-      try { cb(fluxo); } catch { /* o fim do stream não depende de quem o observa */ }
-    }
+    for (const cb of aoFechar) avisar(cb);
   }
 
   if (opcoes.reconexaoMs) res.write(`retry: ${opcoes.reconexaoMs}\n\n`);
@@ -100,6 +104,8 @@ function abrir(res, opcoes = {}) {
   if (timer && typeof timer.unref === 'function') timer.unref();
 
   res.on('close', encerrar);
+  // O cliente pode ter saído enquanto o app se preparava, e então o `close` já passou.
+  if (res.destroyed || res.closed) encerrar();
   return fluxo;
 }
 
@@ -124,8 +130,8 @@ class Difusor {
   /** Abre um stream sobre a resposta e o registra. */
   assinar(res) {
     const fluxo = abrir(res, this._opcoes);
-    fluxo.aoFechar((f) => this._fluxos.delete(f));
     this._fluxos.add(fluxo);
+    fluxo.aoFechar((f) => this._fluxos.delete(f));
     return fluxo;
   }
 

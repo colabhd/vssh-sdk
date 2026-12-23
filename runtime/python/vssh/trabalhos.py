@@ -370,7 +370,12 @@ def _entregar(t, d, posicao, tudo):
         novo = novo[:novo.rfind(b'\n') + 1]
     if not novo:
         return posicao
-    for linha in novo.decode('utf-8', 'replace').splitlines():
+    # Só as quebras de linha de um terminal: o `splitlines` do `str` corta também no U+2028 e no U+0085,
+    # e uma linha de progresso com um deles na etapa chegaria em pedaços.
+    linhas = re.split('\r\n|\n|\r', novo.decode('utf-8', 'replace'))
+    if linhas[-1] == '':
+        linhas.pop()
+    for linha in linhas:
         p = _progresso.ler(linha)
         if p is None:
             t._linha(linha)

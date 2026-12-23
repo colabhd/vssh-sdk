@@ -104,4 +104,13 @@ function relerCredencial(env = process.env) {
   return true;
 }
 
-module.exports = { ident, dados, raiz, manifesto, versao, relerCredencial };
+/**
+ * O endereço de um pedido, como `URL`. O caminho vem de quem chama, e `new URL('//', base)` lança:
+ * a barra dupla no começo lê-se como o nome de um servidor. Aqui ela é um caminho.
+ */
+function urlDoPedido(req) {
+  const alvo = req.url || '/';
+  return new URL(alvo.startsWith('/') ? `http://app${alvo}` : 'http://app/');
+}
+
+module.exports = { ident, dados, raiz, manifesto, versao, relerCredencial, urlDoPedido };

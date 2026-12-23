@@ -1236,6 +1236,28 @@ que importa módulos instalados pelo gerenciador de pacotes dela (o `PIL` do `py
 para o Python da distribuição), e com ela a versão do interpretador varia de uma estação para outra.
 Não tem efeito com `runtime: binary`.
 
+### `backend.exige`
+
+`object`, opcional, sem campo além dos listados.
+
+A versão mínima de cada interpretador do VSSH-Runtime que o app usa. A publicação, a instalação e a
+subida recusam um runtime mais velho. Sem o campo, o app roda no runtime que a estação tiver. É
+recusado junto de `interpretador: estacao`, em que o app não usa o runtime. Um app `binary` declara
+a chave do interpretador de um comando dele (`contributes.comandos`).
+
+#### `backend.exige.node`
+
+`string`, opcional.
+
+O Node mínimo, como `>=26` ou `>=22.5`. Uma versão parcial vale com zeros à direita: `>=26` é
+`>=26.0.0`.
+
+#### `backend.exige.python`
+
+`string`, opcional.
+
+O Python mínimo, como `>=3.13`.
+
 ### `backend.installCommand`
 
 `string`, opcional.

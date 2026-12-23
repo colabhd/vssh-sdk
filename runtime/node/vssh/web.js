@@ -56,6 +56,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
+const { pipeline } = require('node:stream');
 const app = require('./app.js');
 
 /** O SDK web, servido pelo sistema. Entra no `<head>` por padrão. */
@@ -259,7 +260,7 @@ function listaDoTuff(tuff) {
  *
  * `dica` é uma linha a mais na resposta de bundle ausente, dizendo como reconstruí-lo.
  * `aoAvisar(evento, detalhe)` recebe o que a SPA não consegue resolver sozinha (`index-ausente`,
- * `carimbo-falhou`); o `log` de `servidor.criarLog()` serve direto.
+ * `carimbo-falhou`, `arquivo-ilegivel`); o `log` de `servidor.criarLog()` serve direto.
  *
  * @param {string} raiz
  * @param {{indice?: string, scripts?: string[], folhas?: string[], montagens?: Record<string, string>,
@@ -372,7 +373,7 @@ function spa(raiz, opcoes = {}) {
     let html = await fsp.readFile(caminho, 'utf8');
     if (folhas.length || scripts.length) {
       const marcas = tags(sdk);
-      html = html.includes('</head>') ? html.replace('</head>', `${marcas}\n</head>`) : marcas + html;
+      html = html.includes('</head>') ? html.replace('</head>', () => `${marcas}\n</head>`) : marcas + html;
     }
     // As variantes com `<base>` são montadas sobre este corpo, e caem junto: um index recarregado
     // que continuasse servindo a variante antiga daria HTML novo na raiz e velho em toda rota
@@ -478,7 +479,7 @@ function spa(raiz, opcoes = {}) {
 
   return async function servir(req, res, url) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-    url = url || new URL(req.url || '/', 'http://app');
+    url = url || app.urlDoPedido(req);
     // `%` malformado faz `decodeURIComponent` lançar; o que importa é um caminho inválido não
     // virar 500 genérico no `catch` de quem compõe as rotas.
     let caminhoUrl;
@@ -519,6 +520,20 @@ function spa(raiz, opcoes = {}) {
       return true;
     }
 
+    // O arquivo abre antes dos cabeçalhos: um que a pessoa não lê vira uma resposta, e não uma
+    // conexão cortada depois de um 200.
+    let arquivo = null;
+    if (req.method !== 'HEAD' && st.size > 0) {
+      try {
+        arquivo = await fsp.open(alvo);
+      } catch (err) {
+        if (err.code === 'ENOENT') return false;
+        avisar('arquivo-ilegivel', { arquivo: alvo, erro: err.message });
+        mandarTexto(req, res, err.code === 'EACCES' ? 403 : 500, 'Não foi possível ler o arquivo.\n');
+        return true;
+      }
+    }
+
     res.writeHead(200, {
       'Content-Type': tipoDeConteudo(alvo),
       'Content-Length': st.size,
@@ -529,8 +544,10 @@ function spa(raiz, opcoes = {}) {
       // depois de um upgrade: `no-cache` revalida, e o 304 resolve em zero bytes.
       'Cache-Control': imutavel ? IMUTAVEL : 'no-cache',
     });
-    if (req.method === 'HEAD') res.end();
-    else fs.createReadStream(alvo).pipe(res);
+    // O `pipeline` fecha o arquivo quando o cliente desiste no meio, e corta a resposta quando a
+    // leitura falha. O `end` segura a resposta no tamanho anunciado, com o arquivo crescendo.
+    if (arquivo) pipeline(arquivo.createReadStream({ start: 0, end: st.size - 1 }), res, () => {});
+    else res.end();
     return true;
   };
 }

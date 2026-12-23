@@ -22,6 +22,14 @@
 // Um trabalho que imprime linhas de `vssh/progresso` no stdout tem o progresso lido pelo portal:
 // o `aoEvento` de `acompanhar` recebe `progresso` com o job, e `job.progresso` traz `feito`,
 // `total` e `etapa`. Quem já baixou as saídas chama `remover` para o dado sair do S3 na hora.
+//
+// Um app que baixa da internet pede a vez antes de começar, porque a saída do servidor é uma só. Ele
+// renova o pedido a cada poucos segundos, enquanto espera e enquanto baixa, e o solta no fim:
+//
+//   let v = await fila.pedirVezDeBaixar('t1', 600_000_000);
+//   while (!v.vaga) { await pausa(5000); v = await fila.baterVezDeBaixar(v.id); }
+//   ...                                        // baixa, chamando baterVezDeBaixar a cada 15 s
+//   await fila.soltarVezDeBaixar(v.id);
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -46,6 +54,15 @@ function credencial(env = process.env) {
 }
 
 function modulo(url) { return url.startsWith('https:') ? https : http; }
+
+/**
+ * O corpo de um erro que não veio em JSON, quando ele serve de mensagem. A página de erro de quem
+ * fica na frente do portal é HTML, e o motivo de um trabalho vai para uma notificação.
+ */
+function textoCurto(texto) {
+  const t = texto.trim();
+  return t.startsWith('<') ? '' : t.slice(0, 300);
+}
 
 /** Um pedido ao portal. Com `stream`, resolve com a resposta crua (para SSE). */
 // O SDK se apresenta pelo nome, como o de Python: o portal fica atrás do Cloudflare, e a regra de
@@ -78,12 +95,14 @@ function pedirUmaVez(metodo, rota, { corpo, env, stream = false } = {}) {
       if (stream && res.statusCode === 200) { resolve(res); return; }
       const pedacos = [];
       res.on('data', (d) => pedacos.push(d));
+      // Uma resposta cortada no meio não tem `end`: sem isto a promessa ficaria pendente.
+      res.on('error', (e) => reject(new ErroDaFila(0, `o portal não respondeu: ${e.message}`)));
       res.on('end', () => {
         const texto = Buffer.concat(pedacos).toString('utf8');
         let j = null; try { j = texto ? JSON.parse(texto) : null; } catch { /* texto cru */ }
         if (res.statusCode >= 200 && res.statusCode < 300) { resolve(j); return; }
-        const { error, ...extra } = j || {};
-        reject(new ErroDaFila(res.statusCode, error || texto || `HTTP ${res.statusCode}`, extra));
+        const { error, ...extra } = j && typeof j === 'object' && !Array.isArray(j) ? j : {};
+        reject(new ErroDaFila(res.statusCode, error || textoCurto(texto) || `o portal respondeu ${res.statusCode}`, extra));
       });
     });
     req.on('timeout', () => req.destroy(new Error('o portal não respondeu a tempo')));
@@ -138,6 +157,7 @@ function subir(url, caminho, aoProgresso, nome = path.basename(caminho)) {
       headers: { 'content-length': String(tamanho), 'content-type': 'application/octet-stream' },
     }, (res) => {
       res.resume();
+      res.on('error', (e) => reject(new ErroDaFila(0, `o S3 não respondeu ao subir ${caminho}: ${e.message}`)));
       res.on('end', () => (res.statusCode >= 200 && res.statusCode < 300)
         ? resolve(tamanho)
         : reject(new ErroDaFila(res.statusCode, `o S3 recusou a entrada ${caminho} (${res.statusCode})`)));
@@ -195,10 +215,11 @@ const estado = (id, env = process.env) => pedir('GET', `/jobs/${id}`, { env });
  */
 async function* eventos(rota, env) {
   const res = await pedir('GET', rota, { env, stream: true });
+  res.setEncoding('utf8');   // um acento pode cair na divisa entre dois pedaços
   let resto = '';
   try {
     for await (const pedaco of res) {
-      resto += pedaco.toString('utf8');
+      resto += pedaco;
       const blocos = resto.split('\n\n');
       resto = blocos.pop();
       for (const b of blocos) {
@@ -263,19 +284,28 @@ async function baixar(id, destino, nomes, env = process.env) {
   for (const s of r.saidas || []) {
     if (nomes && !nomes.includes(s.nome)) continue;
     const caminho = path.join(destino, s.nome);
-    await new Promise((resolve, reject) => {
-      const u = new URL(s.url);
-      const req = modulo(u.href).get(u, { timeout: TEMPOS.http }, (res) => {
-        if (res.statusCode !== 200) { res.resume(); reject(new ErroDaFila(res.statusCode, `o S3 recusou a saída ${s.nome} (${res.statusCode})`)); return; }
-        const f = fs.createWriteStream(caminho);
-        res.pipe(f);
-        f.on('finish', resolve);
-        f.on('error', reject);
-        res.on('error', (e) => { f.destroy(); reject(new ErroDaFila(0, `o S3 não respondeu ao baixar ${s.nome}: ${e.message}`)); });
+    // A saída desce com outro nome e toma o dela inteira: um download cortado não deixa no destino um
+    // arquivo pela metade com cara de pronto.
+    const parcial = `${caminho}.${process.pid}.parcial`;
+    try {
+      await new Promise((resolve, reject) => {
+        const u = new URL(s.url);
+        const req = modulo(u.href).get(u, { timeout: TEMPOS.http }, (res) => {
+          if (res.statusCode !== 200) { res.resume(); reject(new ErroDaFila(res.statusCode, `o S3 recusou a saída ${s.nome} (${res.statusCode})`)); return; }
+          const f = fs.createWriteStream(parcial);
+          res.pipe(f);
+          f.on('finish', resolve);
+          f.on('error', reject);
+          res.on('error', (e) => { f.destroy(); reject(new ErroDaFila(0, `o S3 não respondeu ao baixar ${s.nome}: ${e.message}`)); });
+        });
+        req.on('timeout', () => req.destroy(new Error(`nenhum byte em ${TEMPOS.http / 1000} s`)));
+        req.on('error', (e) => reject(new ErroDaFila(0, `o S3 não respondeu ao baixar ${s.nome}: ${e.message}`)));
       });
-      req.on('timeout', () => req.destroy(new Error(`nenhum byte em ${TEMPOS.http / 1000} s`)));
-      req.on('error', (e) => reject(new ErroDaFila(0, `o S3 não respondeu ao baixar ${s.nome}: ${e.message}`)));
-    });
+      fs.renameSync(parcial, caminho);
+    } catch (e) {
+      fs.rmSync(parcial, { force: true });
+      throw e;
+    }
     gravados.push(caminho);
   }
   return gravados;
@@ -296,4 +326,30 @@ async function remover(id, env = process.env) {
   return !!(r && r.removido);
 }
 
-module.exports = { ErroDaFila, TEMPOS, disponivel, submeter, estado, acompanhar, log, cancelar, remover, baixar, listar };
+/**
+ * Pede a vez de baixar da internet neste servidor: a saída é uma só, e o portal reveza as vagas entre
+ * as pessoas. `ident` é o nome que o app dá ao download (1 a 64 letras, números, `.`, `-`, `_` ou
+ * `:`), e `tamanhoPrevisto`, em bytes, dá o prazo da vaga. Resolve com `{ id, vaga, posicao, prazoS }`:
+ * com a vaga, ou a posição na espera (1 é o próximo). Rejeita com `ErroDaFila`, com `status` 0 quando
+ * o portal não respondeu e 503 quando a vez está fora.
+ */
+function pedirVezDeBaixar(ident, tamanhoPrevisto, env = process.env) {
+  return pedir('POST', '/downloads', { corpo: { ident, ...(tamanhoPrevisto ? { tamanhoPrevisto } : {}) }, env });
+}
+
+/**
+ * Renova o pedido (o `id` que `pedirVezDeBaixar` deu) e resolve com a vez de agora. Um pedido que
+ * venceu (sem renovação por 60 s, ou passado o prazo da vaga) rejeita com `status` 404: peça de novo, e
+ * o novo pedido entra no fim da fila.
+ */
+const baterVezDeBaixar = (id, env = process.env) => pedir('POST', `/downloads/${id}/batimento`, { corpo: {}, env });
+
+/** Solta a vaga, ou desiste da espera. Soltar o que já não existe não é erro. */
+async function soltarVezDeBaixar(id, env = process.env) {
+  await pedir('DELETE', `/downloads/${id}`, { env });
+}
+
+module.exports = {
+  ErroDaFila, TEMPOS, disponivel, submeter, estado, acompanhar, log, cancelar, remover, baixar, listar,
+  pedirVezDeBaixar, baterVezDeBaixar, soltarVezDeBaixar,
+};

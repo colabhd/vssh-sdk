@@ -279,7 +279,7 @@ def spa(raiz, indice='index.html', scripts=None, folhas=None, montagens=None, ap
 
     `dica` é uma linha a mais na resposta de bundle ausente, dizendo como reconstruí-lo.
     `ao_avisar(evento, detalhe)` recebe o que a SPA não consegue resolver sozinha
-    (`index-ausente`, `carimbo-falhou`); o `log` de `servidor.criar_log()` serve direto.
+    (`index-ausente`, `carimbo-falhou`, `arquivo-ilegivel`); o `log` de `servidor.criar_log()` serve direto.
     """
     scripts_do_app = [str(s) for s in (scripts or [])]
     folhas_do_app = [str(f) for f in (folhas or [])]
@@ -392,7 +392,7 @@ def spa(raiz, indice='index.html', scripts=None, folhas=None, montagens=None, ap
         with tranca:
             if cache['chave'] == chave:
                 return cache['corpo']
-        with open(caminho, 'r', encoding='utf-8') as fh:
+        with open(caminho, 'r', encoding='utf-8', newline='') as fh:
             html = fh.read()
         if todas_as_folhas or todos_os_scripts:
             marcas = tags(sdk)
@@ -454,7 +454,7 @@ def spa(raiz, indice='index.html', scripts=None, folhas=None, montagens=None, ap
             return None
         try:
             st = os.stat(alvo)
-        except OSError:
+        except (OSError, ValueError):   # `ValueError`: um byte nulo no caminho
             return None
         if os.path.isdir(alvo):
             return None
@@ -576,16 +576,33 @@ def spa(raiz, indice='index.html', scripts=None, folhas=None, montagens=None, ap
         }
         if etag:
             extras['ETag'] = etag
-        cabecalhos(pedido, 200, tipo_de_conteudo(alvo), st.st_size, extras)
-        if pedido.command != 'HEAD':
-            with open(alvo, 'rb') as fh:
-                # Em pedaços: um wasm de 40 MB lido de uma vez é 40 MB de RAM por pedido, e o
-                # app tem um teto de memória declarado no manifesto.
-                while True:
-                    pedaco = fh.read(64 * 1024)
-                    if not pedaco:
-                        break
-                    pedido.wfile.write(pedaco)
+        if pedido.command == 'HEAD':
+            cabecalhos(pedido, 200, tipo_de_conteudo(alvo), st.st_size, extras)
+            return True
+        # O arquivo abre antes dos cabeçalhos: um que a pessoa não lê vira uma resposta, e não uma
+        # conexão cortada depois de um 200.
+        try:
+            fh = open(alvo, 'rb')
+        except FileNotFoundError:
+            return False
+        except OSError as err:
+            avisar('arquivo-ilegivel', {'arquivo': alvo, 'erro': str(err)})
+            mandar_texto(pedido, 403 if isinstance(err, PermissionError) else 500, 'Não foi possível ler o arquivo.\n')
+            return True
+        with fh:
+            cabecalhos(pedido, 200, tipo_de_conteudo(alvo), st.st_size, extras)
+            # Em pedaços: um wasm de 40 MB lido de uma vez é 40 MB de RAM por pedido, e o app tem um
+            # teto de memória declarado no manifesto. O total é o que os cabeçalhos anunciaram, com
+            # o arquivo crescendo; um que encolheu no meio fecha a conexão, que é como o cliente
+            # sabe que faltou.
+            restante = st.st_size
+            while restante > 0:
+                pedaco = fh.read(min(64 * 1024, restante))
+                if not pedaco:
+                    pedido.close_connection = True
+                    break
+                pedido.wfile.write(pedaco)
+                restante -= len(pedaco)
         return True
 
     return servir

@@ -70,6 +70,10 @@ function pastaFechada(pasta) {
   try { fs.chmodSync(pasta, 0o700); } catch { /* não é dela */ }
 }
 
+// O pid no nome: o journal é de todos os apps da pessoa, e a atividade de um trabalho é escrita pelo
+// executor e pelo backend. Com um nome só, um moveria o temporário do outro pela metade.
+const temporario = (arquivo) => `${arquivo}.${process.pid}.tmp`;
+
 /**
  * Temporário e `rename`: o coletor nunca lê um arquivo pela metade. Sem isso, o corte
  * aconteceria justamente no instante do poll, e o sintoma seria um ícone ou uma barra piscando
@@ -77,7 +81,7 @@ function pastaFechada(pasta) {
  */
 function escreverAtomico(arquivo, corpo) {
   fs.mkdirSync(path.dirname(arquivo), { recursive: true });
-  const tmp = `${arquivo}.tmp`;
+  const tmp = temporario(arquivo);
   fs.writeFileSync(tmp, JSON.stringify(corpo), 'utf8');
   fs.renameSync(tmp, arquivo);
 }
@@ -160,7 +164,7 @@ function rotacionar(arquivo) {
   if (st.size <= MAX_BYTES) return;
   try {
     const linhas = fs.readFileSync(arquivo, 'utf8').split('\n').filter((l) => l.trim());
-    const tmp = `${arquivo}.tmp`;
+    const tmp = temporario(arquivo);
     fs.writeFileSync(tmp, linhas.slice(-MANTER_LINHAS).join('\n') + '\n', 'utf8');
     fs.renameSync(tmp, arquivo);
   } catch (err) {
@@ -177,7 +181,7 @@ function chaveValida(chave) {
 }
 
 function caminhoDaAtividade(chave, env = process.env) {
-  const h = env.HOME || '';
+  const h = home(env);
   return h && chaveValida(chave) ? path.join(h, DIR, 'live', `${chave}.json`) : null;
 }
 

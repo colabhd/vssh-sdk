@@ -836,6 +836,23 @@
           "default": "runtime",
           "description": "Com que interpretador o backend sobe quando `runtime` é `node` ou `python3`. 'runtime' (padrão): o Node ou o Python do VSSH-Runtime, o pacote que o VSSH instala em /opt/vssh/runtime, com a mesma versão em toda estação. 'estacao': o `node` ou o `python3` do PATH da estação. É a escolha do app que importa módulos instalados pelo gerenciador de pacotes dela (o `PIL` do `python3-pil` só existe para o Python da distribuição), e com ela a versão do interpretador varia de uma estação para outra. Não tem efeito com `runtime: binary`."
         },
+        "exige": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A versão mínima de cada interpretador do VSSH-Runtime que o app usa. A publicação, a instalação e a subida recusam um runtime mais velho. Sem o campo, o app roda no runtime que a estação tiver. É recusado junto de `interpretador: estacao`, em que o app não usa o runtime. Um app `binary` declara a chave do interpretador de um comando dele (`contributes.comandos`).",
+          "properties": {
+            "node": {
+              "type": "string",
+              "pattern": "^>=[0-9]+(\\.[0-9]+){0,2}$",
+              "description": "O Node mínimo, como `>=26` ou `>=22.5`. Uma versão parcial vale com zeros à direita: `>=26` é `>=26.0.0`."
+            },
+            "python": {
+              "type": "string",
+              "pattern": "^>=[0-9]+(\\.[0-9]+){0,2}$",
+              "description": "O Python mínimo, como `>=3.13`."
+            }
+          }
+        },
         "installCommand": {
           "type": "string",
           "description": "Roda DUAS vezes: uma como root no install, outra por usuário no primeiro run. Escreva de forma idempotente."

@@ -71,6 +71,7 @@ primeiro save por cima apagaria o conteúdo real.
 """
 
 import errno
+import hashlib
 import json
 import os
 import re
@@ -120,6 +121,9 @@ LIXEIRA = '.lixeira'
 
 #: Acima disto o arquivo fica fora de `open-dir`.
 MAX_BYTES = 16 * 1024 * 1024
+
+# O nome de um arquivo vai até 255 bytes; o resto é do número que a lixeira pode acrescentar.
+_MAX_NOME = 240
 
 #: O teto do corpo de um pedido às rotas.
 MAX_CORPO = 64 * 1024 * 1024
@@ -247,6 +251,26 @@ def _info(st, caminho):
     }
 
 
+def _lugar_na_lixeira(diretorio, rel):
+    """O caminho livre na lixeira para o que estava em `rel`: o relativo achatado
+    (`pasta_nota.md`), com um número antes da extensão quando já há um com esse nome
+    (`pasta_nota.2.md`). Um nome que não caberia no disco fica com o fim dele, precedido do hash do
+    caminho inteiro."""
+    plano = rel.replace(os.sep, '/')
+    nome = plano.replace('/', '_')
+    crus = os.fsencode(nome)
+    if len(crus) > _MAX_NOME:
+        nome = '%s_%s' % (hashlib.sha1(os.fsencode(plano)).hexdigest()[:12],
+                          crus[-_MAX_NOME + 20:].decode('utf-8', 'ignore'))
+    base, ext = os.path.splitext(nome)
+    n = 1
+    while True:
+        candidato = os.path.join(diretorio, nome if n == 1 else '%s.%d%s' % (base, n, ext))
+        if not os.path.lexists(candidato):
+            return candidato
+        n += 1
+
+
 # ── As operações ──────────────────────────────────────────────────────────────────────────────
 
 class Dados:
@@ -308,7 +332,7 @@ class Dados:
                 self._avisar('arquivo-omitido', {'caminho': absoluto, 'tamanho': st.st_size,
                                                  'teto': self._max_bytes})
                 continue
-            with open(absoluto, 'r', encoding='utf-8', errors='replace') as fh:
+            with open(absoluto, 'r', encoding='utf-8', errors='replace', newline='') as fh:
                 conteudo = fh.read()
             info = _info(st, absoluto)
             arquivos.append({'path': absoluto, 'content': conteudo, 'size': info['size'],
@@ -329,10 +353,11 @@ class Dados:
             raise _nao_encontrado(caminho) from None
 
     def ler(self, caminho):
-        """`{'content': texto}`, em UTF-8 com substituição do que não decodifica."""
+        """`{'content': texto}`, em UTF-8 com substituição do que não decodifica. As quebras de
+        linha chegam como estão no arquivo: traduzir o `\\r\\n` faria um salvar trocar todas."""
         absoluto, _ = self._resolver(caminho)
         try:
-            with open(absoluto, 'r', encoding='utf-8', errors='replace') as fh:
+            with open(absoluto, 'r', encoding='utf-8', errors='replace', newline='') as fh:
                 return {'content': fh.read()}
         except FileNotFoundError:
             raise _nao_encontrado(caminho) from None
@@ -349,13 +374,12 @@ class Dados:
             raise ErroDeDados(EINVAL, 'destino de escrita é um diretório: %s' % absoluto)
         if not isinstance(conteudo, (str, bytes, bytearray, memoryview)):
             raise ErroDeDados(EINVAL, 'conteúdo deve ser texto ou bytes, veio %s' % type(conteudo).__name__)
+        # Os bytes ficam prontos antes de o arquivo abrir: abrir para escrita já o esvazia, e um erro
+        # na conversão deixaria a pessoa sem o que estava lá.
+        crus = _app._utf8(conteudo) if isinstance(conteudo, str) else bytes(conteudo)
         os.makedirs(os.path.dirname(absoluto), exist_ok=True)
-        if isinstance(conteudo, str):
-            with open(absoluto, 'w', encoding='utf-8') as fh:
-                fh.write(conteudo)
-        else:
-            with open(absoluto, 'wb') as fh:
-                fh.write(bytes(conteudo))
+        with open(absoluto, 'wb') as fh:
+            fh.write(crus)
         info = _info(os.stat(absoluto), absoluto)
         return {'path': absoluto, 'size': info['size'], 'mtime': info['mtime']}
 
@@ -380,9 +404,12 @@ class Dados:
 
     def remover(self, caminho, lixeira=True):
         """Move para a lixeira, com o caminho relativo achatado (`pasta_nota.md`), para um
-        "desfazer" continuar possível. `lixeira=False` apaga de verdade, para o que é
+        "desfazer" continuar possível. O que já está lá com o mesmo nome fica, e `recycled` diz onde
+        este parou. `lixeira=False` apaga de verdade, para o que é
         descartável por natureza (cache) e não deve inchar a lixeira."""
         absoluto, rel = self._resolver(caminho)
+        if not rel:
+            raise ErroDeDados(EINVAL, 'a raiz não se remove')
         if not lixeira:
             try:
                 os.unlink(absoluto)
@@ -391,7 +418,7 @@ class Dados:
             return {'recycled': None}
         destino_dir, _ = self._resolver(self._lixeira)
         os.makedirs(destino_dir, exist_ok=True)
-        destino = os.path.join(destino_dir, rel.replace(os.sep, '/').replace('/', '_'))
+        destino = _lugar_na_lixeira(destino_dir, rel)
         try:
             os.replace(absoluto, destino)
         except FileNotFoundError:
@@ -467,7 +494,7 @@ def abrir(raiz=None, extensoes=None, ignorar=None, lixeira=None, max_bytes=None,
 # ── As rotas ──────────────────────────────────────────────────────────────────────────────────
 
 def _mandar_json(pedido, status, corpo):
-    dados = json.dumps(corpo, ensure_ascii=False, default=str, separators=(',', ':')).encode('utf-8')
+    dados = _app._utf8(json.dumps(corpo, ensure_ascii=False, default=str, separators=(',', ':')))
     pedido.send_response(status)
     pedido.send_header('Content-Type', 'application/json; charset=utf-8')
     pedido.send_header('Content-Length', str(len(dados)))
@@ -504,13 +531,20 @@ def _metodo_errado(pedido, use):
 def _ler_corpo(pedido, maximo):
     """O corpo inteiro: por `Content-Length`, ou em `chunked` quando o portal só repassa o que
     o navegador mandou. Acima do teto, `EINVAL`, e a conexão fecha depois da resposta, porque o
-    que não foi lido ficaria na frente do próximo pedido."""
+    que não foi lido ficaria na frente do próximo pedido. Um corpo cortado antes do fim também é
+    `EINVAL`: quem mandava desistiu, e gravar a metade que chegou estragaria o arquivo inteiro."""
+    def cortado():
+        pedido.close_connection = True
+        return ErroDeDados(EINVAL, 'o corpo acabou antes do fim')
+
     te = (pedido.headers.get('Transfer-Encoding') or '').lower()
     if 'chunked' in te:
         pedacos = []
         total = 0
         while True:
             linha = pedido.rfile.readline(65537)
+            if not linha:
+                raise cortado()
             tamanho = int(linha.split(b';', 1)[0].strip() or b'0', 16)
             if tamanho == 0:
                 while pedido.rfile.readline(65537) not in (b'\r\n', b'\n', b''):
@@ -520,14 +554,20 @@ def _ler_corpo(pedido, maximo):
             if total > maximo:
                 pedido.close_connection = True
                 raise ErroDeDados(EINVAL, 'corpo maior que o teto (%d)' % maximo)
-            pedacos.append(pedido.rfile.read(tamanho))
+            pedaco = pedido.rfile.read(tamanho)
+            if len(pedaco) < tamanho:
+                raise cortado()
+            pedacos.append(pedaco)
             pedido.rfile.readline(65537)   # o CRLF depois do pedaço
         return b''.join(pedacos)
     tamanho = int(pedido.headers.get('Content-Length') or 0)
     if tamanho > maximo:
         pedido.close_connection = True
         raise ErroDeDados(EINVAL, 'corpo maior que o teto (%d > %d)' % (tamanho, maximo))
-    return pedido.rfile.read(tamanho) if tamanho else b''
+    corpo = pedido.rfile.read(tamanho) if tamanho else b''
+    if len(corpo) < tamanho:
+        raise cortado()
+    return corpo
 
 
 def rotas(dados, prefixo='/api/dados', arquivos=None, max_corpo=None, ao_avisar=None):
@@ -547,7 +587,7 @@ def rotas(dados, prefixo='/api/dados', arquivos=None, max_corpo=None, ao_avisar=
         'exists': lambda p: dados.existe(p.get('path')),
         'stat': lambda p: dados.info(p.get('path')),
         'read-file': lambda p: dados.ler(p.get('path')),
-        'write-file': lambda p: dados.escrever(p.get('path'), p.get('content') or ''),
+        'write-file': lambda p: dados.escrever(p.get('path'), '' if p.get('content') is None else p['content']),
         'mkdir': lambda p: dados.criar_pasta(p.get('path') or p.get('dir')),
         'mkdir-recur': lambda p: dados.criar_pasta(p.get('path') or p.get('dir'), recursiva=True),
         'readdir': lambda p: dados.listar(p.get('path') or p.get('dir'),
@@ -582,7 +622,7 @@ def rotas(dados, prefixo='/api/dados', arquivos=None, max_corpo=None, ao_avisar=
             _mandar_erro(pedido, ErroDeDados(EINVAL, 'corpo não é JSON: %s' % err))
             return
         nome = carga.get('op') if isinstance(carga, dict) else None
-        op = ops.get(nome)
+        op = ops.get(nome) if isinstance(nome, str) else None
         if not op:
             _mandar_json(pedido, 400, {'ok': False, 'error': {'code': EINVAL, 'message': 'op desconhecida: %s' % nome}})
             return
@@ -655,6 +695,14 @@ def rotas(dados, prefixo='/api/dados', arquivos=None, max_corpo=None, ao_avisar=
             parcial = True
 
         comprimento = fim - inicio + 1 if tamanho else 0
+        # O arquivo abre antes dos cabeçalhos, para um que não se lê virar o status do erro.
+        fh = None
+        if pedido.command != 'HEAD':
+            try:
+                fh = alvo['abrir']()
+            except OSError as err:
+                _mandar_erro(pedido, err)
+                return
         pedido.send_response(206 if parcial else 200)
         pedido.send_header('Content-Type', tipo_de_conteudo(alvo['path']))
         pedido.send_header('Last-Modified', ultima)
@@ -666,14 +714,15 @@ def rotas(dados, prefixo='/api/dados', arquivos=None, max_corpo=None, ao_avisar=
         for k, v in getattr(pedido, 'cabecalhos_fixos', {}).items():
             pedido.send_header(k, v)
         pedido.end_headers()
-        if pedido.command == 'HEAD':
+        if fh is None:
             return
-        with alvo['abrir']() as fh:
+        with fh:
             fh.seek(inicio)
             restante = comprimento
             while restante > 0:
                 pedaco = fh.read(min(64 * 1024, restante))
                 if not pedaco:
+                    pedido.close_connection = True   # encolheu no meio: o corte diz que faltou
                     break
                 pedido.wfile.write(pedaco)
                 restante -= len(pedaco)

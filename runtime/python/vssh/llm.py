@@ -74,7 +74,8 @@ def _erro(status, texto, depois):
         corpo = json.loads(texto)
     except ValueError:
         corpo = None
-    e = (corpo or {}).get('error') or {}
+    e = corpo.get('error') if isinstance(corpo, dict) else None
+    e = e if isinstance(e, dict) else {}
     try:
         depois_de = int(depois) if depois is not None else None
     except ValueError:

@@ -90,14 +90,20 @@ def _pasta_fechada(pasta):
         pass
 
 
+def _temporario(arquivo):
+    """O pid no nome: o journal é de todos os apps da pessoa, e a atividade de um trabalho é escrita
+    pelo executor e pelo backend. Com um nome só, um moveria o temporário do outro pela metade."""
+    return '%s.%d.%d.tmp' % (arquivo, os.getpid(), threading.get_ident())
+
+
 def _escrever_atomico(arquivo, corpo):
     """Temporário e `rename`: o coletor nunca lê um arquivo pela metade. Sem isso, o corte
     aconteceria justamente no instante do poll, e o sintoma seria um ícone ou uma barra piscando
     sob atualização frequente, que é quando eles importam."""
     os.makedirs(os.path.dirname(arquivo), exist_ok=True)
-    tmp = arquivo + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as fh:
-        json.dump(corpo, fh, ensure_ascii=False, default=str, separators=(',', ':'))
+    tmp = _temporario(arquivo)
+    with open(tmp, 'wb') as fh:
+        fh.write(_app._utf8(json.dumps(corpo, ensure_ascii=False, default=str, separators=(',', ':'))))
     os.replace(tmp, arquivo)
 
 
@@ -116,7 +122,7 @@ def _id_de(app_id, chave):
     limpa = re.sub(r'[^\w.:-]+', '-', str(chave))[:80]
     if limpa and limpa != '-':
         return '%s:%s' % (app_id, limpa)
-    return '%s:%s' % (app_id, hashlib.sha1(str(chave).encode('utf-8')).hexdigest()[:16])
+    return '%s:%s' % (app_id, hashlib.sha1(_app._utf8(str(chave))).hexdigest()[:16])
 
 
 def notificar(corpo, titulo=None, nivel=None, chave=None, acoes=None, persistente=False,
@@ -179,11 +185,11 @@ def notificar(corpo, titulo=None, nivel=None, chave=None, acoes=None, persistent
             # Uma linha, uma escrita, em append. O `json.dumps` escapa a quebra de linha do
             # corpo, e é isso que impede uma notificação de várias linhas de virar várias
             # entradas quebradas.
-            with open(arquivo, 'a', encoding='utf-8') as fh:
-                fh.write(json.dumps(entrada, ensure_ascii=False, separators=(',', ':')) + '\n')
+            with open(arquivo, 'ab') as fh:
+                fh.write(_app._utf8(json.dumps(entrada, ensure_ascii=False, separators=(',', ':')) + '\n'))
             _rotacionar(arquivo)
         return ident
-    except OSError as err:
+    except (OSError, ValueError, TypeError) as err:
         print('[vssh.avisos] não foi possível escrever %s: %s' % (arquivo, err))
         return None
 
@@ -192,11 +198,11 @@ def _rotacionar(arquivo):
     try:
         if os.path.getsize(arquivo) <= _MAX_BYTES:
             return
-        with open(arquivo, 'r', encoding='utf-8') as fh:
-            linhas = [l for l in fh.read().split('\n') if l.strip()]
-        tmp = arquivo + '.tmp'
-        with open(tmp, 'w', encoding='utf-8') as fh:
-            fh.write('\n'.join(linhas[-_MANTER_LINHAS:]) + '\n')
+        with open(arquivo, 'rb') as fh:
+            linhas = [l for l in fh.read().split(b'\n') if l.strip()]
+        tmp = _temporario(arquivo)
+        with open(tmp, 'wb') as fh:
+            fh.write(b'\n'.join(linhas[-_MANTER_LINHAS:]) + b'\n')
         os.replace(tmp, arquivo)
     except OSError as err:
         # A notificação já está no arquivo; falhar em rotacionar não a desfaz.
@@ -212,7 +218,7 @@ def _chave_valida(chave):
 
 def caminho_da_atividade(chave, env=None):
     env = os.environ if env is None else env
-    home = env.get('HOME') or ''
+    home = _home(env)
     if not home or not _chave_valida(chave):
         return None
     return os.path.join(home, _DIR, 'live', '%s.json' % chave)
@@ -248,7 +254,7 @@ def atividade(chave, item, env=None):
         with _tranca:
             _vivas[chave] = item
         return True
-    except OSError as err:
+    except (OSError, ValueError, TypeError) as err:
         print('[vssh.avisos] não foi possível escrever %s: %s' % (arquivo, err))
         return False
 
@@ -370,7 +376,7 @@ def bandeja(item, env=None):
     try:
         _escrever_atomico(arquivo, corpo)
         return True
-    except OSError as err:
+    except (OSError, ValueError, TypeError) as err:
         print('[vssh.avisos] não foi possível escrever %s: %s' % (arquivo, err))
         return False
 

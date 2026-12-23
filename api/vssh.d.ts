@@ -676,7 +676,8 @@ declare namespace vssh {
      * `{ id, nome, icone, rotulo }`, na ordem dos ids: `icone` é o endereço do ícone no portal, e
      * `rotulo` o que o manifesto dele declara para a capacidade, ou `null`. Nenhum app sobe e a
      * pessoa não responde nada. Sem quem ofereça, `apps` vem vazia. Uma capacidade que este app não
-     * declara em `requires` nem em `usa` responde erro.
+     * declara em `requires` nem em `usa` responde erro. Para `mcp/v1`, `apps` traz os que têm
+     * ferramentas para um agente, com a descrição delas em `rotulo`.
      */
     function listar(capacidade: string): Promise<unknown>;
     /**
@@ -689,9 +690,12 @@ declare namespace vssh {
      * ao primeiro. Responde `{ status, tipo, corpo }`: `corpo` é o JSON lido quando a resposta é
      * JSON, e o texto nos outros casos. Um caminho que sai do prefixo, uma capacidade que o app não
      * declara em `requires` nem em `usa`, um `app` que não a oferece e a recusa da pessoa respondem
-     * erro, sem pedido nenhum.
+     * erro, sem pedido nenhum. Na abertura de uma conversa de `agentes/v1`, `ferramentasDe` leva
+     * até quatro ids de apps cujo servidor MCP (`contributes.mcp`) o agente também recebe: este app
+     * declara `mcp/v1` em `usa`, a pessoa responde uma vez por app, e o `ferramentas_de` da
+     * resposta traz os que ela permitiu.
      */
-    function pedir(capacidade: string, caminho: string, opcoes?: { metodo?: string; corpo?: unknown; tipo?: string; app?: string }): Promise<unknown>;
+    function pedir(capacidade: string, caminho: string, opcoes?: { metodo?: string; corpo?: unknown; tipo?: string; app?: string; ferramentasDe?: string[] }): Promise<unknown>;
     /**
      * O endereço de uma página do app que oferece `capacidade`, em `caminho` sob o prefixo dele,
      * para este app mostrar como painel num `<iframe>` dentro da própria janela. Responde

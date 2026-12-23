@@ -110,6 +110,13 @@ def _credencial(env=None):
 _AGENTE = 'vssh-sdk-fila/python'
 
 
+def _texto_curto(texto):
+    """O corpo de um erro que não veio em JSON, quando ele serve de mensagem. A página de erro de quem
+    fica na frente do portal é HTML, e o motivo de um trabalho vai para uma notificação."""
+    t = texto.strip()
+    return '' if t.startswith('<') else t[:300]
+
+
 def _pedir(metodo, rota, corpo=None, env=None, stream=False):
     """Um pedido ao portal. Um 401 relê a credencial do `env` do app (`app.reler_credencial`), e
     com uma credencial nova o pedido vai mais uma vez."""
@@ -144,7 +151,9 @@ def _pedir_uma_vez(metodo, rota, corpo=None, env=None, stream=False):
             j = json.loads(texto)
         except ValueError:
             j = {}
-        raise ErroDaFila(e.code, j.get('error') or texto or ('HTTP %d' % e.code), {k: v for k, v in j.items() if k != 'error'})
+        j = j if isinstance(j, dict) else {}
+        raise ErroDaFila(e.code, j.get('error') or _texto_curto(texto) or 'o portal respondeu %d' % e.code,
+                         {k: v for k, v in j.items() if k != 'error'})
     except urllib.error.URLError as e:
         raise ErroDaFila(0, 'o portal não respondeu: %s' % e.reason)
     except (OSError, http.client.HTTPException) as e:
@@ -273,7 +282,7 @@ def submeter(trabalho, ao_progresso=None, env=None):
                 raise ErroDaFila(413, 'a entrada %s passa do teto de %d bytes' % (caminho, teto))
             _subir(urls[nome], caminho, ao_progresso, nome)
         _pedir('POST', '/jobs/%s/iniciar' % ident, env=env)
-    except ErroDaFila:
+    except Exception:
         # O que ficou declarado não pode contar na cota de quem nem chegou a submeter.
         try:
             _pedir('DELETE', '/jobs/%s' % ident, env=env)
@@ -379,19 +388,34 @@ def baixar(ident, destino, nomes=None, env=None):
         if nomes is not None and s['nome'] not in nomes:
             continue
         caminho = os.path.join(destino, s['nome'])
+        # A saída desce com outro nome e toma o dela inteira: um download cortado não deixa no destino
+        # um arquivo pela metade com cara de pronto.
+        parcial = '%s.%d.parcial' % (caminho, os.getpid())
         try:
-            with urllib.request.urlopen(s['url'], timeout=_TEMPO_HTTP) as resp, open(caminho, 'wb') as f:
+            with urllib.request.urlopen(s['url'], timeout=_TEMPO_HTTP) as resp, open(parcial, 'wb') as f:
+                total = resp.headers.get('Content-Length')
+                recebidos = 0
                 while True:
                     b = resp.read(BLOCO)
                     if not b:
                         break
+                    recebidos += len(b)
                     f.write(b)
+            # O `read(n)` do `http.client` devolve vazio numa conexão que caiu, como no fim do corpo.
+            if total and total.isdigit() and recebidos < int(total):
+                raise ConnectionError('a conexão caiu com %d de %s bytes' % (recebidos, total))
+            os.replace(parcial, caminho)
         except urllib.error.HTTPError as e:
             raise ErroDaFila(e.code, 'o S3 recusou a saída %s (%d)' % (s['nome'], e.code))
         except urllib.error.URLError as e:
             raise ErroDaFila(0, 'o S3 não respondeu ao baixar %s: %s' % (s['nome'], e.reason))
         except _QUEDA as e:
             raise ErroDaFila(0, 'o S3 não respondeu ao baixar %s: %s' % (s['nome'], _porque(e)))
+        finally:
+            try:
+                os.unlink(parcial)
+            except OSError:
+                pass   # já tomou o nome dela
         gravados.append(caminho)
     return gravados
 

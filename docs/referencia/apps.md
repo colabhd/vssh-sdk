@@ -24,7 +24,8 @@ Os apps deste ambiente que oferecem `capacidade` (`nome/vN`), em `apps`, cada um
 `{ id, nome, icone, rotulo }`, na ordem dos ids: `icone` é o endereço do ícone no portal, e `rotulo`
 o que o manifesto dele declara para a capacidade, ou `null`. Nenhum app sobe e a pessoa não responde
 nada. Sem quem ofereça, `apps` vem vazia. Uma capacidade que este app não declara em `requires` nem
-em `usa` responde erro.
+em `usa` responde erro. Para `mcp/v1`, `apps` traz os que têm ferramentas para um agente, com a
+descrição delas em `rotulo`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
 Num hiperlink: vale.
@@ -46,7 +47,10 @@ objeto vai como JSON), `tipo`, o Content-Type de um corpo em texto, e `app`, o i
 `listar` devolveu; sem `app`, o pedido vai ao primeiro. Responde `{ status, tipo, corpo }`: `corpo`
 é o JSON lido quando a resposta é JSON, e o texto nos outros casos. Um caminho que sai do prefixo,
 uma capacidade que o app não declara em `requires` nem em `usa`, um `app` que não a oferece e a
-recusa da pessoa respondem erro, sem pedido nenhum.
+recusa da pessoa respondem erro, sem pedido nenhum. Na abertura de uma conversa de `agentes/v1`,
+`ferramentasDe` leva até quatro ids de apps cujo servidor MCP (`contributes.mcp`) o agente também
+recebe: este app declara `mcp/v1` em `usa`, a pessoa responde uma vez por app, e o `ferramentas_de`
+da resposta traz os que ela permitiu.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `humano`, a resposta depende de uma pessoa).
 Num hiperlink: vale.
@@ -56,7 +60,7 @@ No fio: `type: "apps", op: "request"`.
 |---|---|---|---|
 | `capacidade` | `string` | não | `capacidade` |
 | `caminho` | `string` | não | `caminho` |
-| `opcoes` | `{ metodo?: string, corpo?: unknown, tipo?: string, app?: string }` | sim | `opcoes` |
+| `opcoes` | `{ metodo?: string, corpo?: unknown, tipo?: string, app?: string, ferramentasDe?: string[] }` | sim | `opcoes` |
 
 ### `quadro`
 

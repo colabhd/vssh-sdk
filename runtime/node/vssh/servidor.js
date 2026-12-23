@@ -63,6 +63,9 @@ function criarLog({ arquivo = 'app.log', stdout = true, env = process.env } = {}
       if (!fluxo) {
         fs.mkdirSync(diretorio, { recursive: true });
         fluxo = fs.createWriteStream(caminho, { flags: 'a' });
+        // O disco cheio e a pasta sem permissão chegam por este evento, depois do `write`. Sem quem
+        // o ouça, ele derruba o processo. A linha seguinte tenta abrir de novo.
+        fluxo.on('error', () => { fluxo = null; });
       }
       fluxo.write(linha);
     } catch {
@@ -108,8 +111,10 @@ function limparSocketOrfao(caminho) {
     sonda.setTimeout(2000);
     sonda.on('connect', () => encerra('vivo'));
     sonda.on('timeout', () => encerra('vivo'));   // alguém aceitou e travou: de pé, só ocupado
-    sonda.on('error', () => {
+    sonda.on('error', (e) => {
       sonda.destroy();
+      // A fila de conexões cheia: há quem escute, e o socket é dele.
+      if (e.code === 'EAGAIN') return resolve('vivo');
       try {
         fs.unlinkSync(caminho);
         resolve('removido');
@@ -205,7 +210,11 @@ function mesmoToken(recebido, esperado) {
  * `saude()` devolve o que o app acrescenta ao healthcheck; `cabecalhos` vai em toda resposta
  * que o portão monta; `recusa` é a frase do 403.
  *
- * @param {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void} atender
+ * `atender` pode ser `async`. O que ele lança, ou a promessa que rejeita, vira um 500 e uma linha
+ * com a pilha no stderr: uma rejeição sem dono encerra o processo do Node, e um pedido só levaria
+ * junto o app da pessoa.
+ *
+ * @param {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => unknown} atender
  * @param {{saude?: () => object, cabecalhos?: Record<string, string>, recusa?: string, env?: NodeJS.ProcessEnv}} [opcoes]
  */
 function portao(atender, opcoes = {}) {
@@ -213,17 +222,32 @@ function portao(atender, opcoes = {}) {
   const token = env.VSSH_APP_TOKEN || '';
   const fixos = opcoes.cabecalhos || {};
   const recusa = opcoes.recusa || 'Sem autorização.';
-  return (req, res) => {
+  const falhou = (req, res, err) => {
+    registrar(`${req.method} ${(req.url || '').split('?')[0]}: ${(err && err.stack) || err}`, app.ident(env));
+    // Com a resposta já começada não há status a mandar, e o corte é o que diz que ela não chegou
+    // ao fim.
+    if (res.headersSent) res.destroy();
+    else responderJson(res, 500, { error: 'O app encontrou um erro inesperado.' }, fixos);
+  };
+  const receber = (req, res) => {
     if (token && !mesmoToken(req.headers['x-vssh-app-token'], token)) {
       responderJson(res, 403, { error: recusa }, { ...fixos, 'X-Vssh-Token': 'recusado' });
-      return;
+      return undefined;
     }
     if (req.method === 'GET' && (req.url || '').split('?')[0] === '/saude') {
       const extra = opcoes.saude ? opcoes.saude() : {};
       responderJson(res, 200, { ok: true, versao: app.versao(), pid: process.pid, ...extra }, fixos);
-      return;
+      return undefined;
     }
-    atender(req, res);
+    return atender(req, res);
+  };
+  return (req, res) => {
+    try {
+      const r = receber(req, res);
+      if (r && typeof r.then === 'function') r.then(undefined, (err) => falhou(req, res, err));
+    } catch (err) {
+      falhou(req, res, err);
+    }
   };
 }
 
