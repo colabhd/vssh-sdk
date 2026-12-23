@@ -2,8 +2,8 @@
 
 As peças com que um app organiza o que mostra: a lista, a lista longa e a árvore, a tabela, o par
 chave e valor, a barra de ferramentas, a gaveta de navegação, as seções, a busca, o detalhe, o
-bloco de código e o tooltip. Todas em `tuff.css`; a lista longa, a árvore, a gaveta e o botão de
-copiar do bloco de código precisam também de `tuff.js`.
+bloco de código e o tooltip. Todas em `tuff.css`; a lista longa, a árvore, a gaveta, o botão de
+copiar do bloco de código e o tooltip precisam também de `tuff.js`.
 
 ## Lista
 
@@ -308,14 +308,32 @@ registrando a estação… feito</pre>
 ## Tooltip
 
 O `title` nativo é desenhado pelo sistema: no Windows, uma caixinha clara com fonte do sistema, no
-meio de uma janela escura. Este é desenhado pela folha, a partir de `data-tuff-dica`, e aparece
-sob o ponteiro e com o foco do teclado.
+meio de uma janela escura. O do Tuff é o mesmo do shell. O texto vem de `data-tuff-dica`, e o
+`tuff.js` o desenha numa caixa só por documento, acima de lista que rola, de diálogo e de tela
+cheia. Ele aparece com o ponteiro parado por meio segundo, na hora no vizinho seguinte, e também
+pelo Tab.
 
 ```html vivo
 <span class="tuff-tag" data-tuff-dica="declarado em requiredPackages" tabindex="0">python3-pip</span>
 <button class="tuff-btn tuff-btn--icone" data-tuff-dica="Recarregar a lista" aria-label="Recarregar"><svg class="tuff-ico"><use href="#ico-refresh"></use></svg></button>
 ```
 
-O elemento precisa de um rótulo acessível próprio (`aria-label`, ou texto visível): um tooltip em
-CSS puro não é anunciado por leitor de tela, e usá-lo como única fonte da informação a esconderia
-de quem mais precisa dela. Ele é reforço, nunca o único caminho.
+| Atributo | O que faz |
+|---|---|
+| `data-tuff-dica` | o nome. Um atalho entre parênteses no fim, `Atualizar (F5)`, vai para a direita |
+| `data-tuff-dica-atalho` | o atalho, quando ele é dado à parte |
+| `data-tuff-dica-mais` | a segunda linha, como o motivo de um botão desligado |
+| `data-tuff-dica-lado` | `acima`, `abaixo`, `esquerda` ou `direita`, no elemento ou num ancestral. O padrão é `abaixo`, e a caixa troca de lado quando não cabe |
+
+Um texto igual ao que o elemento já mostra inteiro não abre a dica. Numa lista, ponha o nome completo
+em cada linha: só as cortadas a mostram.
+
+Um app que já escreve `title` chama `TuffDica.titulos()` uma vez, depois do `tuff.js`, e todos eles
+passam a aparecer no tooltip do Tuff. Pelo código, `TuffDica.ligar(el, texto)` dá uma descrição a um
+elemento e a repete em `aria-description`, e `TuffDica.mostrar(el, texto)` e `TuffDica.esconder()`
+servem a quem decide a hora.
+
+O elemento precisa de um rótulo acessível próprio (`aria-label`, ou texto visível): o tooltip não é
+anunciado por leitor de tela, e usá-lo como única fonte da informação a esconderia de quem mais
+precisa dela. Um documento que carrega só o `tuff.css` fica com uma versão simples, sem os outros
+atributos, que a borda de uma lista que rola corta.
