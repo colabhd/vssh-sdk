@@ -34,7 +34,7 @@ def chave_natural(nome):
     vem depois do `n` e o `É` depois do `z`, e `ação` cairia depois de `animação`. O nome inteiro
     desempata dois que só diferem no acento, e a ordem não depende da listagem do disco.
     """
-    return ([int(p) if p.isdigit() else _sem_acento(p).casefold() for p in _PEDACOS.split(nome)],
+    return ([int(p) if p.isdecimal() else _sem_acento(p).casefold() for p in _PEDACOS.split(nome)],
             nome)
 
 

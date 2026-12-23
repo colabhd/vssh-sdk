@@ -462,6 +462,36 @@ class TestComArquivoDeVerdade(unittest.TestCase):
                          "copiar do AVI produziu reordenação — se isto passar a valer, a regra de "
                          "`_SEM_ORDEM_DE_EXIBICAO` deixou de ser necessária e custa 100% de CPU")
 
+    def test_um_arquivo_so_de_audio_sai_tocavel(self):
+        # Um .wma não tem faixa de vídeo, e a de um .m4a com capa é uma imagem parada: nos dois o
+        # cano leva só o áudio.
+        capa = os.path.join(self.dir, "capa.jpg")
+        cor = ["-f", "lavfi", "-i", "color=red:size=64x64", "-frames:v", "1"]
+        tom = ["-f", "lavfi", "-i", "sine=frequency=440:duration=3"]
+        ffmpeg = ["ffmpeg", "-hide_banner", "-loglevel", "error"]
+        subprocess.run([*ffmpeg, *cor, "-y", capa], check=True, capture_output=True)
+        casos = {
+            "tom.wma": [*tom, "-c:a", "wmav2"],
+            "tom.aac": [*tom, "-c:a", "aac"],
+            "com-capa.m4a": [*tom, "-i", capa, "-map", "0:a", "-map", "1:v", "-c:a", "alac", "-c:v", "copy",
+                             "-disposition:v:0", "attached_pic"],
+        }
+        for nome, argv in casos.items():
+            with self.subTest(nome):
+                origem = os.path.join(self.dir, nome)
+                subprocess.run([*ffmpeg, *argv, "-y", origem], check=True, capture_output=True)
+                d = decidir(sondar_arquivo(origem), MAGRO)
+                self.assertEqual(d.video, "nenhum")
+                dados, erro, codigo = self._canalizar(argv_de_fluxo(d, origem))
+                self.assertEqual(codigo, 0, erro)
+                saida = os.path.join(self.dir, "audio.mp4")
+                with open(saida, "wb") as fh:
+                    fh.write(dados)
+                codecs = subprocess.run(
+                    ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0", saida],
+                    capture_output=True, check=True, text=True).stdout.split()
+                self.assertEqual(codecs, ["aac"])
+
     def test_a_legenda_embutida_vira_VTT(self):
         s = sondar_arquivo(self.arquivo)
         dados, erro, codigo = self._canalizar(argv_de_legenda(self.arquivo, s.legendas[0].indice))

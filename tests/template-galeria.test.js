@@ -279,12 +279,12 @@ test('o manifesto do template declara os três, e o `secrets` sem valor', () => 
 // importa não é "180 fps" — é a RAZÃO entre o mesmo trabalho em CPU e em GPU, porque só ela
 // responde "vale a pena usar a placa DESTE servidor?".
 //
-// Medido EXECUTANDO a função com um `child_process` de mentira. Rodar o ffmpeg de verdade aqui
+// Medido EXECUTANDO a função com um `executar` de mentira. Rodar o ffmpeg de verdade aqui
 // mediria o ffmpeg; o que se quer medir é a aritmética e, principalmente, o que a função faz
 // quando um dos lados falha.
 
 function comBenchmark(execFake, gpuFake, hrtime = process.hrtime) {
-  const i = SERVER.indexOf('function benchmarkGpu');
+  const i = SERVER.indexOf('async function benchmarkGpu');
   assert.ok(i > 0, 'não achei benchmarkGpu — o teste ficou obsoleto');
   const corpo = SERVER.slice(i, SERVER.indexOf('\n}\n', i) + 2);
   // `_porQueVaapiFalhou` e `_oQueAPlacaSabe` são injetados: eles moram fora do recorte, e sem eles
@@ -292,12 +292,13 @@ function comBenchmark(execFake, gpuFake, hrtime = process.hrtime) {
   // "o recorte não trouxe os vizinhos". `gpu` é o módulo do runtime, de mentira: o que o
   // lançador teria concedido.
   const fn = new Function('require', 'process', 'gpu', '_porQueVaapiFalhou',
-    '_oQueAPlacaSabe', `${corpo}\nreturn benchmarkGpu;`)(
-    (m) => (m === 'node:child_process' ? { execFileSync: execFake } : require(m)),
+    '_oQueAPlacaSabe', 'executar', `${corpo}\nreturn benchmarkGpu;`)(
+    require,
     { hrtime, env: {} },
     { concedida: () => gpuFake },
     (s) => (s ? 'diagnóstico de mentira' : null),
     () => ({ tem: false, motivo: 'vainfo de mentira' }),
+    async (bin, args) => execFake(bin, args),
   );
   return fn();
 }
@@ -306,11 +307,11 @@ const COM_PLACA = { dispositivos: [{ acesso: 'ok', renderNode: '/dev/dri/renderD
 const COM_NVIDIA = { dispositivos: [{ acesso: 'ok', renderNode: '/dev/dri/renderD128',
                                       fabricante: 'NVIDIA', driver: 'nvidia', video: 'nvenc' }] };
 
-test('numa NVIDIA o benchmark codifica por NVENC, sem render node e sem tentar VA-API', () => {
+test('numa NVIDIA o benchmark codifica por NVENC, sem render node e sem tentar VA-API', async () => {
   // O servidor de verdade: `renderD128` presente, e o benchmark antigo tentava `h264_vaapi` ali —
   // falhava, e o diagnóstico mandava instalar o driver que já estava instalado.
   const chamadas = [];
-  const r = comBenchmark((bin, args) => { chamadas.push(args); return ''; }, COM_NVIDIA);
+  const r = await comBenchmark((bin, args) => { chamadas.push(args); return ''; }, COM_NVIDIA);
   assert.strictEqual(r.video, 'nvenc');
   assert.ok(r.gpu.ok, 'o lado da GPU não rodou');
   const gpu = chamadas.find((a) => a.includes('h264_nvenc'));
@@ -320,9 +321,9 @@ test('numa NVIDIA o benchmark codifica por NVENC, sem render node e sem tentar V
   assert.ok(!chamadas.some((a) => a.includes('h264_vaapi')), 'tentou VA-API numa NVIDIA');
 });
 
-test('placa virtual não chega ao ffmpeg — tentar VA-API nela é o que dizia "driver ausente"', () => {
+test('placa virtual não chega ao ffmpeg — tentar VA-API nela é o que dizia "driver ausente"', async () => {
   const chamadas = [];
-  const r = comBenchmark((bin, args) => { chamadas.push(args); return ''; },
+  const r = await comBenchmark((bin, args) => { chamadas.push(args); return ''; },
     { dispositivos: [{ acesso: 'ok', renderNode: '/dev/dri/renderD128',
                        fabricante: 'virtio', driver: 'virtio_gpu', virtual: true, video: null }] });
   assert.strictEqual(r.gpu.ok, false);
@@ -335,7 +336,7 @@ test('placa virtual não chega ao ffmpeg — tentar VA-API nela é o que dizia "
  *
  * `lados[rotulo] = [partida_ms, ms_por_quadro, nucleos]` — o que um ffmpeg daquele lado custaria:
  * um fixo por execução, um por quadro, e quantos núcleos ele ocupa enquanto roda. O relógio é
- * avançado pelo próprio `execFileSync` de mentira, que também devolve a linha do `time` do bash
+ * avançado pelo próprio `executar` de mentira, que também devolve a linha do `time` do bash
  * com o processador gasto. O que se mede é a ARITMÉTICA do benchmark, sem placa e sem ffmpeg.
  */
 function benchmarkDeMentira(lados, gpuFake = COM_NVIDIA) {
@@ -352,11 +353,11 @@ function benchmarkDeMentira(lados, gpuFake = COM_NVIDIA) {
   }, gpuFake, hrtime);
 }
 
-test('a partida é descontada e o fps é o do REGIME', () => {
+test('a partida é descontada e o fps é o do REGIME', async () => {
   // O servidor de verdade: RTX A5500 ao lado de um Ryzen de 16 núcleos. Em 300 quadros o NVENC deu
   // 366 fps contra 507 da CPU — e a média escondia que 450 ms eram partida (contexto CUDA + sessão
   // de encode), pagos UMA vez por transcode. Descontada a partida, a placa faz 1250 fps em regime.
-  const r = benchmarkDeMentira({ cpu: [30, 2.0, 16], gpu: [450, 0.8, 1] });
+  const r = await benchmarkDeMentira({ cpu: [30, 2.0, 16], gpu: [450, 0.8, 1] });
   assert.strictEqual(r.rodou, true);
   assert.ok(r.cpu.ok && r.gpu.ok, 'algum dos lados não rodou');
   assert.strictEqual(r.cpu.fps, 500);
@@ -368,11 +369,11 @@ test('a partida é descontada e o fps é o do REGIME', () => {
   assert.ok(!/virtual/.test(r.leitura));
 });
 
-test('placa FÍSICA mais lenta em parede mas poupando processador NÃO é chamada de virtual', () => {
+test('placa FÍSICA mais lenta em parede mas poupando processador NÃO é chamada de virtual', async () => {
   // Uma placa modesta ao lado de uma CPU enorme: em parede perde, em processador ganha de longe —
   // e é o processador que o desktop de quem está trabalhando está usando. Foi esta frase, solta
   // para qualquer razão baixa, que chamou uma RTX A5500 de "placa virtual".
-  const r = benchmarkDeMentira({ cpu: [30, 2.0, 16], gpu: [450, 3.0, 1] });
+  const r = await benchmarkDeMentira({ cpu: [30, 2.0, 16], gpu: [450, 3.0, 1] });
   assert.ok(r.ganho < 0.8, `esperava a GPU mais lenta em parede, veio ${r.ganho}`);
   assert.ok(r.economia > 3);
   assert.ok(!/virtual/.test(r.leitura), 'chamou uma placa física de virtual');
@@ -380,21 +381,21 @@ test('placa FÍSICA mais lenta em parede mas poupando processador NÃO é chamad
   assert.match(r.leitura, /menos processador/);
 });
 
-test('placa lenta que também não poupa processador não compensa — e é dito sem rótulo', () => {
-  const r = benchmarkDeMentira({ cpu: [30, 2.0, 4], gpu: [100, 4.0, 4] });
+test('placa lenta que também não poupa processador não compensa — e é dito sem rótulo', async () => {
+  const r = await benchmarkDeMentira({ cpu: [30, 2.0, 4], gpu: [100, 4.0, 4] });
   assert.ok(r.ganho < 0.8);
   assert.match(r.leitura, /não compensa/);
   assert.ok(!/virtual/.test(r.leitura));
 });
 
-test('o stderr do ffmpeg é CAPTURADO — sem ele o erro não dá o que procurar', () => {
+test('o stderr do ffmpeg é CAPTURADO — sem ele o erro não dá o que procurar', async () => {
   // Num servidor de verdade a mensagem foi: "Command failed: ffmpeg -hide_banner …". A linha de
   // comando truncada, e nenhuma palavra sobre o que houve. A causa era `stdio: 'ignore'`, que
   // descarta o stderr: `err.stderr` vinha nulo e sobrava o `err.message` do Node.
   //
   // Medido EXECUTANDO: um ffmpeg de mentira que falha com stderr e com a mensagem do Node, e o que
   // se confere é qual dos dois chegou ao erro reportado.
-  const r = comBenchmark((bin, args) => {
+  const r = await comBenchmark((bin, args) => {
     if (args[0] === '-version') return '';
     if (args.includes('h264_vaapi')) {
       const e = new Error('Command failed: bash -c … ffmpeg -hide_banner -loglevel error …');
@@ -410,7 +411,7 @@ test('o stderr do ffmpeg é CAPTURADO — sem ele o erro não dá o que procurar
   // E sem `-hwaccel vaapi`: aquilo acelera DECODE, e a fonte é gerada pelo próprio ffmpeg. Pedi-lo
   // faz o erro falar do decode em vez do encode que se queria medir.
   const chamadas = [];
-  comBenchmark((bin, args) => { chamadas.push(args); return ''; }, COM_PLACA);
+  await comBenchmark((bin, args) => { chamadas.push(args); return ''; }, COM_PLACA);
   assert.ok(!chamadas.some((a) => a.includes('-hwaccel')),
     'o -hwaccel voltou: ele é para decode, e o erro passa a descrever o caminho errado');
 });
@@ -462,10 +463,10 @@ test('a falha da GPU é CLASSIFICADA — as causas pedem ações opostas', () =>
   assert.ok(!/VIRTUAL/.test(fn(s, null) || ''), 'afirmou "virtual" sem ter o dispositivo em mãos');
 });
 
-test('um lado que FALHA não vira um número inventado', () => {
+test('um lado que FALHA não vira um número inventado', async () => {
   // Calcular a razão com um lado ausente daria um número com cara de medição. Melhor não ter
   // número: `null` é uma resposta, e a mensagem diz qual lado caiu.
-  const r = comBenchmark((bin, args) => {
+  const r = await comBenchmark((bin, args) => {
     if (args[0] === '-version') return '';
     if (args.includes('h264_vaapi')) { const e = new Error('vaapi falhou'); e.stderr = Buffer.from('no VAAPI'); throw e; }
     return '';
@@ -475,15 +476,15 @@ test('um lado que FALHA não vira um número inventado', () => {
   assert.match(r.leitura, /não codificou/);
 });
 
-test('sem render node acessível, o benchmark diz isso em vez de medir a CPU duas vezes', () => {
-  const r = comBenchmark((bin, args) => (args[0] === '-version' ? '' : ''),
+test('sem render node acessível, o benchmark diz isso em vez de medir a CPU duas vezes', async () => {
+  const r = await comBenchmark((bin, args) => (args[0] === '-version' ? '' : ''),
     { dispositivos: [{ acesso: 'negado', renderNode: '/dev/dri/renderD128' }] });
   assert.strictEqual(r.gpu.ok, false);
   assert.match(r.gpu.erro, /nenhum render node acessível/);
 });
 
-test('sem ffmpeg, não roda — e o motivo aponta o requiredPackages', () => {
-  const r = comBenchmark(() => { throw new Error('ENOENT'); }, COM_PLACA);
+test('sem ffmpeg, não roda — e o motivo aponta o requiredPackages', async () => {
+  const r = await comBenchmark(() => { throw new Error('ENOENT'); }, COM_PLACA);
   assert.strictEqual(r.rodou, false);
   assert.match(r.motivo, /requiredPackages/,
     'o motivo não liga a falta do ffmpeg ao mecanismo que deveria tê-la impedido');

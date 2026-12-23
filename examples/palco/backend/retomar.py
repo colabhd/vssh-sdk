@@ -17,6 +17,7 @@ trocar de computador não pode apagar onde a pessoa parou.
 import json
 import os
 import tempfile
+import threading
 
 _ARQUIVO = "retomadas.json"
 
@@ -39,6 +40,11 @@ _SOBRA_RELATIVA = 0.05
 # Sem poda o arquivo cresce a cada vídeo aberto, para sempre, e um dia alguém lê dezenas de MB de
 # JSON a cada requisição. A poda é por recência, porque o que interessa é o que se estava vendo.
 _TETO = 200
+
+# Cada pedido corre numa thread, e guardar uma marca é ler o arquivo, mudar e gravar. Duas janelas
+# tocando ao mesmo tempo, sem a tranca, leriam o mesmo arquivo, e a segunda gravação apagaria a
+# marca da primeira. O backend é um processo só, e uma tranca de threads basta.
+_tranca = threading.Lock()
 
 
 def _caminho(dir_dados):
@@ -86,7 +92,12 @@ def _terminou(segundos, duracao):
 
 
 def lembrar(dir_dados, caminho, segundos, duracao=None, assinatura=None):
-    """Guarda onde parou — ou apaga a marca, quando parar quis dizer terminar."""
+    """Guarda onde parou, ou apaga a marca quando parar quis dizer terminar."""
+    with _tranca:
+        _lembrar(dir_dados, caminho, segundos, duracao, assinatura)
+
+
+def _lembrar(dir_dados, caminho, segundos, duracao, assinatura):
     segundos = max(0, int(segundos or 0))
     dados = todas(dir_dados)
 
@@ -132,9 +143,10 @@ def retomada(dir_dados, caminho, assinatura=None):
 
 
 def esquecer(dir_dados, caminho):
-    dados = todas(dir_dados)
-    if dados.pop(caminho, None) is not None:
-        _gravar(dir_dados, dados)
+    with _tranca:
+        dados = todas(dir_dados)
+        if dados.pop(caminho, None) is not None:
+            _gravar(dir_dados, dados)
 
 
 def assinatura_de(caminho):

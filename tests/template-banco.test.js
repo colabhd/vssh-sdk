@@ -69,8 +69,8 @@ async function subir(runtime, dados) {
     filho.on('exit', (c) => reject(new Error(`o backend ${runtime} saiu com ${c}: ${saida}`)));
     setTimeout(() => reject(new Error(`o backend ${runtime} não anunciou a porta: ${saida}`)), 15_000).unref();
   });
-  const pedir = async (metodo, corpo) => {
-    const r = await fetch(`http://127.0.0.1:${porta}/api/notas`, {
+  const pedir = async (metodo, corpo, rota = '/api/notas') => {
+    const r = await fetch(`http://127.0.0.1:${porta}${rota}`, {
       method: metodo,
       headers: { 'X-Vssh-App-Token': TOKEN, ...(corpo === undefined ? {} : { 'Content-Type': 'application/json' }) },
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
@@ -79,7 +79,24 @@ async function subir(runtime, dados) {
     return [r.status, (await r.text()).replace(/"criada_em":\d+/g, '"criada_em":0')];
   };
   const derrubar = () => new Promise((resolve) => { filho.once('exit', resolve); filho.kill(); });
-  return { pedir, derrubar };
+  /** Assina `api/events` e devolve como esperar o próximo `estado` e como sair. */
+  const assinar = async () => {
+    const saida = new AbortController();
+    const r = await fetch(`http://127.0.0.1:${porta}/api/events`, { headers: { 'X-Vssh-App-Token': TOKEN }, signal: saida.signal });
+    const leitor = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let texto = '';
+    const estado = async () => {
+      for (;;) {
+        const m = /event: estado\ndata: (.*)\n\n/.exec(texto);
+        if (m) { texto = texto.slice(m.index + m[0].length); return JSON.parse(m[1]); }
+        const { value, done } = await leitor.read();
+        if (done) throw new Error('o stream acabou');
+        texto += value;
+      }
+    };
+    return { estado, sair: () => saida.abort() };
+  };
+  return { pedir, assinar, derrubar };
 }
 
 /** O percurso da peça, e o que cada passo respondeu. */
@@ -131,5 +148,28 @@ test('as rotas do banco respondem os mesmos bytes nos dois templates, e as notas
       assert.deepEqual(await b.pedir('DELETE'), [200, '{"versao":2,"apagadas":3}']);
       assert.deepEqual(await b.pedir('GET'), [200, '{"versao":2,"total":0,"notas":[]}']);
     } finally { await b.derrubar(); }
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('a janela que entra atualiza a contagem das outras, e um corpo que não é objeto não derruba a rota', { skip: pular }, async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'vssh-template-janelas-'));
+  try {
+    for (const runtime of ['python', 'node']) {
+      const b = await subir(runtime, path.join(raiz, `dados-${runtime}`));
+      try {
+        const primeira = await b.assinar();
+        assert.equal((await primeira.estado()).conexoes, 1, runtime);
+        const segunda = await b.assinar();
+        assert.equal((await segunda.estado()).conexoes, 2, runtime);
+        assert.equal((await primeira.estado()).conexoes, 2, `${runtime}: a primeira janela não soube da segunda`);
+
+        for (const corpo of [null, [1], 'texto']) {
+          assert.deepEqual(await b.pedir('POST', corpo, '/api/acao'), [200, '{"ok":true}'], `${runtime}: ${JSON.stringify(corpo)}`);
+          assert.deepEqual(await b.pedir('POST', corpo, '/api/bandeja/clique'), [200, '{"ok":true}'], `${runtime}: ${JSON.stringify(corpo)}`);
+        }
+        primeira.sair();
+        segunda.sair();
+      } finally { await b.derrubar(); }
+    }
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });

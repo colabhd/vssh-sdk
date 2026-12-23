@@ -1,13 +1,12 @@
-"""Os irmãos de pasta — o que faz "próximo" e "anterior" existirem.
+"""Os irmãos de pasta, que dão ao Palco o "anterior" e o "próximo".
 
-Um player sem próximo não toca uma série nem um álbum: a pessoa volta ao gerenciador de arquivos a
-cada faixa, que é exatamente o trabalho que o programa deveria absorver.
-
-A parte que apodrece — listar diretório — fica no chamador. Aqui entra uma lista de nomes e sai a
-ordem.
+Sem eles, quem ouve um álbum ou segue uma série volta ao gerenciador de arquivos a cada faixa. Aqui
+entra uma lista de nomes e sai a ordem; listar o diretório fica no chamador, que é a parte que
+depende do disco.
 """
 
 import re
+import unicodedata
 
 #: O que o Palco se propõe a abrir. ⚠ Esta lista e `opens.extensions` no manifesto são a MESMA
 #: verdade escrita duas vezes: se divergirem, o ambiente oferece o Palco para um arquivo que ele
@@ -20,19 +19,30 @@ EXTENSOES = {
 _PEDACOS = re.compile(r"(\d+)")
 
 
-def chave_natural(nome):
-    """A ordem em que uma pessoa põe os arquivos, e não a ordem do byte.
+def _sem_acento(texto):
+    return "".join(c for c in unicodedata.normalize("NFD", texto) if not unicodedata.combining(c))
 
-    ⚠ Alfabética crua ordena `ep10` **antes** de `ep2`, porque compara `1` com `2`. Numa série isso
-    põe o episódio 10 no meio da primeira metade da temporada, e o "próximo" passa a pular — um
-    defeito que parece aleatório e que ninguém liga a uma função de ordenação.
+
+def chave_natural(nome):
+    """A ordem em que uma pessoa lê os nomes, com `ep2` antes de `ep10`.
+
+    A ordem do byte compara `1` com `2` e põe `ep10` antes de `ep2`, e o "próximo" de uma série pula
+    episódios. Acento e caixa não contam, como no gerenciador de arquivos: pelo código do caractere,
+    `Água` cairia depois de `Zebra`. O nome inteiro desempata dois que só diferem no acento, e a
+    ordem não depende da listagem do disco.
     """
-    return [int(p) if p.isdigit() else p.lower() for p in _PEDACOS.split(nome)]
+    return ([int(p) if p.isdecimal() else _sem_acento(p).casefold() for p in _PEDACOS.split(nome)],
+            nome)
 
 
 def em_ordem(nomes):
-    """Só os que o Palco abre, na ordem natural."""
-    return sorted((n for n in nomes if extensao_serve(n)), key=chave_natural)
+    """Só os que o Palco abre, sem os ocultos, na ordem natural.
+
+    Os ocultos saem porque uma pasta copiada de um Mac traz um `._ep1.mkv` para cada vídeo, com a
+    extensão certa e sem vídeo dentro, e o "próximo" pararia numa tela de erro a cada episódio.
+    """
+    return sorted((n for n in nomes if not n.startswith(".") and extensao_serve(n)),
+                  key=chave_natural)
 
 
 def extensao_serve(nome):
@@ -43,9 +53,9 @@ def extensao_serve(nome):
 def vizinhanca(nomes, atual):
     """`(lista_em_ordem, indice_do_atual)`.
 
-    ⚠ O atual entra na lista mesmo que a extensão dele não esteja em `EXTENSOES`: o ambiente pode
-    ter mandado abrir um arquivo por MIME, ou a pessoa pode ter escolhido "abrir com". Sumir com o
-    arquivo que está tocando da própria lista é pior do que ter um item a mais.
+    O atual entra na lista mesmo quando `em_ordem` o deixaria de fora: o ambiente pode tê-lo mandado
+    por MIME ou pelo "Abrir com", e o nome pode ser oculto. Sem ele na lista, o "próximo" partiria de
+    lugar nenhum.
     """
     lista = em_ordem(nomes)
     if atual and atual not in lista:

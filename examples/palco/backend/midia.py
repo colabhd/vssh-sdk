@@ -226,13 +226,18 @@ def argv_de_fluxo(decisao, caminho, inicio=0, gpu=None):
 
     # ── O que sai ────────────────────────────────────────────────────────────
     #
-    # ⚠ Sem `-map`, o ffmpeg escolhe a faixa "melhor", que costuma ser a de seis canais que o
-    # navegador não decodifica, e a escolha do `decisao.py` se perderia na última linha.
-    argv += ["-map", "0:v:0"]
+    # Sem `-map`, o ffmpeg escolhe a faixa "melhor", que costuma ser a de seis canais que o
+    # navegador não decodifica, e a escolha do `decisao.py` se perderia na última linha. Num arquivo
+    # só de áudio (.wma, .aac, .m4a em ALAC) não há `0:v:0`, ou há e ele é a capa, uma imagem parada
+    # que não vira vídeo: mapeá-lo faz o ffmpeg sair sem escrever nada.
+    if decisao.video != "nenhum":
+        argv += ["-map", "0:v:0"]
     if decisao.faixa_audio is not None and decisao.audio != "nenhum":
         argv += ["-map", f"0:{decisao.faixa_audio}"]
 
-    if decisao.video == "copiar":
+    if decisao.video == "nenhum":
+        pass
+    elif decisao.video == "copiar":
         argv += ["-c:v", "copy"]
     elif gpu and gpu.via == "vaapi":
         argv += ["-vf", "scale_vaapi=format=nv12", "-c:v", "h264_vaapi"]

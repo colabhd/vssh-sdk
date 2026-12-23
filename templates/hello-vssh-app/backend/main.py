@@ -269,7 +269,9 @@ def _registrar_sonda(ident, evento=None, **campos):
         if evento:
             atual["eventos"].append(evento)
         atual.update(campos)
-        registro = dict(atual)
+        # A lista vai copiada: a thread que acompanha o job acrescenta a ela enquanto o pedido
+        # serializa o registro.
+        registro = {**atual, "eventos": list(atual["eventos"])}
     difundir_evento("fila", registro)
     return registro
 
@@ -660,14 +662,15 @@ class Pedido(servidor.Pedido):
     def _corpo(self):
         """O corpo JSON de uma requisição, para os POSTs que o ambiente faz no seu backend.
 
-        Corpo ilegível vira `{}` em vez de erro, de propósito: estas rotas existem para reagir a um
-        clique do usuário, e derrubar a reação porque o JSON veio torto seria perder o gesto dele.
+        Um corpo ilegível, ou um JSON que não é um objeto, vira `{}`: estas rotas existem para
+        reagir a um clique, e um corpo torto não pode custar o gesto.
         """
         try:
             tamanho = int(self.headers.get("Content-Length") or 0)
             if tamanho <= 0 or tamanho > 64 * 1024:
                 return {}
-            return json.loads(self.rfile.read(tamanho).decode("utf-8"))
+            lido = json.loads(self.rfile.read(tamanho).decode("utf-8"))
+            return lido if isinstance(lido, dict) else {}
         except (ValueError, OSError, UnicodeDecodeError):
             return {}
 
@@ -804,7 +807,8 @@ class Pedido(servidor.Pedido):
             # marca o stream como fechado, e o difusor o esquece.
             if caminho == "/api/events":
                 fluxo = difusor.assinar(self)
-                fluxo.enviar("estado", estado())
+                # O estado vai a todas: a janela que entrou muda a contagem que as outras mostram.
+                difundir()
                 n = 0
                 try:
                     while not fluxo.fechado:
@@ -816,8 +820,6 @@ class Pedido(servidor.Pedido):
                     difundir()
                 return
 
-            # ── Duas janelas, um backend ────────────────────────────────────
-            #
             # ── O banco do app ──────────────────────────────────────────────
             # A página pede, e quem lê e escreve no banco é este processo. Um banco que não abre
             # responde 503 com o motivo, em vez de derrubar as outras peças.
@@ -826,7 +828,7 @@ class Pedido(servidor.Pedido):
                     if metodo == "GET":
                         self._json(200, listar_notas())
                     elif metodo == "POST":
-                        self._json(200, guardar_nota((self._corpo() or {}).get("texto")))
+                        self._json(200, guardar_nota(self._corpo().get("texto")))
                     elif metodo == "DELETE":
                         self._json(200, apagar_notas())
                     else:
@@ -836,8 +838,11 @@ class Pedido(servidor.Pedido):
                     self._json(503, {"error": f"o banco do app não abriu: {err}"})
                 return
 
-            # O contador vive AQUI, no processo. Duas janelas do mesmo app são duas visões deste
-            # mesmo processo — mesmo socket, mesmo token, mesmo VSSH_APP_DATA_DIR.
+            # ── Duas janelas, um backend ────────────────────────────────────
+            #
+            # O contador vive no processo. Duas janelas do mesmo app ("Nova janela", no menu de
+            # contexto da janela) são duas visões dele, com o mesmo socket, o mesmo token e o mesmo
+            # VSSH_APP_DATA_DIR.
             if caminho == "/api/estado" and metodo == "GET":
                 self._json(200, estado())
                 return
