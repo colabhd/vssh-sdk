@@ -520,6 +520,32 @@ test('provides recusa a mesma capacidade duas vezes', seNaoTem, () => {
   assert.match(validar({ ...BASE, provides: ['llm/v1', 'llm/v2'] }), /^ID=x$/m);
 });
 
+test('a promessa de desempenho é um número, com ou sem fração, e a classe dela é conferida', seNaoTem, () => {
+  const com = (medida) => validar({ ...BASE, desempenho: { medidas: { abrir: medida } } });
+  const medida = (p95) => ({ nome: 'Abrir', o_que_mede: 'Abrir um arquivo', promessa: { referencia: { p50: 120, p95 } } });
+  const primeira = com(medida(250.5));
+  assert.doesNotMatch(primeira, /p50|p95/, primeira);
+  assert.match(com(medida('250')), /ERROR=schema:.*p95: esperava number, veio str/);
+  assert.match(com(medida(-1)), /ERROR=schema:.*p95: -1 < mínimo 0/);
+  assert.match(validar({ ...BASE, desempenho: { medidas: { Abrir: medida(1) } } }), /ERROR=schema:.*'Abrir' não casa com/);
+});
+
+test('o que o portal recusaria no manifesto já é recusado na publicação', seNaoTem, () => {
+  const capacidade = (entrada) => ({ ...BASE, provides: ['x/v1'], capacidades: { 'x/v1': entrada } });
+  assert.match(validar(capacidade({ rota: '/api/v1' })), /^ID=x$/m);
+  assert.match(validar(capacidade({ rota: '/api/../v1' })), /ERROR=schema:capacidades\.x\/v1\.rota: .*o schema proíbe/);
+  assert.match(validar(capacidade({ rota: '/api/v1', rotulo: 'a'.repeat(61) })), /rotulo: tem 61 caracteres, e o máximo é 60/);
+  assert.match(validar(capacidade({ rota: '/api/v1', outro: 1 })), /campo desconhecido: outro/);
+  assert.match(validar({ ...BASE, id: 'x\n' }), /ERROR=id_invalido/);
+  assert.match(validar({ ...BASE, requiredPackages: ['ffmpeg\n'] }), /ERROR=pacote_invalido/);
+});
+
+test('um manifesto que não é um objeto JSON é recusado com o motivo', seNaoTem, () => {
+  assert.match(validar([]), /ERROR=o manifesto é um objeto JSON/);
+  assert.match(validar({ ...BASE, contributes: [] }), /ERROR=contributes_nao_e_objeto/);
+  assert.match(validar({ ...BASE, backend: 'b.js' }), /ERROR=backend_nao_e_objeto/);
+});
+
 test('minShellVersion aceita a forma que o shell publica, e nomeia o que recusa', seNaoTem, () => {
   for (const boa of ['4', '4.0', '4.0.0', '10.2.13']) {
     assert.match(validar({ ...BASE, minShellVersion: boa }), /^ID=x$/m, `recusou: ${boa}`);

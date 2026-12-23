@@ -281,7 +281,10 @@ fi
 case "${SRC}" in
   *.git|git@*|https://*.git) git clone --depth 1 "${SRC}" "${PKG}" ;;
   *) [ -d "${SRC}" ] || { echo "ERRO: '${SRC}' não é diretório nem git-url." >&2; exit 1; }
-     cp -a "${SRC}" "${PKG}" ;;
+     # O conteúdo da pasta, e não a pasta: um `cp -a` de um link simbólico copiaria o link, e a
+     # versão reescrita iria parar no manifesto de quem publica.
+     mkdir -p "${PKG}"
+     cp -a "${SRC%/}/." "${PKG}/" ;;
 esac
 
 MANIFEST="${PKG}/vssh-app.json"
@@ -305,9 +308,20 @@ import json, os, re, sys
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')
 p = os.environ['VSSH_MANIFEST_PATH']
-m = json.load(open(p, encoding='utf-8'))
+try:
+    # `NaN` e `Infinity` passam no Python e não são JSON para o portal.
+    def constante(nome): raise ValueError(f'{nome} não é um valor de JSON')
+    m = json.load(open(p, encoding='utf-8'), parse_constant=constante)
+except ValueError as e:
+    print(f'ERROR=nao_e_JSON: {e}'); sys.exit(0)
+# As checagens de destino abaixo leem dentro destes dois antes de o schema conferir a forma.
+if not isinstance(m, dict):
+    print('ERROR=o manifesto é um objeto JSON'); sys.exit(0)
+for campo in ('backend', 'contributes'):
+    if campo in m and not isinstance(m[campo], dict):
+        print(f'ERROR={campo}_nao_e_objeto'); sys.exit(0)
 app_id = m.get('id', '')
-if not re.match(r'^[a-z0-9-]+$', app_id or ''):
+if not isinstance(app_id, str) or not re.fullmatch(r'[a-z0-9-]+', app_id):
     print('ERROR=id_invalido'); sys.exit(0)
 # A versão interna é do pacote, e quem a escreve é este script, uma vez por publicação. Um manifesto
 # de origem que a declara publicaria toda vez com a mesma, e o repositório recusaria a segunda.
@@ -318,10 +332,10 @@ if override:
     m['version'] = override
     json.dump(m, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
 version = m.get('version', '')
-if not re.match(r'^[0-9A-Za-z][0-9A-Za-z.\-+_]*$', version or ''):
+if not isinstance(version, str) or not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.\-+_]*', version):
     print('ERROR=version_ausente'); sys.exit(0)
 b = m.get('backend', {})
-if b.get('runtime') not in ('python3', 'node', 'binary'):
+if b.get('runtime') not in ['python3', 'node', 'binary']:
     print('ERROR=runtime_invalido'); sys.exit(0)
 if not b.get('entrypoint'):
     print('ERROR=entrypoint_ausente'); sys.exit(0)
@@ -345,11 +359,11 @@ if pkgs is not None:
     if not isinstance(pkgs, list):
         print('ERROR=requiredPackages_nao_e_lista'); sys.exit(0)
     for nome in pkgs:
-        if not isinstance(nome, str) or not re.match(r'^%s( *\| *%s)*$' % (_ALT, _ALT), nome):
+        if not isinstance(nome, str) or not re.fullmatch(r'%s( *\| *%s)*' % (_ALT, _ALT), nome):
             # Um '|' presente mas com uma alternativa torta é o erro provável desta sintaxe — e
             # dizer só "pacote inválido" mandaria conferir a linha inteira em vez do pedaço.
             ruim = next((a for a in str(nome).split('|')
-                         if not re.match(r'^%s$' % _ALT, a.strip())), None) if isinstance(nome, str) and '|' in nome else None
+                         if not re.fullmatch(_ALT, a.strip())), None) if isinstance(nome, str) and '|' in nome else None
             print(f'ERROR=pacote_invalido:{nome!r}' + (f'; a alternativa {ruim.strip()!r} não é nome de pacote' if ruim else ''))
             sys.exit(0)
 
@@ -370,7 +384,7 @@ if res is not None:
     for campo, valor in res.items():
         if campo not in _RES:
             print(f'ERROR=resource_desconhecido:{campo!r}'); sys.exit(0)
-        if not isinstance(valor, str) or not re.match(_RES[campo], valor):
+        if not isinstance(valor, str) or not re.fullmatch(_RES[campo], valor):
             print(f'ERROR=resource_invalido:{campo}={valor!r}'); sys.exit(0)
 
 # `gpu` é booleano e SÓ booleano. Um `"true"` em texto passaria pelo schema como tipo errado, mas o
@@ -391,7 +405,7 @@ if segredos is not None:
         if not isinstance(s, dict):
             print(f'ERROR=secret_nao_e_objeto:{s!r}'); sys.exit(0)
         nome = s.get('name')
-        if not isinstance(nome, str) or not re.match(r'^[A-Z][A-Z0-9_]{0,63}$', nome):
+        if not isinstance(nome, str) or not re.fullmatch(r'[A-Z][A-Z0-9_]{0,63}', nome):
             print(f'ERROR=secret_invalido:{nome!r}'); sys.exit(0)
         # Declarar o mesmo nome duas vezes não é erro de forma, é erro de sentido: a tela mostraria
         # dois campos para uma variável só, e o segundo apagaria o primeiro sem dizer nada.
@@ -427,11 +441,10 @@ if caps is not None:
             print(f'ERROR=capacidade_duplicada:{c!r}'); sys.exit(0)
         vistas.add(c)
 
-# `contributes.browserExtension` aponta para uma extensão do outro catálogo. O validador genérico
-# confere o schema, mas ele NÃO implementa maxLength — e a `razao` vai para um diálogo do shell, onde
-# uma frase de dez mil caracteres é um problema de tela. O `id` ganha mensagem própria porque o
-# engano previsível é pôr aqui a URL do bundle ou o nome de exibição, e o erro do schema diria só
-# "pattern".
+# `contributes.browserExtension` aponta para uma extensão do outro catálogo. O `id` ganha mensagem
+# própria porque o engano previsível é pôr aqui a URL do bundle ou o nome de exibição, e o erro do
+# schema diria só "pattern". A `razao` vai para um diálogo do shell, e a mensagem diz o tamanho que
+# veio.
 be = (m.get('contributes') or {}).get('browserExtension')
 if be is not None:
     if not isinstance(be, dict):
@@ -514,8 +527,9 @@ for t in proprios if isinstance(proprios, list) else []:
 # fica aqui; o vssh-app-install roda offline no servidor e valida só o mínimo
 # (id/runtime/entrypoint).
 #
-# Validador do subconjunto de JSON Schema que o arquivo usa (type, required, properties, enum,
-# pattern, items, minimum/maximum, minLength, additionalProperties:false). Sem dependência: este repositório
+# Validador do subconjunto de JSON Schema que o arquivo usa: type, enum, pattern, not, required,
+# properties, propertyNames, additionalProperties (fechado ou com um schema), items, minItems,
+# maxItems, uniqueItems, minLength, maxLength, minimum e maximum. Sem dependência: este repositório
 # não tem node_modules, e o script precisa rodar em qualquer runner.
 # "campo desconhecido: requiredPackage" está correto e não ajuda: quem publica olha para o próprio
 # manifesto, vê o campo escrito lá, e o erro parece dizer que o schema é que está velho. Nomear o
@@ -542,6 +556,14 @@ def _perto(alvo, conhecidos):
     # ('requiredPackages') dois erros ainda são o mesmo campo mal digitado.
     return melhor if dist(alvo.lower(), melhor.lower()) <= max(1, len(melhor) // 5) else None
 
+# O `$` de um padrão do schema é o fim do texto. No `re` do Python ele casa também antes de uma
+# quebra de linha final, e um valor com `\n` no fim passaria aqui e seria recusado pelo portal.
+def _casa(padrao, texto):
+    return re.search(re.sub(r'(?<!\\)\$(?=$|[)|])', r'\\Z', padrao), texto)
+
+def _numero(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
 def _validate(node, schema, path='', errors=None):
     if errors is None: errors = []
     t = schema.get('type')
@@ -553,7 +575,8 @@ def _validate(node, schema, path='', errors=None):
             (ty == 'object' and isinstance(node, dict)) or
             (ty == 'array' and isinstance(node, list)) or
             (ty == 'string' and isinstance(node, str)) or
-            (ty == 'integer' and isinstance(node, int) and not isinstance(node, bool)) or
+            (ty == 'integer' and _numero(node) and node == int(node)) or
+            (ty == 'number' and _numero(node)) or
             (ty == 'boolean' and isinstance(node, bool)) or
             (ty == 'null' and node is None)
             for ty in types)
@@ -561,26 +584,39 @@ def _validate(node, schema, path='', errors=None):
             bad(f"esperava {'/'.join(types)}, veio {type(node).__name__}"); return errors
     if 'enum' in schema and node not in schema['enum']:
         bad(f"valor inválido {node!r}; esperado um de {schema['enum']}")
-    if isinstance(node, str) and 'pattern' in schema and not re.search(schema['pattern'], node):
+    if isinstance(node, str) and 'pattern' in schema and not _casa(schema['pattern'], node):
         bad(f"{node!r} não casa com {schema['pattern']}")
+    if 'not' in schema and not _validate(node, schema['not'], path, []):
+        bad(f"{node!r} tem a forma que o schema proíbe: {json.dumps(schema['not'], ensure_ascii=False)}")
     if isinstance(node, str) and 'minLength' in schema and len(node) < schema['minLength']:
         bad(f"vazio; precisa de ao menos {schema['minLength']} caractere(s)")
-    if isinstance(node, int) and not isinstance(node, bool):
+    if isinstance(node, str) and 'maxLength' in schema and len(node) > schema['maxLength']:
+        bad(f"tem {len(node)} caracteres, e o máximo é {schema['maxLength']}")
+    if _numero(node):
         if 'minimum' in schema and node < schema['minimum']: bad(f"{node} < mínimo {schema['minimum']}")
         if 'maximum' in schema and node > schema['maximum']: bad(f"{node} > máximo {schema['maximum']}")
     if isinstance(node, dict):
         for req in schema.get('required', []):
             if req not in node: bad(f"campo obrigatório ausente: {req}")
         props = schema.get('properties', {})
-        if schema.get('additionalProperties') is False:
-            for k in node:
-                if k not in props:
-                    vizinho = _perto(k, list(props))
-                    bad(f"campo desconhecido: {k}" + (f" (você quis dizer {vizinho}?)" if vizinho else ''))
+        extras = schema.get('additionalProperties')
+        for k in node:
+            if 'propertyNames' in schema:
+                _validate(k, schema['propertyNames'], f"{path}.{k}" if path else k, errors)
+            if k in props: continue
+            if extras is False:
+                vizinho = _perto(k, list(props))
+                bad(f"campo desconhecido: {k}" + (f" (você quis dizer {vizinho}?)" if vizinho else ''))
+            elif isinstance(extras, dict):
+                _validate(node[k], extras, f"{path}.{k}" if path else k, errors)
         for k, sub in props.items():
             if k in node: _validate(node[k], sub, f"{path}.{k}" if path else k, errors)
-    if isinstance(node, list) and 'items' in schema:
-        for i, item in enumerate(node):
+    if isinstance(node, list):
+        if len(node) < schema.get('minItems', 0): bad(f"tem {len(node)} item(ns), e o mínimo é {schema['minItems']}")
+        if len(node) > schema.get('maxItems', len(node)): bad(f"tem {len(node)} itens, e o máximo é {schema['maxItems']}")
+        if schema.get('uniqueItems') and len({json.dumps(x, sort_keys=True) for x in node}) < len(node):
+            bad("tem um item repetido")
+        for i, item in enumerate(node if 'items' in schema else []):
             _validate(item, schema['items'], f"{path}[{i}]", errors)
     return errors
 
@@ -590,7 +626,7 @@ if schema_path and os.path.isfile(schema_path):
         problems = _validate(m, json.load(open(schema_path, encoding='utf-8')))
     except Exception as e:
         problems = []
-        print(f"aviso: não foi possível validar contra o schema ({e})", file=sys.stderr)
+        print(f"WARN=não foi possível validar contra o schema ({type(e).__name__}: {e}); o manifesto foi validado SÓ no mínimo")
     if problems:
         print('ERROR=schema:' + '; '.join(problems[:6])); sys.exit(0)
 else:
@@ -765,7 +801,9 @@ if [ -s "${AJUDA_JSON}" ] && [ -z "${VSSH_SEM_PALCO:-}" ]; then
   if [ "${CODIGO_DO_PALCO}" = 0 ]; then
     [ "${#FALTAS_DO_PALCO[@]}" -eq 0 ] || anotar warning "palco do app" "$(printf '%s\n' "${FALTAS_DO_PALCO[@]}")"
     SEM_TOPICO=()
-    SAIDA_DA_AJUDA="$(node "$(cd "$(dirname "$0")" && pwd)/compilar-ajuda.mjs" "${PKG}" --saida "${AJUDA_JSON}" --palco "${PALCO}")"
+    # Uma segunda compilação que falha deixa a ajuda da primeira, sem as figuras.
+    SAIDA_DA_AJUDA="$(node "$(cd "$(dirname "$0")" && pwd)/compilar-ajuda.mjs" "${PKG}" --saida "${AJUDA_JSON}" --palco "${PALCO}")" \
+      || anotar warning "figuras fora da ajuda" "A ajuda não compilou com o que o palco mediu: ${SAIDA_DA_AJUDA}"
     while IFS='=' read -r k v; do
       case "${k}" in NIVEL) AJUDA_NIVEL="${v}";; SEM_TOPICO) SEM_TOPICO+=("${v}");; FIGURA) FIGURAS+=("${v}");; esac
     done <<< "${SAIDA_DA_AJUDA//$'\r'/}"
@@ -1116,17 +1154,16 @@ LOTE="${EMPACOTAR:-${WORKDIR}/lote}"
 mkdir -p "${LOTE}"
 [ -z "$(ls -A "${LOTE}")" ] || { echo "ERRO: a pasta do lote ('${LOTE}') não está vazia." >&2; exit 1; }
 TARBALL="${LOTE}/app.tar.gz"
-# `--version` e a interna reescreveram o vssh-app.json no PKG acima; para o `git archive` levar
-# esse manifesto (e quaisquer node_modules/vendor NÃO rastreados no clone raso) o commitamos numa
-# árvore efêmera.
+# `--version` e a interna reescreveram o vssh-app.json no PKG acima. O pacote sai de uma árvore do
+# git com o que está no disco (o rastreado e o que o `.gitignore` não exclui), escrita por um índice
+# à parte, sem commit. Num worktree, o `.git` da cópia aponta o repositório de quem publica, e um
+# commit andaria a branch dela.
 if git -C "${PKG}" rev-parse --git-dir >/dev/null 2>&1; then
-  git -C "${PKG}" add -A
-  # commit efêmero só para snapshotar a árvore de trabalho (inclui vendorizados rastreados +
-  # a version reescrita); identidade fixa para não depender de config global do runner.
-  GIT_AUTHOR_NAME=vssh GIT_AUTHOR_EMAIL=vssh@localhost \
-  GIT_COMMITTER_NAME=vssh GIT_COMMITTER_EMAIL=vssh@localhost \
-    git -C "${PKG}" commit -q --no-verify -m "publish snapshot" >/dev/null 2>&1 || true
-  git -C "${PKG}" archive --format=tar HEAD | gzip -n > "${TARBALL}"
+  INDICE="${WORKDIR}/indice"
+  (cd "${PKG}" && cp "$(git rev-parse --git-path index)" "${INDICE}" 2>/dev/null) || true
+  GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" add -A
+  ARVORE="$(GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" write-tree)"
+  git -C "${PKG}" archive --format=tar "${ARVORE}" | gzip -n > "${TARBALL}"
 else
   tar -czf "${TARBALL}" \
     --exclude="./.git" --exclude="./data" --exclude="./__pycache__" --exclude="*.pyc" \

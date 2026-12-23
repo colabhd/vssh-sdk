@@ -229,6 +229,54 @@ test('a cena do app prepara a HOME e os dados, e a ponte responde o que ela diz'
   assert.deepEqual(c.valores('NIVEL'), ['4'], c.saida);
 });
 
+test('a janela do palco fala com o WebSocket do app, e o Enter envia o formulário dela', { skip: pular }, async () => {
+  const app = appDaCena(null);
+  const servidor = path.join(app, 'backend', 'server.js');
+  fs.writeFileSync(servidor, fs.readFileSync(servidor, 'utf8')
+    .replace('servidor.escutar(http.createServer(', 'const srv = http.createServer(')
+    .replace(/\}\)\)\);\n$/, `}));
+srv.on('upgrade', (req, socket) => {
+  const chave = require('node:crypto').createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write('HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Accept: ' + chave + '\\r\\n\\r\\n');
+  const texto = Buffer.from('Ligado em ' + req.url);
+  socket.write(Buffer.concat([Buffer.from([0x81, texto.length]), texto]));
+  socket.on('error', () => {});
+});
+servidor.escutar(srv);
+`));
+  fs.writeFileSync(path.join(app, 'frontend', 'index.html'), `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Cena</title></head>
+<body>
+<p id="ws"></p>
+<form id="f"><input id="nome" aria-label="Nome"></form>
+<p id="enviado"></p>
+<script>
+  new WebSocket(new URL('api/ws', location.href.replace('http', 'ws'))).onmessage = (e) => { document.getElementById('ws').textContent = e.data; };
+  document.getElementById('f').addEventListener('submit', (e) => { e.preventDefault(); document.getElementById('enviado').textContent = 'Olá, ' + document.getElementById('nome').value; });
+</script>
+</body></html>
+`);
+  fs.writeFileSync(path.join(app, 'ajuda', 'alvos.json'), JSON.stringify({ nome: { seletor: '#nome' } }));
+  fs.writeFileSync(path.join(app, 'ajuda', 'comecar.md'), `---
+id: comecar
+titulo: O nome
+cobre: [janela]
+---
+
+A janela cumprimenta quem escreve o nome.
+
+\`\`\`passos
+- Com a janela em [[Ligado em /api/ws]], escreva em [[Nome]].
+  > digitar nome Ana
+- Aperte {{tecla:Enter}}, e aparece [[Olá, Ana]].
+  > tecla Enter
+\`\`\`
+`);
+  const r = await rodar(PALCO, [app, '--saida', pasta('vssh-palco-')]);
+  assert.equal(r.code, 0, r.saida);
+  assert.deepEqual(r.valores('FALTA'), [], r.saida);
+});
+
 test('sem a cena, a ponte recusa a pasta e o passo diz o nome que faltou', { skip: pular }, async () => {
   const r = await rodar(PALCO, [appDaCena(null), '--saida', pasta('vssh-palco-')]);
   assert.equal(r.code, 0, r.saida);
