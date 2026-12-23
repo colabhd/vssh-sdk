@@ -56,6 +56,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 
 from . import app
 
@@ -84,10 +85,24 @@ class Banco:
         self._con = sqlite3.connect(arquivo, isolation_level=None, check_same_thread=False,
                                     timeout=ESPERA_MS / 1000)
         self._con.row_factory = sqlite3.Row
-        self._con.execute('PRAGMA journal_mode = WAL')
+        self._em_wal()
         self._con.execute('PRAGMA synchronous = NORMAL')
         self._con.execute('PRAGMA foreign_keys = ON')
         self._con.execute('PRAGMA busy_timeout = %d' % ESPERA_MS)
+
+    def _em_wal(self):
+        """Passa o diário a WAL. Quando dois processos abrem o mesmo banco novo, o SQLite recusa um
+        deles na hora: os dois têm a trava de leitura e pedem a de escrita, e a espera do
+        `busy_timeout` não vale para esse caso. Quem foi recusado tenta de novo até `ESPERA_MS`."""
+        prazo = time.monotonic() + ESPERA_MS / 1000
+        while True:
+            try:
+                self._con.execute('PRAGMA journal_mode = WAL')
+                return
+            except sqlite3.OperationalError as erro:
+                if 'locked' not in str(erro) or time.monotonic() >= prazo:
+                    raise
+                time.sleep(0.01)
 
     @property
     def versao(self):

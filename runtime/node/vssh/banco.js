@@ -66,6 +66,7 @@ const app = require('./app.js');
 
 const NOME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const ESPERA_MS = 5000;
+const SQLITE_BUSY = 5;
 
 /** O banco está numa versão que a lista de migrações deste app não alcança. */
 class BancoMaisNovo extends Error {
@@ -107,9 +108,27 @@ class Banco {
     // A espera vem primeiro: passar o diário a WAL já pede uma trava, e um comando do app pode estar
     // abrindo o mesmo banco neste instante.
     this._con.exec(`PRAGMA busy_timeout = ${ESPERA_MS}`);
-    this._con.exec('PRAGMA journal_mode = WAL');
+    this._emWal();
     this._con.exec('PRAGMA synchronous = NORMAL');
     this._con.exec('PRAGMA foreign_keys = ON');
+  }
+
+  /**
+   * Passa o diário a WAL. Quando dois processos abrem o mesmo banco novo, o SQLite recusa um deles
+   * na hora: os dois têm a trava de leitura e pedem a de escrita, e a espera do `busy_timeout` não
+   * vale para esse caso. Quem foi recusado tenta de novo até `ESPERA_MS`.
+   */
+  _emWal() {
+    const prazo = Date.now() + ESPERA_MS;
+    for (;;) {
+      try {
+        this._con.exec('PRAGMA journal_mode = WAL');
+        return;
+      } catch (erro) {
+        if ((erro.errcode & 0xff) !== SQLITE_BUSY || Date.now() >= prazo) throw erro;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+      }
+    }
   }
 
   /** A versão em que o banco está: quantas migrações ele já recebeu. */

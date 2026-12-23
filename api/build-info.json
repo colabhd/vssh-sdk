@@ -173,7 +173,7 @@
       "sha256": "29ecb1479f34a36584d5caeca9ec28566e5913961635bf15d8febb8d2a067aea"
     },
     "runtime/node/vssh/banco.js": {
-      "sha256": "a5a9c2d022f8584c680739692e504dbb77fbfd7973a95121e9424b7fe6df3e2a"
+      "sha256": "0fff7ecd92d16d9fb915b448ba83ef96b6c46e3455edfdabfa95aba707f04972"
     },
     "runtime/node/vssh/dados.js": {
       "sha256": "44864afec32a947417870ab5b9a696c723db7d9a8dce344fa4eadb9a2c6bdb41"
@@ -227,7 +227,7 @@
       "sha256": "77a1d7d3620cd6b162c93952de2c0d935106d51ed0f3178d8b6025eed7af0bdc"
     },
     "runtime/python/vssh/banco.py": {
-      "sha256": "7d0a84f92a71a20b1954e6b93151a1be210325270b3c32777633edd0fc9c339b"
+      "sha256": "6ecececd182a3495c466a31005e254c3f7b055f965f75835a33cf6ad883914b3"
     },
     "runtime/python/vssh/dados.py": {
       "sha256": "ba7c4e9b3bd138375da411a76556fa555e11f659a578b20e2b8fcbcf095f0e86"
