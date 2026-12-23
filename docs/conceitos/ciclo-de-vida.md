@@ -146,5 +146,5 @@ mudou.
 rotacionado para `run.log.1` a cada start, para que o registro da execução que morreu não se
 perca. É esse arquivo que o botão "Ver log do backend" da janela mostra, e que
 `GET /api/apps/:id/log?tail=N` serve. `$VSSH_APP_DATA_DIR/app.log` é o log do app, estruturado, se
-o app usar a biblioteca de log do toolkit; é ele que nomeia operação, caminho e código quando o
+o app usar o `criarLog` (`criar_log`) do módulo `servidor` do runtime; é ele que nomeia operação, caminho e código quando o
 `run.log` diz só que algo falhou.

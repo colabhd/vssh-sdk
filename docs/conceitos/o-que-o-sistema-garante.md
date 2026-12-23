@@ -80,7 +80,7 @@ que muda quando um app instalado passa a morar numa origem própria está no
 
 ## O que o sistema não garante
 
-- que o app apareça no mixer de volume sem carregar o shim: o painel só lista o que consegue
+- que o app apareça no mixer de volume sem carregar o SDK web: o painel só lista o que consegue
   controlar, e um slider que não morde é pior que slider nenhum;
 - que uma atividade declarada por arquivo (`live/<chave>.json`) sobreviva a 60 s sem o carimbo
   `at` renovado: o arquivo sobrevive a um `kill -9`, e sem prazo ele mentiria para sempre;

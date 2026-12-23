@@ -82,13 +82,14 @@ A galeria com todos os componentes numa página só, para julgar olhando, contin
 
 Os nomes públicos da API são em português, um espaço por assunto: `vssh.app`, `vssh.janela`,
 `vssh.arquivos`, `vssh.avisos`, `vssh.dialogos`, `vssh.segredos`, `vssh.midia`, `vssh.impressao`,
-`vssh.gpu`, `vssh.configuracoes`, `vssh.salas`, `vssh.pessoas` e `vssh.apps`. O código dos guias usa esses nomes, e é o SDK servido pelo sistema em
-`_sdk/vssh.js` que os expõe; a forma de assinar um evento é `vssh.<espaco>.ao('<evento>', cb)`.
+`vssh.gpu`, `vssh.configuracoes`, `vssh.salas`, `vssh.pessoas`, `vssh.apps`, `vssh.ajuda`,
+`vssh.aparencia`, `vssh.aparelho` e `vssh.desempenho`. O SDK servido pelo sistema em `_sdk/vssh.js`
+os expõe. Os verbos recebem os argumentos por posição; a forma de assinar um evento é `vssh.<espaco>.ao('<evento>', cb)`.
 
-A referência gerada é a fonte dos nomes de verbo. Onde um nome de verbo neste portal divergir da
-referência, vale a referência. O shim que o toolkit distribuía (`lib/web/vssh-app-shim.js`) fala
-os nomes antigos, em inglês (`vssh.notify`, `vssh.pickFile`, `vssh.window.minimize`), e a
-correspondência entre os dois, verbo a verbo, está no [`MIGRATION.md`](../MIGRATION.md).
+A referência gerada é a fonte dos nomes e das assinaturas. Onde uma página deste portal divergir
+dela, vale a referência. Um app escrito para o `vssh-app-toolkit` fala outros nomes, em inglês
+(`vssh.notify`, `vssh.pickFile`), e a correspondência, verbo a verbo, está no
+[`MIGRATION.md`](../MIGRATION.md).
 
 Quatro espaços aparecem só como desenho, com a etapa em que entram escrita ao lado: `vssh.rede`,
 `vssh.filas`, `vssh.terminal` e `vssh.processos` (etapa 7). Nenhum deles existe no sistema de

@@ -39,8 +39,8 @@ schema fecha todo objeto com `additionalProperties: false`.
   ele, na primeira sessão depois de um deploy, porque pedir que alguém os instale seria pedir que
   instalasse o próprio ambiente.
 
-Um embutido sem daemon (Arquivos, Navegador, Editor, Supervisor) não usa o schema do toolkit: o
-schema exige `backend`, e não há o que pôr ali. Esses declaram menos, num arquivo do portal
+Um embutido sem daemon (Arquivos, Navegador, Editor, Supervisor) não usa o schema de um app: ele
+exige `backend`, e não há o que pôr ali. Esses declaram menos, num arquivo do portal
 (`infra/apps/<id>/vssh-embutido.json`). O Terminal tem os dois lados: um `vssh-app.json` completo,
 com o daemon de PTY, e um `vssh-embutido.json` com nome, ícone e o que o abre, que o portal funde
 numa entrada só.
