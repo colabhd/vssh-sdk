@@ -48,22 +48,33 @@ jobs:
 
       - name: Testes Node
         shell: bash
-        run: npm test
+        run: |
+          set -euo pipefail
+          npm test 2>&1 | tee "${RUNNER_TEMP}/node.log"
+          # Um teste se pula quando falta a ferramenta dele, para a suíte servir em qualquer máquina.
+          # Aqui a ferramenta se instala, e um caso pulado reprova.
+          if ! grep -qE '^(ℹ|#) skipped 0$' "${RUNNER_TEMP}/node.log"; then
+            echo "::error::a suíte Node pulou casos: a linha com ﹣ ou SKIP diz o que falta no runner"; exit 1
+          fi
 
       # Os pacotes que os exemplos Python declaram em `requiredPackages`, que num servidor chegam
       # pela instalação do app. Sem eles os testes que dependem deles se pulam, e o CI mediria menos
       # do que diz.
       - name: Os pacotes que os exemplos declaram
         shell: bash
-        run: sudo apt-get update -q && sudo apt-get install -y -q python3-pil poppler-utils libjpeg-turbo-progs
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg python3-pil poppler-utils libjpeg-turbo-progs
 
       # Sem `setup-python`: um app Python roda com o interpretador que o servidor tem, e o do
       # runner é o do sistema, como lá.
       - name: Testes Python
         shell: bash
         run: |
+          set -euo pipefail
           python3 --version
-          npm run test:py
+          npm run test:py 2>&1 | tee "${RUNNER_TEMP}/python.log"
+          if grep -q 'skipped=' "${RUNNER_TEMP}/python.log"; then
+            echo "::error::a suíte Python pulou casos: instale no passo de cima o pacote que falta"; exit 1
+          fi
 
   smoke-template-node:
     runs-on: ubuntu-latest
