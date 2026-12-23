@@ -264,3 +264,32 @@ test('um lote com o pacote trocado é recusado antes de qualquer pedido', seNaoT
   assert.match(r.saida, /não tem o sha256 que o lote\.txt diz/);
   assert.deepEqual(franca.recebidos, []);
 });
+
+test('publicar de um worktree ou por um link não toca no repositório nem no manifesto de quem publica', { skip: seNaoTem.skip || (tem('git') ? false : 'sem git') }, async () => {
+  const repo = await repositorio();
+  const base = app();
+  const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, '-c', 'user.name=x', '-c', 'user.email=x@localhost', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  fs.writeFileSync(path.join(base, '.gitignore'), 'segredo.txt\n');
+  git(base, 'init', '-q');
+  git(base, 'add', '-A');
+  git(base, 'commit', '-qm', 'um');
+  // Um repositório em que commitar falha publica do mesmo jeito.
+  git(base, 'config', 'commit.gpgsign', 'true');
+  git(base, 'config', 'gpg.program', 'false');
+  const arvore = path.join(pasta('worktree-'), 'wt');
+  git(base, 'worktree', 'add', '-q', '-b', 'outra', arvore);
+  fs.writeFileSync(path.join(arvore, 'segredo.txt'), 'x');
+  const antes = [git(arvore, 'rev-parse', 'HEAD'), git(arvore, 'status', '--porcelain')];
+  const manifesto = fs.readFileSync(path.join(arvore, 'vssh-app.json'), 'utf8');
+  const link = path.join(pasta('link-'), 'app');
+  fs.symlinkSync(arvore, link);
+
+  const r = await publish([link, '--version', '2.0.1', '--repo-api', repo.api]);
+  assert.equal(r.code, 0, r.saida);
+  assert.equal(manifestoDoPacote(repo.pacote().corpo).version, '2.0.1');
+  assert.deepEqual([git(arvore, 'rev-parse', 'HEAD'), git(arvore, 'status', '--porcelain')], antes);
+  assert.equal(fs.readFileSync(path.join(arvore, 'vssh-app.json'), 'utf8'), manifesto);
+  const dir = pasta('pacote-');
+  fs.writeFileSync(path.join(dir, 'app.tar.gz'), repo.pacote().corpo);
+  assert.doesNotMatch(execFileSync('tar', ['-tzf', 'app.tar.gz'], { cwd: dir, encoding: 'utf8' }), /segredo/);
+});

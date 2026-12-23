@@ -247,7 +247,10 @@ async function verRotulos(pagina, rotulos, vistos, proximoPedido) {
   }
 }
 
-const TECLAS = { Enter: 13, Escape: 27, Tab: 9, Space: 32, Backspace: 8, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 };
+const TECLAS = {
+  Enter: 13, Escape: 27, Tab: 9, Space: 32, Backspace: 8, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39,
+  PageUp: 33, PageDown: 34, End: 35, Home: 36, ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, 112 + i])),
+};
 
 async function tecla(pagina, combinacao) {
   const partes = combinacao.split('+');
@@ -256,7 +259,12 @@ async function tecla(pagina, combinacao) {
   const modifiers = partes.reduce((n, p) => n | (mods[p] || 0), 0);
   const codigo = TECLAS[key] || key.toUpperCase().charCodeAt(0);
   const nome = key === 'Space' ? ' ' : key;
-  await pagina.enviar('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: nome, windowsVirtualKeyCode: codigo, modifiers });
+  // O Enter que envia um formulário e a tecla que escreve num campo nascem do texto dela. Com
+  // Ctrl, Alt ou Super a tecla é um atalho e não escreve nada.
+  const escreve = modifiers & ~mods.Shift ? '' : key === 'Enter' ? '\r' : nome.length === 1 ? nome : '';
+  await pagina.enviar('Input.dispatchKeyEvent', {
+    type: escreve ? 'keyDown' : 'rawKeyDown', key: nome, windowsVirtualKeyCode: codigo, modifiers, ...(escreve ? { text: escreve } : {}),
+  });
   await pagina.enviar('Input.dispatchKeyEvent', { type: 'keyUp', key: nome, windowsVirtualKeyCode: codigo, modifiers });
 }
 
@@ -323,7 +331,12 @@ async function executarReceita(pagina, ajuda, rc, pasta, comoFaz, tirar, proximo
     let falhou = false;
     for (const ac of passo.acoes) {
       if (ac.verbo === 'abrir') continue;
-      if (ac.verbo === 'tecla') { await tecla(pagina, ac.tecla); await dormir(200); continue; }
+      if (ac.verbo === 'tecla') {
+        await tecla(pagina, ac.tecla);
+        await dormir(250);
+        await verRotulos(pagina, passo.rotulos, vistos, proximoPedido);
+        continue;
+      }
       const alvo = ajuda.alvos[ac.alvo];
       if (!alvo) continue;
       const prazo = ['esperar', 'pronto'].includes(ac.verbo) ? 3 * ESPERA_DO_ALVO_MS : ESPERA_DO_ALVO_MS;

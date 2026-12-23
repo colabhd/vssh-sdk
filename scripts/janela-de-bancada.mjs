@@ -13,6 +13,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, statSync, createReadStream } from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import { delimiter, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -33,7 +34,9 @@ const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function subirBackend(dir, manifesto, dados, home) {
   const b = manifesto.backend || {};
   const python = (b.runtime || '').startsWith('python');
-  const exe = python ? 'python3' : process.execPath;
+  // Um backend `binary` é o próprio programa, como o `vssh-app-run` o sobe.
+  const [exe, ...antes] = b.runtime === 'binary' ? [join(dir, b.entrypoint)]
+    : [python ? 'python3' : process.execPath, b.entrypoint];
   const runtime = join(RAIZ_DO_SDK, 'runtime', python ? 'python' : 'node');
   const caminho = python ? 'PYTHONPATH' : 'NODE_PATH';
   const env = {
@@ -47,15 +50,17 @@ export async function subirBackend(dir, manifesto, dados, home) {
     for (const k of ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME']) delete env[k];
     Object.assign(env, { HOME: home, USERPROFILE: home });
   }
-  const proc = spawn(exe, [b.entrypoint, '--tcp', '127.0.0.1:0'], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(exe, [...antes, '--tcp', '127.0.0.1:0'], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let saida = '';
+  let naoAbriu = false;
+  proc.on('error', (err) => { saida += err.message; naoAbriu = true; });
   proc.stdout.on('data', (d) => { saida += d; });
   proc.stderr.on('data', (d) => { saida += d; });
   const fim = Date.now() + 30000;
   for (;;) {
     const m = /escutando em 127\.0\.0\.1:(\d+)/.exec(saida);
     if (m) return { proc, url: `http://127.0.0.1:${m[1]}` };
-    if (proc.exitCode !== null || Date.now() > fim) {
+    if (naoAbriu || proc.exitCode !== null || proc.signalCode !== null || Date.now() > fim) {
       proc.kill();
       throw Object.assign(new Error(`o backend não subiu: ${saida.trim().split('\n').slice(-3).join(' | ')}`), { semPalco: true });
     }
@@ -141,9 +146,35 @@ export async function subirFrente(backend, largura, altura, respostas) {
     const pedido = http.request({
       host: alvo.hostname, port: alvo.port, path: resto + u.search, method: req.method,
       headers: { ...req.headers, host: 'app' },
-    }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
-    pedido.on('error', (err) => { res.writeHead(502); res.end(err.message); });
+    }, (r) => {
+      res.writeHead(r.statusCode, r.headers);
+      r.on('error', () => res.destroy());
+      r.pipe(res);
+    });
+    // Depois dos cabeçalhos não há 502 a dar, e a resposta cortada é o que a janela tem de ver.
+    pedido.on('error', (err) => { if (res.headersSent) { res.destroy(); return; } res.writeHead(502); res.end(err.message); });
+    res.on('close', () => { if (!res.writableFinished) pedido.destroy(); });
     req.pipe(pedido);
+  });
+  // O WebSocket do app: o pedido de upgrade vai ao backend como chegou, sem o `/app`, e os dois
+  // sockets ficam ligados um ao outro.
+  frente.on('upgrade', (req, socket, cabeca) => {
+    if (!req.url.startsWith('/app/')) { socket.destroy(); return; }
+    const app = net.connect(Number(alvo.port), alvo.hostname, () => {
+      const linhas = [`${req.method} ${req.url.slice('/app'.length)} HTTP/1.1`];
+      for (let i = 0; i < req.rawHeaders.length; i += 2) {
+        linhas.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i].toLowerCase() === 'host' ? 'app' : req.rawHeaders[i + 1]}`);
+      }
+      app.write(`${linhas.join('\r\n')}\r\n\r\n`);
+      app.write(cabeca);
+      app.pipe(socket).pipe(app);
+    });
+    // Quando um lado sai, o outro sai junto: um socket pela metade seguraria o `close` da frente.
+    for (const [um, outro] of [[app, socket], [socket, app]]) {
+      um.on('error', () => outro.destroy());
+      um.on('end', () => outro.destroy());
+      um.on('close', () => outro.destroy());
+    }
   });
   await new Promise((ok) => frente.listen(0, '127.0.0.1', ok));
   return frente;

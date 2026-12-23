@@ -100,8 +100,9 @@ Cada um destes tem um modo de falha silencioso, e é por isso que estão aqui.
   reprova a deriva. Uma peça nova entra nos dois lados no mesmo commit.
 - O `vssh-app-publish` valida contra `api/vssh-app.schema.json`. Um checkout sem `api/` cai nas
   checagens mínimas e diz isso numa anotação do run. O validador implementa um subconjunto de
-  JSON Schema (type, required, properties, enum, pattern, items, minimum/maximum,
-  additionalProperties); um schema gerado com uma palavra-chave fora desse conjunto passa sem
+  JSON Schema (type, enum, pattern, not, required, properties, propertyNames,
+  additionalProperties, items, minItems/maxItems, uniqueItems, minLength/maxLength,
+  minimum/maximum); um schema gerado com uma palavra-chave fora desse conjunto passa sem
   validar. `tests/publish-validacao.test.js` roda o validador de verdade contra o `api/` do
   checkout, e é o primeiro teste a olhar quando o canal trouxer um schema novo.
 - Um workflow com byte de controle morre inteiro, com o GitHub apontando a linha 1.
