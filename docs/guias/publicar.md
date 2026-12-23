@@ -177,6 +177,7 @@ o app não as declara.
 | `vssh-app-toolkit` no `package.json`, no `installCommand` ou num `requirements` | avisa, nomeando a versão, e publica: as libs de backend são o runtime `vssh` do servidor, e a troca está no [`MIGRATION.md`](../../MIGRATION.md) |
 | `requiredPackages` com nome fora de `^[a-z0-9][a-z0-9+.-]*$` | recusa: o valor chega a um gerenciador de pacotes, e um metacaractere ali seria injeção |
 | `cpuQuota: "2"` | recusa: `"2"` é 2%, e `"100%"` é um núcleo |
+| `backend.exige` acima do VSSH-Runtime publicado (`api/runtime.json`), fora da forma `>=26`, ou junto de `interpretador: "estacao"` | recusa: no primeiro caso, nenhuma estação rodaria o app |
 | um nome em `ponte.exige` ou `ponte.opcional` que o SDK web não tem | recusa, nomeando-o |
 | um nome `vssh.<espaço>.<nome>` lido no frontend que o SDK web não tem | avisa, com o arquivo e a linha, e publica |
 | `minShellVersion` | avisa que o campo está de saída, e publica |

@@ -68,6 +68,10 @@ uma vez como root no install e uma por usuário no primeiro run. O `npm` desse c
 VSSH-Runtime, o mesmo Node em que o backend sobe, e o manifesto não precisa pedir o `nodejs` da
 distribuição em `requiredPackages`.
 
+Um app que usa um recurso novo do Node declara a versão mínima, `"exige": { "node": ">=26" }` dentro
+de `backend`. O publish, a instalação e a subida recusam um runtime mais velho com os dois números;
+sem o campo, o app sobe no runtime que a estação tiver e falha no meio do código.
+
 ## 3. O backend
 
 ```js

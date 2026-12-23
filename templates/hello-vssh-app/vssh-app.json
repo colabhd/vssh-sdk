@@ -65,6 +65,7 @@
     "runtime": "python3",
     "transport": "socket",
     "entrypoint": "backend/main.py",
+    "exige": { "python": ">=3.11" },
     "healthcheckPath": "/saude",
     "aoFechar": "encerrar"
   },

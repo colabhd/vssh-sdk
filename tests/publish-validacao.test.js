@@ -27,6 +27,9 @@ const SCRIPT = path.join(ROOT, 'scripts', 'vssh-app-publish');
 // O contrato do manifesto, gerado pelo sistema em `api/`: é contra ele que o publish valida.
 const SCHEMA = path.join(ROOT, 'api', 'vssh-app.schema.json');
 
+// A versão de cada interpretador do runtime publicado, do mesmo canal: o `backend.exige` se confere aqui.
+const RUNTIME = path.join(ROOT, 'api', 'runtime.json');
+
 /** O primeiro `python3`/`python` que responde `--version`, ou `null`. */
 function acharPython() {
   for (const exe of [process.env.VSSH_TEST_PYTHON, 'python3', 'python'].filter(Boolean)) {
@@ -59,7 +62,7 @@ function validador() {
  * Roda o validador sobre um manifesto e devolve a saída (`ID=…` ou `ERROR=…`). `arquivos` são os
  * do pacote, ao lado do manifesto, para o que o validador confere no disco.
  */
-function validar(manifesto, arquivos = {}) {
+function validar(manifesto, arquivos = {}, env = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vssh-pub-'));
   try {
     const py = path.join(dir, 'valida.py');
@@ -72,7 +75,7 @@ function validar(manifesto, arquivos = {}) {
     }
     return execFileSync(PY, [py], {
       encoding: 'utf8',
-      env: { ...process.env, VSSH_MANIFEST_PATH: mf, VSSH_SCHEMA_PATH: SCHEMA, VSSH_VERSION_OVERRIDE: '' },
+      env: { ...process.env, VSSH_MANIFEST_PATH: mf, VSSH_SCHEMA_PATH: SCHEMA, VSSH_VERSION_OVERRIDE: '', VSSH_RUNTIME_PATH: RUNTIME, ...env },
     }).trim();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -491,6 +494,25 @@ test('os manifestos que existem de verdade continuam publicáveis', seNaoTem, ()
 // `resources` e `secrets` descrevem o app para o ambiente que vai rodá-lo; estes dois descrevem o
 // app para OUTRO app, e para uma versão de shell que ainda não existe. Um contrato entre partes
 // que não se conhecem — e por isso o gate de publicação é o único lugar onde alguém revisa.
+
+test('backend.exige recusa o app que nenhuma estação roda, e diz os dois números', seNaoTem, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vssh-rt-'));
+  try {
+    const env = { VSSH_RUNTIME_PATH: path.join(dir, 'runtime.json') };
+    fs.writeFileSync(env.VSSH_RUNTIME_PATH, JSON.stringify({ versao: '1', interpretadores: { node: '26.9.3', python: '3.13.18' } }));
+    const com = (backend) => validar({ ...BASE, backend: { ...BASE.backend, ...backend } }, {}, env);
+
+    assert.match(com({ exige: { node: '>=26.9', python: '>=3' } }), /^ID=x$/m);
+    assert.match(com({ exige: { node: '>=26.13' } }), /^ERROR=exige_acima_do_runtime: o app exige o Node 26\.13 ou mais novo, e o VSSH-Runtime publicado tem o 26\.9\.3/m);
+    assert.match(com({ exige: { node: '^26' } }), /^ERROR=schema:backend\.exige\.node/m);
+    assert.match(com({ exige: { node: '>=26' }, interpretador: 'estacao' }), /^ERROR=exige_com_estacao/m);
+    // Um checkout sem `api/runtime.json` publica, e diz o que não conferiu.
+    env.VSSH_RUNTIME_PATH = path.join(dir, 'nao-existe.json');
+    const sem = com({ exige: { node: '>=99' } });
+    assert.match(sem, /^WARN=api\/runtime\.json/m);
+    assert.match(sem, /^ID=x$/m);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
 
 test('provides aceita capacidade com versão, e só com versão', seNaoTem, () => {
   assert.match(validar({ ...BASE, provides: ['llm/v1', 'print/v1', 'web-proxy/v12'] }), /^ID=x$/m);
