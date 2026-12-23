@@ -43,6 +43,9 @@ sobrar dependência sua. O que entra: `version: "5.0.0"` no manifesto, e
 Node escrito em ESM, `import 'vssh'` não consulta `NODE_PATH`; o caminho é
 `createRequire(import.meta.url)('vssh')`.
 
+`backend.exige` (`{ "node": ">=26" }`, `{ "python": ">=3.13" }`) é opcional: um app sem ele publica
+e sobe como sempre. Declare-o quando o app usa um recurso que só um runtime mais novo tem.
+
 O pacote é um barril preguiçoso, `const { servidor, web, eventos, dados, avisos, app, gpu } =
 require('vssh')`, e a correspondência com o toolkit é esta (os nomes em Python seguem a mesma
 tabela, em `snake_case`):

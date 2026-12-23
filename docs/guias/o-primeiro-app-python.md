@@ -66,7 +66,9 @@ Duas decisões estão nesse bloco:
   vendor/py -r requirements.txt`, idempotente porque roda uma vez como root no install e uma por
   usuário no primeiro run. O `python3` e o `pip` desse comando são os do VSSH-Runtime, o mesmo
   Python em que o backend sobe. Um app que importa um módulo do `apt` da estação declara
-  `"interpretador": "estacao"` e o pacote em `requiredPackages`;
+  `"interpretador": "estacao"` e o pacote em `requiredPackages`. Um app que usa um recurso novo do
+  Python declara a versão mínima, `"exige": { "python": ">=3.13" }` dentro de `backend`, e o
+  publish, a instalação e a subida recusam um runtime mais velho;
 - `healthcheckPath` aponta para o `/saude` que o portão do runtime responde antes de chamar o
   app. A sondagem segura o clique de quem abriu o app, e vai com o token.
 

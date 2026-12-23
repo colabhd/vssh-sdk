@@ -292,7 +292,8 @@ MANIFEST="${PKG}/vssh-app.json"
 
 # ── 2. Valida e (se pedido) reescreve a version no manifest do pacote ──────────
 SCHEMA="$(cd "$(dirname "$0")/.." && pwd)/api/vssh-app.schema.json"
-INFO="$(VSSH_MANIFEST_PATH="${MANIFEST}" VSSH_VERSION_OVERRIDE="${VERSION_OVERRIDE}" VSSH_SCHEMA_PATH="${SCHEMA}" python3 <<'PYEOF'
+RUNTIME_PUBLICADO="$(cd "$(dirname "$0")/.." && pwd)/api/runtime.json"
+INFO="$(VSSH_MANIFEST_PATH="${MANIFEST}" VSSH_VERSION_OVERRIDE="${VERSION_OVERRIDE}" VSSH_SCHEMA_PATH="${SCHEMA}" VSSH_RUNTIME_PATH="${RUNTIME_PUBLICADO}" python3 <<'PYEOF'
 import json, os, re, sys
 # ⚠ **O encoding vai DECLARADO nas três pontas, e nenhuma delas é hipotética.**
 #
@@ -635,6 +636,32 @@ else:
     # `WARN=` em vez de só stderr: o bash o transforma em anotação do Actions, que aparece no
     # resumo do run. Uma linha no meio do log passa meses sem ninguém ler.
     print('WARN=schema não encontrado neste checkout; o manifesto foi validado SÓ no mínimo (id/runtime/entrypoint)')
+
+# `backend.exige` contra o VSSH-Runtime publicado (`api/runtime.json`): um app que exige mais do que
+# ele tem não roda em estação nenhuma. A forma é conferida aqui também, porque sem o schema ninguém
+# a conferiu.
+def _versao(texto):
+    partes = [int(n) for n in re.match(r'^[0-9]+(?:\.[0-9]+){0,2}', texto).group(0).split('.')]
+    return partes + [0] * (3 - len(partes))
+
+exige = b.get('exige')
+if exige is not None:
+    if (not isinstance(exige, dict) or not set(exige) <= {'node', 'python'}
+            or not all(isinstance(v, str) and re.match(r'^>=[0-9]+(\.[0-9]+){0,2}$', v) for v in exige.values())):
+        print('ERROR=exige_invalido: backend.exige é um objeto com node e python, cada um na forma ">=26" ou ">=3.13"'); sys.exit(0)
+    if b.get('interpretador') == 'estacao':
+        print('ERROR=exige_com_estacao: com interpretador "estacao" o app não usa o VSSH-Runtime, e backend.exige não teria efeito'); sys.exit(0)
+    try:
+        with open(os.environ.get('VSSH_RUNTIME_PATH') or '', encoding='utf-8') as f:
+            publicado = json.load(f)['interpretadores']
+    except (OSError, ValueError, KeyError, TypeError):
+        publicado = {}
+        print('WARN=api/runtime.json não encontrado neste checkout; backend.exige não foi conferido contra o runtime publicado')
+    for chave, rotulo in (('node', 'Node'), ('python', 'Python')):
+        tem = publicado.get(chave)
+        if chave in exige and tem and _versao(tem) < _versao(exige[chave][2:]):
+            print(f'ERROR=exige_acima_do_runtime: o app exige o {rotulo} {exige[chave][2:]} ou mais novo, e o VSSH-Runtime publicado tem o {tem}. '
+                  'Nenhuma estação o roda: baixe a exigência ou espere o runtime novo'); sys.exit(0)
 
 # A ficha do app na Loja e na Ajuda mostra os textos do manifesto, e o travessão é o padrão que a
 # Ajuda recusa num tópico. Aqui ele é aviso, com o caminho do campo: o texto do manifesto não passa

@@ -65,6 +65,7 @@
     "runtime": "node",
     "transport": "socket",
     "entrypoint": "backend/server.js",
+    "exige": { "node": ">=22.5" },
     "healthcheckPath": "/saude",
     "aoFechar": "encerrar"
   },
