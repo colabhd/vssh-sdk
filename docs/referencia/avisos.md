@@ -32,6 +32,7 @@ servidor) ou uma imagem de dentro do pacote do app (`icone`, com o caminho relat
 e o nome do app vêm do manifesto. A resposta é o id da notificação.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `string | null`.
 Num hiperlink: vale.
 No fio: `type: "notify"`.
 
@@ -55,6 +56,7 @@ A frase que se lê e se esquece ("copiado", "salvo"): some sozinha depois de `du
 recomeça o relógio dele.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `null`.
 Num hiperlink: vale.
 No fio: `type: "toast"`.
 
@@ -79,6 +81,7 @@ chave completa, `app:<id>:<chave>`, que é a que o ambiente usa. Sem `item`, o m
 atividade, como `encerrarAtividade`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `string | null`.
 Num hiperlink: vale.
 No fio: `type: "live"`.
 
@@ -96,6 +99,7 @@ indisponibilidade resolvida; com `registrar` (`titulo`, `texto`, `level`) o fim 
 no histórico, como "550 arquivos copiados". A resposta é a chave completa.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `string | null`.
 Num hiperlink: vale.
 No fio: `type: "live", item: null`.
 
@@ -114,6 +118,7 @@ e `label`). É um item por app, e chamar de novo troca o conteúdo sem o ícone 
 clique e a escolha no menu voltam pelo evento `acaoNaBandeja`. A resposta é `true`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `boolean`.
 Num hiperlink: vale.
 No fio: `type: "tray", op: "set"`.
 
@@ -128,6 +133,7 @@ No fio: `type: "tray", op: "set"`.
 Tira o ícone do app da bandeja. A resposta diz se havia um.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `boolean`.
 Num hiperlink: vale.
 No fio: `type: "tray", op: "remove"`.
 

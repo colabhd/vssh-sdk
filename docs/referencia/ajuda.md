@@ -28,6 +28,7 @@ de entrada), ou num tópico do ambiente com `ambiente/<id>`. A resposta é `true
 no tópico, e `false` quando o tópico não existe.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `boolean`.
 Num hiperlink: vale.
 No fio: `type: "ajuda", op: "abrir"`.
 

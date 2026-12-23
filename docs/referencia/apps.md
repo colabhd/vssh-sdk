@@ -28,6 +28,7 @@ em `usa` responde erro. Para `mcp/v1`, `apps` traz os que têm ferramentas para 
 descrição delas em `rotulo`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ apps: { id: string, nome: string, icone: string | null, rotulo: string | null }[] }`.
 Num hiperlink: vale.
 No fio: `type: "apps", op: "list"`.
 
@@ -53,6 +54,7 @@ recebe: este app declara `mcp/v1` em `usa`, a pessoa responde uma vez por app, e
 da resposta traz os que ela permitiu.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `humano`, a resposta depende de uma pessoa).
+Resposta: `{ status: number, tipo: string, corpo: any }`.
 Num hiperlink: vale.
 No fio: `type: "apps", op: "request"`.
 
@@ -76,6 +78,7 @@ com o shell, `vssh.painel` traz a origem de quem a mostra, e ela conversa com es
 `postMessage`, no contrato da capacidade.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `humano`, a resposta depende de uma pessoa).
+Resposta: `{ url: string, origem: string }`.
 Num hiperlink: recusado. O painel é a página de um app com backend na estação, montada no quadro de outro app.
 No fio: `type: "apps", op: "frame"`.
 

@@ -26,6 +26,7 @@ Antes da primeira medida, as classes e os elos saem `nao-medido`, e o evento `mu
 medida chega.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ versao: 1, classes: Record<'ambiente' | 'desenhar' | 'ler' | 'video', 'acima' | 'referencia' | 'abaixo' | 'fora' | 'nao-medido'>, elos: Record<'cpu' | 'layout' | 'canvas2d' | 'webgl2', { valor?: number, estado: 'medido' | 'nao-medido' }> & { placa: { familia?: string, software?: boolean, estado: 'medido' | 'nao-medido' } }, memoriaParaOApp: number }`.
 Num hiperlink: vale.
 No fio: `type: "aparelho", op: "perfil"`.
 

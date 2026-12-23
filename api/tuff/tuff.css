@@ -68,6 +68,33 @@
 
 @layer vssh {
 
+  /* ── O texto que se seleciona ───────────────────────────────────────────────
+     O nome de um controle é parte do controle: o clique duplo num botão ou o
+     arraste que começa num título não deixa uma mancha azul na tela. O que a
+     pessoa copia para algum lugar (o motivo de uma falha, um código, um caminho,
+     o valor de uma ficha, o texto de um diálogo) continua selecionável, também
+     quando a página em volta desliga a seleção, que é o caso do shell.
+
+     O `:where` deixa a regra com peso zero: uma classe do app decide o contrário
+     sem disputar especificidade.                                             */
+
+  :where(.tuff-btn, .tuff-aba, .tuff-guia, .tuff-seg, .tuff-switch, .tuff-tecla, .tuff-barra,
+    .tuff-app-barra, .tuff-app-titulo, .tuff-app-painel-titulo, .tuff-gaveta-item, .tuff-gaveta-cap,
+    .tuff-item, .tuff-lista-secao, .tuff-arvore-linha, .tuff-rotulo, .tuff-ficha-rotulo, .tuff-kv dt,
+    .tuff-linha-titulo, .tuff-sec-titulo, .tuff-pill, .tuff-tag, .tuff-trilha, .tuff-avatar,
+    .tuff-carregando, .tuff-progresso, .tuff-transporte, .tuff-codigo-cab, .tuff-vazio-titulo,
+    .tuff-dialogo-titulo, .tuff-dialogo-acoes, .tuff-dialogo-origem, .tuff-detalhe > summary) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  :where(.tuff-campo, .tuff-busca, .tuff-vazio-msg, .tuff-vazio--falha .tuff-vazio-titulo,
+    .tuff-detalhe-corpo, .tuff-codigo-corpo, .tuff-kv dd, .tuff-ficha-valor, .tuff-dialogo-mensagem,
+    .tuff-dialogo-texto, .tuff-dica--erro, .tuff-dica--aviso) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+
   /* ── A caixa ────────────────────────────────────────────────────────────────
      Todo elemento com uma classe `tuff-*` mede pela borda. `tuff-base.css` já
      faz isso para a página inteira, mas nem todo documento o carrega: o shell
@@ -524,7 +551,8 @@
   }
   /* A etiqueta que leva a algum lugar é um `<a class="tuff-tag">`, e a que filtra a lista é um
      `<button class="tuff-tag">`. As duas respondem ao ponteiro com o fundo de hover e o texto
-     forte, têm o anel de foco, e sob o dedo crescem até o alvo. */
+     forte, têm o anel de foco, e sob o dedo o toque pega a altura do alvo
+     inteira, com a etiqueta desenhada no tamanho dela: a sobra é borda transparente. */
   a.tuff-tag,
   button.tuff-tag {
     border: 0;
@@ -544,6 +572,10 @@
       justify-content: center;
       min-width: var(--ds-alvo);
       min-height: var(--ds-alvo);
+      border: solid transparent;
+      border-width: 10px 0;
+      border-radius: var(--ds-radius-sm) / calc(var(--ds-radius-sm) + 10px);
+      background-clip: padding-box;
     }
   }
 
@@ -1290,6 +1322,7 @@
     white-space: nowrap;
     cursor: pointer;
   }
+  a.tuff-trilha-parte { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
   .tuff-trilha-parte:hover { background: var(--ds-bg-hover); color: var(--ds-text-mid); }
   .tuff-trilha-parte:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
   /* A parte atual é texto, e não alvo: ela não leva a medida do botão. */
@@ -1893,6 +1926,7 @@
     border-radius: var(--ds-radius-md);
   }
   .tuff-busca:focus { border-color: var(--ds-border-focus); }
+  :is(.tuff-campo, .tuff-select, .tuff-busca):focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -1px; }
   .tuff-busca::-webkit-search-cancel-button { appearance: none; }
   /* A cor do navegador para o placeholder dá 2,66:1 sobre o campo; o texto
      apagado dá 4,69:1, como o da `.tuff-campo`. */

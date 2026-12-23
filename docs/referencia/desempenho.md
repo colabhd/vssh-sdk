@@ -26,6 +26,7 @@ pessoa não quis. A medida é um objeto de até 2000 campos, com nomes de letras
 níveis no máximo e o corpo inteiro abaixo de 96 KB; o portal a guarda sem quem mandou.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `humano`, a resposta depende de uma pessoa).
+Resposta: `{ mandado: boolean }`.
 Num hiperlink: recusado. A medida vai com a descrição do aparelho, e só um vssh-app a manda.
 No fio: `type: "desempenho", op: "mandar"`.
 

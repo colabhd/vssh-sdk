@@ -6,9 +6,9 @@
 // `window.vssh`. Basta ele estar no `include` do `tsconfig.json` do app, ou numa diretiva
 // `/// <reference path="caminho/para/vssh.d.ts" />`, para `vssh.` completar no editor.
 //
-// Um verbo que responde é uma promessa; a tabela não declara o tipo da resposta, e ela chega
-// como `unknown`. Um verbo que não responde é um disparo, `void`. `ao` aceita só os eventos
-// que o espaço declara, e entrega ao `cb` o objeto com os campos de cada um.
+// Um verbo que responde é uma promessa do tipo que a tabela declara em `resposta`. Um que não
+// responde é um disparo, `void`. `ao` aceita só os eventos que o espaço declara, e entrega ao
+// `cb` o objeto com os campos de cada um.
 
 declare namespace vssh {
   /**
@@ -22,7 +22,7 @@ declare namespace vssh {
      * resposta vem da origem do shell, e é dela que ele passa a conferir as mensagens. Traz também
      * os tokens de destaque do ambiente.
      */
-    function ola(): Promise<unknown>;
+    function ola(): Promise<{ origem: string, tokens: Record<string, string>, idioma: 'pt-BR' | 'en' | 'es' }>;
     /**
      * O bilhete com que uma plataforma aberta como hiperlink reconhece a pessoa:
      * `{ bilhete, expira }`, um JWT RS256 de 60 s que o portal assina para a origem da plataforma.
@@ -32,7 +32,7 @@ declare namespace vssh {
      * Authentik. Só a janela de um hiperlink recebe o bilhete; um vssh-app roda na estação, como a
      * pessoa.
      */
-    function identidade(): Promise<unknown>;
+    function identidade(): Promise<{ bilhete: string, expira: string }>;
     /**
      * O ambiente em que o app está: o cliente que serve o shell (`host`: `navegador`,
      * `cliente-de-desktop` ou `chromeos`; `none` fora do ambiente), o build do shell
@@ -40,7 +40,7 @@ declare namespace vssh {
      * não se compara) e a lista de verbos e eventos desta tabela. Com a lista, o app decide sozinho
      * se o shell em que caiu tem o que ele precisa.
      */
-    function capacidades(): Promise<unknown>;
+    function capacidades(): Promise<{ host: 'navegador' | 'cliente-de-desktop' | 'chromeos' | 'none', shellVersion: string | null, verbos: string[], eventos: string[] }>;
     /**
      * O idioma ativo do ambiente (`pt-BR`, `en` ou `es`). Também chega no aperto de mão (`ola`) e
      * pelo evento `idioma` quando a pessoa troca nas Configurações.
@@ -105,7 +105,7 @@ declare namespace vssh {
      * sendo um só, e a janela nova leva o título e o ícone do app. O shell recusa uma rota que sai
      * do app (um esquema, um caminho absoluto, um `..`) e responde `false`.
      */
-    function abrir(rota?: string, titulo?: string, largura?: number, altura?: number): Promise<unknown>;
+    function abrir(rota?: string, titulo?: string, largura?: number, altura?: number): Promise<boolean>;
     /** Recolhe a janela para a barra de tarefas. Uma janela já minimizada fica como está. */
     function minimizar(): void;
     /** Ocupa a área de trabalho inteira. Uma janela já maximizada fica como está. */
@@ -127,7 +127,7 @@ declare namespace vssh {
      * `top-right`, ...) ou `null`. É para quem desenha a própria barra de título e mostra o botão
      * de restaurar no lugar do de maximizar; as mudanças seguintes chegam pelo evento `estado`.
      */
-    function estado(): Promise<unknown>;
+    function estado(): Promise<{ maximizada: boolean, encaixe: string | null }>;
     /**
      * Com `ligado`, fechar a janela pelo botão, pelo menu ou pela barra de tarefas não fecha: o
      * shell manda `fechamentoPedido` ao app, que pergunta o que precisar e chama `fechar()` quando
@@ -174,7 +174,7 @@ declare namespace vssh {
      * recebeu. Uma aba com `sessionName` volta na sessão seguinte pelo evento `restaurarAbas`. Sem
      * `richChrome` no manifesto, o shell ignora a lista.
      */
-    function abas(abas: { id: string; title?: string; sessionName?: string }[], abaAtiva?: string | null): void;
+    function abas(abas: { id: string, title?: string, sessionName?: string }[], abaAtiva?: string | null): void;
 
     /** Os eventos deste espaço, e o que cada um entrega ao `cb` de `ao`. */
     interface Eventos {
@@ -211,14 +211,14 @@ declare namespace vssh {
    */
   namespace arquivos {
     /** As entradas de uma pasta concedida: `{ path, items }`, com nome, tipo e tamanho de cada item. */
-    function listar(caminho: string): Promise<unknown>;
+    function listar(caminho: string): Promise<{ path: string, items: { name: string, type: 'file' | 'directory', size: number, mtime: number, link?: true, broken?: true }[] }>;
     /**
      * O que um caminho é: tamanho, data de modificação, `isFile`, `isDirectory` e o tipo MIME. Um
      * caminho que não existe responde 404, e o app que sonda antes de criar lê isso como resposta.
      */
-    function consultar(caminho: string): Promise<unknown>;
+    function consultar(caminho: string): Promise<{ path: string, size: number, mtime: number, isFile: boolean, isDirectory: boolean, mime: string | null, realpath: string, writable: boolean }>;
     /** O conteúdo de um arquivo, como texto. */
-    function ler(caminho: string): Promise<unknown>;
+    function ler(caminho: string): Promise<string>;
     /**
      * O conteúdo de um arquivo, em bytes. No fio ele viaja em base64, porque um `ArrayBuffer` não
      * atravessa o `postMessage` entre os dois documentos sem cópia; o SDK o devolve como
@@ -226,36 +226,36 @@ declare namespace vssh {
      */
     function lerBytes(caminho: string): Promise<Uint8Array>;
     /** Grava texto num arquivo, criando ou substituindo. */
-    function escrever(caminho: string, conteudo: string): Promise<unknown>;
+    function escrever(caminho: string, conteudo: string): Promise<{ ok: true }>;
     /**
      * Grava bytes num arquivo, criando ou substituindo. É a rota de um binário: um PNG passado por
      * `escrever` sairia corrompido sem aviso, porque aquela rota é de texto. O SDK codifica os
      * bytes em base64 para o fio; uma string já é base64 e passa como veio.
      */
-    function escreverBytes(caminho: string, bytes: Uint8Array | ArrayBuffer | string): Promise<unknown>;
+    function escreverBytes(caminho: string, bytes: Uint8Array | ArrayBuffer | string): Promise<{ ok: true }>;
     /** Cria uma pasta. */
-    function criarPasta(caminho: string): Promise<unknown>;
+    function criarPasta(caminho: string): Promise<{ ok: true }>;
     /**
      * Apaga de vez um arquivo ou uma pasta com o conteúdo dela. A lixeira fica de fora; quem quer o
      * caminho com desfazer usa o gerenciador de arquivos.
      */
-    function apagar(caminho: string): Promise<unknown>;
+    function apagar(caminho: string): Promise<{ ok: true }>;
     /**
      * Se um caminho existe: `{ exists }`. Só o 404 do servidor vira `false`; permissão negada e
      * servidor fora lançam, porque "não pude perguntar" e "não existe" pedem do app ações opostas.
      */
-    function existe(caminho: string): Promise<unknown>;
+    function existe(caminho: string): Promise<{ exists: boolean }>;
     /**
      * Renomeia, e é também o mover, como o `mv`. Origem e destino precisam estar concedidos. Um
      * destino que já existe falha; `overwrite` substitui, e precisa ser dito, porque perder um
      * arquivo em silêncio não tem desfazer.
      */
-    function renomear(origem: string, destino: string, politica?: 'fail' | 'overwrite'): Promise<unknown>;
+    function renomear(origem: string, destino: string, politica?: 'fail' | 'overwrite'): Promise<{ ok: true }>;
     /**
      * Copia. Origem e destino precisam estar concedidos, e um destino que já existe segue a
      * política de `renomear`.
      */
-    function copiar(origem: string, destino: string, politica?: 'fail' | 'overwrite'): Promise<unknown>;
+    function copiar(origem: string, destino: string, politica?: 'fail' | 'overwrite'): Promise<{ ok: true }>;
     /**
      * Assina as mudanças numa pasta, venham de onde vierem: outro editor, o terminal, um upload
      * pelo gerenciador de arquivos. Um arquivo pedido vigia a pasta dele, e as subpastas ficam de
@@ -263,37 +263,37 @@ declare namespace vssh {
      * cada mudança chega depois pelo evento `arquivoMudou`, com o `vigia` que o app escolheu e a
      * pasta que mudou. Uma janela vigia até 16 pastas, e as assinaturas morrem com ela.
      */
-    function vigiar(caminho: string, vigia: string): Promise<unknown>;
+    function vigiar(caminho: string, vigia: string): Promise<{ ok: true, watchId: string }>;
     /**
      * Encerra uma assinatura de `vigiar`. A janela vigia até 16 pastas, e encerrar a que deixou de
      * servir é o que mantém as outras cabendo.
      */
-    function pararDeVigiar(vigia: string): Promise<unknown>;
+    function pararDeVigiar(vigia: string): Promise<{ ok: true }>;
     /**
      * Abre o seletor de arquivo do sistema e responde com o caminho escolhido, ou `null` se o
      * usuário cancelou. O `filtro` é uma lista de grupos no estilo do Qt:
      * `Imagens (*.png *.jpg);;Tudo (*)`. Escolher é consentir: o caminho passa a estar concedido a
      * este app, e a concessão sobrevive à janela e à sessão.
      */
-    function escolherArquivo(titulo?: string, filtro?: string, pasta?: string, nome?: string): Promise<unknown>;
+    function escolherArquivo(titulo?: string, filtro?: string, pasta?: string, nome?: string): Promise<string | null>;
     /**
      * O seletor de `escolherArquivo`, em que a pessoa marca um ou mais arquivos da mesma pasta
      * (Ctrl e Shift com o clique), e a resposta é a lista dos caminhos escolhidos, ou `null` se ela
      * cancelou. Cada caminho passa a estar concedido a este app. É o seletor de quem anexa vários
      * arquivos de uma vez.
      */
-    function escolherArquivos(titulo?: string, filtro?: string, pasta?: string): Promise<unknown>;
+    function escolherArquivos(titulo?: string, filtro?: string, pasta?: string): Promise<string[] | null>;
     /**
      * Abre o seletor de "salvar como", com `nome` sugerido, e responde com o caminho onde gravar,
      * ou `null` se o usuário cancelou. O caminho escolhido fica concedido a este app.
      */
-    function escolherDestino(titulo?: string, filtro?: string, pasta?: string, nome?: string): Promise<unknown>;
+    function escolherDestino(titulo?: string, filtro?: string, pasta?: string, nome?: string): Promise<string | null>;
     /**
      * Abre o seletor de pasta e responde com o caminho escolhido, ou `null` se o usuário cancelou.
      * A pasta inteira fica concedida a este app, e é assim que um app trabalha numa árvore sem
      * pedir arquivo a arquivo.
      */
-    function escolherPasta(titulo?: string, pasta?: string): Promise<unknown>;
+    function escolherPasta(titulo?: string, pasta?: string): Promise<string | null>;
     /**
      * Os arquivos que a pessoa abriu ou salvou por último com este app, do mais novo ao mais
      * antigo: `{ itens }`, cada um com `caminho`, `nome`, `tamanho`, `modificado` (em segundos),
@@ -303,7 +303,7 @@ declare namespace vssh {
      * que não existe mais não aparece. Um recente é um caminho: `permissoes(caminho)` diz se o app
      * ainda o abre sem seletor.
      */
-    function recentes(limite?: number): Promise<unknown>;
+    function recentes(limite?: number): Promise<{ itens: { caminho: string, nome: string, tamanho: number, modificado: number, em: number, acao: 'aberto' | 'salvo' }[] }>;
     /**
      * Põe um arquivo nos recentes deste app, ou o leva ao alto da lista: `acao` é `aberto` (o
      * padrão) ou `salvo`. Serve ao arquivo que o app abre sem o seletor: um recente clicado na tela
@@ -311,32 +311,32 @@ declare namespace vssh {
      * do ambiente já anotam sozinhos. Responde `{ registrado }`, que é `false` quando a pessoa
      * desligou os recentes, numa pasta de rede e num caminho com trecho escondido.
      */
-    function lembrarRecente(caminho: string, acao?: string): Promise<unknown>;
+    function lembrarRecente(caminho: string, acao?: string): Promise<{ registrado: boolean }>;
     /**
      * Tira arquivos dos recentes deste app: os de `caminhos`, ou todos quando a lista não vem.
      * Responde `{ esquecidos }`. Os arquivos continuam no disco, e o que outro app ou o ambiente
      * abriu continua nos recentes deles.
      */
-    function esquecerRecentes(caminhos?: string[]): Promise<unknown>;
+    function esquecerRecentes(caminhos?: string[]): Promise<{ esquecidos: number }>;
     /**
      * Com `caminho`, se este app pode tocá-lo: `true` ou `false`. Sem, a lista dos caminhos
      * concedidos a ele, com que o app refaz um handle sem abrir seletor. Quem decide é o shell; o
      * espelho que o SDK mantém serve só ao que precisa responder sem esperar.
      */
-    function permissoes(caminho?: string): Promise<unknown>;
+    function permissoes(caminho?: string): Promise<boolean | string[] | null>;
     /**
      * O que está na área de transferência de arquivos do ambiente: `{ action, paths }`, ou `null`.
      * É a área do gerenciador de arquivos, que nenhuma API do navegador alcança; texto e imagem vão
      * por `navigator.clipboard`, direto no app.
      */
-    function areaDeTransferencia(): Promise<unknown>;
+    function areaDeTransferencia(): Promise<{ action: 'copy' | 'cut', paths: string[] } | null>;
     /**
      * Põe caminhos na área de transferência de arquivos, como se o usuário os tivesse copiado no
      * gerenciador, e responde com quantos entraram. Sempre copiar: recortar moveria um arquivo do
      * usuário na próxima colagem a partir de uma mensagem de iframe, e fica com o gerenciador, onde
      * a pessoa vê o que faz.
      */
-    function copiarParaAreaDeTransferencia(caminhos: string[]): Promise<unknown>;
+    function copiarParaAreaDeTransferencia(caminhos: string[]): Promise<number | false>;
     /**
      * Abre um arquivo no visualizador do ambiente que a extensão pede: PDF, vídeo, editor de texto,
      * planilha. O app manda o caminho e não precisa saber em que servidor está. `pagina` abre um
@@ -350,14 +350,14 @@ declare namespace vssh {
      * gerenciador, e abre no escolhido. Responde com o nome do aplicativo, ou `null` se o usuário
      * cancelou. Sem X11 a lista tem só vssh-apps.
      */
-    function abrirCom(caminho: string): Promise<unknown>;
+    function abrirCom(caminho: string): Promise<string | null>;
     /**
      * Abre um link no navegador do ambiente, que resolve a rede a partir do servidor Linux: um
      * `http://localhost:3000` chega ao loopback do servidor, e numa aba de fora chegaria à máquina
      * de quem lê. Só `http` e `https`. Um link cujo host outro app declarou em `opens.urls` vai
      * para esse app; `destino: 'navegador'` pede o navegador mesmo assim.
      */
-    function abrirLink(url: string, destino?: 'navegador'): Promise<unknown>;
+    function abrirLink(url: string, destino?: 'navegador'): Promise<null>;
     /**
      * Avisa que um arraste de arquivos começou dentro do app, com os caminhos absolutos que ele
      * carrega. É o que acende os alvos de soltura do ambiente (a área de trabalho, o gerenciador, a
@@ -390,7 +390,7 @@ declare namespace vssh {
        * A área de transferência de arquivos mudou, por qualquer janela: o usuário copiou no
        * gerenciador e voltou para o app. Sem o evento, o app só descobriria perguntando em laço.
        */
-      areaDeTransferenciaMudou: { conteudo: { action: unknown; paths: unknown } | null };
+      areaDeTransferenciaMudou: { conteudo: { action: 'copy' | 'cut', paths: string[] } | null };
     }
     /** Assina um evento deste espaço e devolve a função que cancela a assinatura. */
     function ao<E extends keyof Eventos>(evento: E, cb: (dados: Eventos[E]) => void): () => void;
@@ -411,13 +411,13 @@ declare namespace vssh {
      * (`icone`, com o caminho relativo a ele). O ícone e o nome do app vêm do manifesto. A resposta
      * é o id da notificação.
      */
-    function notificar(mensagem: string, titulo?: string, nivel?: 'info' | 'success' | 'warning' | 'error', prioridade?: 'baixa' | 'normal' | 'alta', chave?: string, acoes?: { id: string; label: string }[], abrir?: string, figura?: { tipo: 'arquivo' | 'icone'; caminho: string }): Promise<unknown>;
+    function notificar(mensagem: string, titulo?: string, nivel?: 'info' | 'success' | 'warning' | 'error', prioridade?: 'baixa' | 'normal' | 'alta', chave?: string, acoes?: { id: string, label: string }[], abrir?: string, figura?: { tipo: 'arquivo' | 'icone', caminho: string }): Promise<string | null>;
     /**
      * A frase que se lê e se esquece ("copiado", "salvo"): some sozinha depois de `duracao`
      * milissegundos (4000 por padrão) e não entra no histórico. A mesma `chave` reescreve o aviso
      * que está na tela e recomeça o relógio dele.
      */
-    function avisar(mensagem: string, titulo?: string, nivel?: 'info' | 'success' | 'warning' | 'error', duracao?: number, chave?: string): Promise<unknown>;
+    function avisar(mensagem: string, titulo?: string, nivel?: 'info' | 'success' | 'warning' | 'error', duracao?: number, chave?: string): Promise<null>;
     /**
      * Uma condição que é verdade agora, na bandeja e no painel de atividades: um progresso, algo
      * tocando. `item` leva `titulo`, `texto`, `formato` (`simples`, `progresso` ou `midia`),
@@ -427,13 +427,13 @@ declare namespace vssh {
      * `acaoDeAtividade`. A resposta é a chave completa, `app:<id>:<chave>`, que é a que o ambiente
      * usa. Sem `item`, o mesmo fio encerra a atividade, como `encerrarAtividade`.
      */
-    function atividade(chave: string, item: object): Promise<unknown>;
+    function atividade(chave: string, item: object): Promise<string | null>;
     /**
      * Encerra uma atividade. Sem `registrar` ela some sem deixar rastro, que é o certo para uma
      * indisponibilidade resolvida; com `registrar` (`titulo`, `texto`, `level`) o fim vira uma
      * notificação no histórico, como "550 arquivos copiados". A resposta é a chave completa.
      */
-    function encerrarAtividade(chave: string, registrar?: object): Promise<unknown>;
+    function encerrarAtividade(chave: string, registrar?: object): Promise<string | null>;
     /**
      * O ícone do app ao lado do relógio. `item` leva `icon` (nome de ícone do ambiente ou caminho
      * dentro do pacote), `tooltip`, `badge` (`{ count }`, `{ dot: true }` ou `{ text }`) e `menu`
@@ -441,9 +441,9 @@ declare namespace vssh {
      * mudar de lugar. O clique e a escolha no menu voltam pelo evento `acaoNaBandeja`. A resposta é
      * `true`.
      */
-    function bandeja(item: object): Promise<unknown>;
+    function bandeja(item: object): Promise<boolean>;
     /** Tira o ícone do app da bandeja. A resposta diz se havia um. */
-    function tirarDaBandeja(): Promise<unknown>;
+    function tirarDaBandeja(): Promise<boolean>;
 
     /** Os eventos deste espaço, e o que cada um entrega ao `cb` de `ao`. */
     interface Eventos {
@@ -473,34 +473,34 @@ declare namespace vssh {
    */
   namespace dialogos {
     /** Uma caixa de informação com um botão OK. A resposta chega quando a pessoa fecha a caixa. */
-    function mostrar(mensagem: string, titulo?: string): Promise<unknown>;
+    function mostrar(mensagem: string, titulo?: string): Promise<void>;
     /** A mesma caixa de `mostrar`, com o tom de erro. */
-    function erro(mensagem: string, titulo?: string): Promise<unknown>;
+    function erro(mensagem: string, titulo?: string): Promise<void>;
     /**
      * Uma pergunta com dois botões, Cancelar e o que confirma, que diz o verbo em `sim` ("Excluir",
      * "Publicar"; "OK" quando não vem). Com `perigo`, o botão que confirma tem a cor de destruir e
      * o foco abre no Cancelar. A caixa mostra o ícone e o nome do app em cima. A resposta é `true`
      * só quando a pessoa confirmou; fechar a caixa vale como cancelar.
      */
-    function confirmar(mensagem: string, titulo?: string, sim?: string, perigo?: boolean): Promise<unknown>;
+    function confirmar(mensagem: string, titulo?: string, sim?: string, perigo?: boolean): Promise<boolean>;
     /**
      * Uma pergunta com de duas a quatro respostas, uma por botão, na ordem dada. A resposta é o
      * `id` da escolhida, ou `null` quando a pessoa fechou a caixa sem escolher. É a pergunta de
      * "Salvar", "Não salvar" e "Cancelar", em que fechar a caixa não pode valer como nenhuma das
      * duas primeiras.
      */
-    function escolher(mensagem: string, opcoes: { id: string; rotulo: string; principal?: boolean }[], titulo?: string): Promise<unknown>;
+    function escolher(mensagem: string, opcoes: { id: string, rotulo: string, principal?: boolean }[], titulo?: string): Promise<string | null>;
     /**
      * Um campo de texto de uma linha. A resposta é o que a pessoa escreveu, ou `null` quando ela
      * cancelou.
      */
-    function perguntar(mensagem: string, valor?: string, titulo?: string): Promise<unknown>;
+    function perguntar(mensagem: string, valor?: string, titulo?: string): Promise<string | null>;
     /**
      * Um campo de senha, com o texto escondido. A resposta é o valor digitado, ou `null` quando a
      * pessoa cancelou. O valor chega ao app; para uma credencial que o app não deve ver, o caminho
      * é `segredos.pedir`.
      */
-    function senha(mensagem: string, titulo?: string): Promise<unknown>;
+    function senha(mensagem: string, titulo?: string): Promise<string | null>;
     /**
      * O menu de contexto do ambiente, montado com os itens que o app descreve: `label`, `icon`,
      * `id`, `danger`, `checked`, `disabled`, `separator`, `header` e um nível de `submenu`. `icon`
@@ -512,7 +512,7 @@ declare namespace vssh {
      * cancelar, e o runtime sabe quando o ambiente o atende. A escolha de uma sugestão troca a
      * palavra no campo e responde `null`.
      */
-    function menuDeContexto(x: number, y: number, itens: object[], ortografia?: boolean): Promise<unknown>;
+    function menuDeContexto(x: number, y: number, itens: object[], ortografia?: boolean): Promise<string | null>;
 
     /** Os eventos deste espaço, e o que cada um entrega ao `cb` de `ao`. */
     interface Eventos {
@@ -534,7 +534,7 @@ declare namespace vssh {
    */
   namespace segredos {
     /** Os nomes guardados para este app, em `names`. Só os nomes: o cofre não devolve valor. */
-    function listar(): Promise<unknown>;
+    function listar(): Promise<{ names: string[] } | null>;
     /**
      * Pede à pessoa uma credencial pelo nome (maiúsculas, dígitos e sublinhado, até 64 caracteres).
      * O shell mostra um campo de senha com a `descricao`, grava no servidor e responde
@@ -542,12 +542,12 @@ declare namespace vssh {
      * fixado no start, e `requerReinicio` é o app saber que precisa reiniciar para enxergar o
      * segredo. Cancelar responde `{ names: null, cancelado: true }`.
      */
-    function pedir(nome: string, titulo?: string, descricao?: string): Promise<unknown>;
+    function pedir(nome: string, titulo?: string, descricao?: string): Promise<{ names: string[] | null, cancelado?: true, requerReinicio?: true } | null>;
     /**
      * Apaga uma credencial pelo nome. A resposta é `{ names, requerReinicio: true }`, com a lista
      * que sobrou.
      */
-    function apagar(nome: string): Promise<unknown>;
+    function apagar(nome: string): Promise<{ names: string[], requerReinicio: true } | null>;
 
     /** Este espaço não declara eventos: `ao` não aceita nome nenhum. */
     interface Eventos {}
@@ -566,12 +566,12 @@ declare namespace vssh {
      * mais recentes às mais antigas. Cada uma traz `id`, `titulo`, `papel` (`dona`, `editar`,
      * `comentar` ou `ver`), `criadaEm` e `atualizadaEm`.
      */
-    function listar(): Promise<unknown>;
+    function listar(): Promise<{ salas: { id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }[] }>;
     /**
      * Cria uma sala deste app, com a pessoa como dona, e responde a sala. Sem `titulo`, ela se
      * chama "Sem título".
      */
-    function criar(titulo?: string): Promise<unknown>;
+    function criar(titulo?: string): Promise<{ id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }>;
     /**
      * A sala e quem está nela, em `{ sala, pessoas, grupos, canais, papeis, autoria, historico }`:
      * as pessoas com `usuario`, `nome`, `login`, `iniciais` e `papel`, a dona primeiro, e os grupos
@@ -580,38 +580,38 @@ declare namespace vssh {
      * a do portal. A sala de outro app, ou uma em que a pessoa não está, responde o erro de sala
      * não encontrada.
      */
-    function ler(id: string): Promise<unknown>;
+    function ler(id: string): Promise<{ sala: { id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }, pessoas: { usuario: string, nome: string, login: string, iniciais: string, papel: string }[], grupos: { grupo: string, papel: string }[], canais: string[], papeis: { id: string, rotulo: { pt: string, en?: string, es?: string }, escreve: string[] }[], autoria: string[], historico: string[] }>;
     /** Troca o título da sala e responde a sala. Só a dona renomeia. */
-    function renomear(id: string, titulo: string): Promise<unknown>;
+    function renomear(id: string, titulo: string): Promise<{ id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }>;
     /**
      * Apaga a sala, o documento e os anexos. Só a dona apaga, e quem estava conectado recebe o
      * fechamento 4410.
      */
-    function apagar(id: string): Promise<unknown>;
+    function apagar(id: string): Promise<{ apagada: true }>;
     /**
      * Dá a uma pessoa (o `usuario` de `vssh.pessoas.buscar`) um papel na sala (um dos `papeis` que
      * `ler` responde), ou muda o papel dela, e responde a pessoa. Quem não estava na sala recebe o
      * convite no sino. Só a dona dá acesso.
      */
-    function darAcesso(id: string, usuario: string, papel: string): Promise<unknown>;
+    function darAcesso(id: string, usuario: string, papel: string): Promise<{ usuario: string, nome: string, login: string, iniciais: string, papel: string }>;
     /**
      * Tira uma pessoa da sala, e as conexões dela fecham com 4403, a não ser que ela continue num
      * grupo da sala. A dona tira qualquer pessoa, e cada pessoa tira a si mesma (o `usuario` de
      * `vssh.pessoas.eu`). Responde `{ tirado: true }`.
      */
-    function tirarAcesso(id: string, usuario: string): Promise<unknown>;
+    function tirarAcesso(id: string, usuario: string): Promise<{ tirado: true }>;
     /**
      * Dá a um grupo do OIDC um papel na sala: quem está no grupo entra com ele, e quem tem outro
      * caminho até a sala fica com o papel mais forte. Só a dona, e só com um grupo de que ela faz
      * parte. Quem está no grupo recebe o convite. Responde `{ grupo, papel, pessoas }`, com quantas
      * pessoas o grupo tem.
      */
-    function darAcessoAoGrupo(id: string, grupo: string, papel: string): Promise<unknown>;
+    function darAcessoAoGrupo(id: string, grupo: string, papel: string): Promise<{ grupo: string, papel: string, pessoas: number }>;
     /**
      * Tira o grupo da sala; quem ficou sem caminho até ela sai com 4403. Só a dona. Responde
      * `{ tirado: true }`.
      */
-    function tirarAcessoDoGrupo(id: string, grupo: string): Promise<unknown>;
+    function tirarAcessoDoGrupo(id: string, grupo: string): Promise<{ tirado: true }>;
     /**
      * Avisa de 1 a 20 pessoas da sala de uma menção, de uma resposta ou de um comentário atribuído
      * a elas (`atribuicao`). `ancora` é o id do comentário (letras, dígitos, `_` e `-`, até 64), e
@@ -619,7 +619,7 @@ declare namespace vssh {
      * não avisa a mesma pessoa duas vezes. Só quem escreve comentários na sala avisa, e só quem
      * está nela recebe. Responde `{ avisados }`.
      */
-    function avisar(id: string, tipo: 'mencao' | 'resposta' | 'atribuicao', para: string[], ancora: string): Promise<unknown>;
+    function avisar(id: string, tipo: 'mencao' | 'resposta' | 'atribuicao', para: string[], ancora: string): Promise<{ avisados: number }>;
     /**
      * Quem escreveu cada chave dos mapas de topo de um canal que o manifesto põe em
      * `recursos.salas.autoria`, da escrita mais nova para a mais antiga:
@@ -628,7 +628,7 @@ declare namespace vssh {
      * `completa: false` diz que há mais antigas. Um canal sem autoria responde o erro
      * `sem_autoria`.
      */
-    function autoria(id: string, canal: string): Promise<unknown>;
+    function autoria(id: string, canal: string): Promise<{ canal: string, escritas: { raiz: string, chave: string, em: string, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[], completa: boolean }>;
     /**
      * De quem é cada `clientID` do Yjs que escreveu num canal que guarda histórico
      * (`recursos.salas.historico`, ou o `documento` da tabela do portal):
@@ -640,7 +640,7 @@ declare namespace vssh {
      * guarda o texto apagado: com os dois, o app desenha uma versão antiga com o nome de quem
      * inseriu e de quem apagou cada trecho. Um canal sem histórico responde o erro `sem_historico`.
      */
-    function historico(id: string, canal: string): Promise<unknown>;
+    function historico(id: string, canal: string): Promise<{ canal: string, clientes: { cliente: number, forte: boolean, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[], exclusoes: { ds: string, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[], reenvios: { cliente: number, de: number, ate: number, em: string, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[] }>;
     /**
      * O bilhete que abre o WebSocket da sala por 60 s:
      * `{ bilhete, validoAte, usuario, papel, caminho, canais, escreve, anexos }`, com `escreve` os
@@ -649,7 +649,7 @@ declare namespace vssh {
      * a resposta é `{ bilhete: null }`. `vssh.salas.entrar` pede um bilhete novo a cada conexão; um
      * app com provedor próprio do y-websocket o usa direto.
      */
-    function bilhete(id: string): Promise<unknown>;
+    function bilhete(id: string): Promise<{ bilhete: string, validoAte: string, usuario: string, papel: string, caminho: string, canais: string[], escreve: string[], anexos: boolean } | { bilhete: null }>;
 
     /** Os eventos deste espaço, e o que cada um entrega ao `cb` de `ao`. */
     interface Eventos {
@@ -679,7 +679,7 @@ declare namespace vssh {
      * declara em `requires` nem em `usa` responde erro. Para `mcp/v1`, `apps` traz os que têm
      * ferramentas para um agente, com a descrição delas em `rotulo`.
      */
-    function listar(capacidade: string): Promise<unknown>;
+    function listar(capacidade: string): Promise<{ apps: { id: string, nome: string, icone: string | null, rotulo: string | null }[] }>;
     /**
      * Faz um pedido HTTP ao app que oferece `capacidade` (`nome/vN`), em `caminho`, relativo ao
      * prefixo que ele declarou, com a consulta junto (`buscar?q=silva`). Na primeira vez que este
@@ -695,7 +695,7 @@ declare namespace vssh {
      * declara `mcp/v1` em `usa`, a pessoa responde uma vez por app, e o `ferramentas_de` da
      * resposta traz os que ela permitiu.
      */
-    function pedir(capacidade: string, caminho: string, opcoes?: { metodo?: string; corpo?: unknown; tipo?: string; app?: string; ferramentasDe?: string[] }): Promise<unknown>;
+    function pedir(capacidade: string, caminho: string, opcoes?: { metodo?: string, corpo?: unknown, tipo?: string, app?: string, ferramentasDe?: string[] }): Promise<{ status: number, tipo: string, corpo: any }>;
     /**
      * O endereço de uma página do app que oferece `capacidade`, em `caminho` sob o prefixo dele,
      * para este app mostrar como painel num `<iframe>` dentro da própria janela. Responde
@@ -706,7 +706,7 @@ declare namespace vssh {
      * painel fica fora do ambiente: o SDK dela não fala com o shell, `vssh.painel` traz a origem de
      * quem a mostra, e ela conversa com esse app por `postMessage`, no contrato da capacidade.
      */
-    function quadro(capacidade: string, caminho: string, opcoes?: { app?: string }): Promise<unknown>;
+    function quadro(capacidade: string, caminho: string, opcoes?: { app?: string }): Promise<{ url: string, origem: string }>;
 
     /** Este espaço não declara eventos: `ao` não aceita nome nenhum. */
     interface Eventos {}
@@ -723,13 +723,13 @@ declare namespace vssh {
      * A pessoa que usa o app: `{ usuario, nome, login, iniciais, grupos }`, com os grupos do OIDC
      * que o último login dela trouxe.
      */
-    function eu(): Promise<unknown>;
+    function eu(): Promise<{ usuario: string, nome: string, login: string, iniciais: string, grupos: string[] }>;
     /**
      * Até 20 pessoas cujo nome ou login contém cada palavra de `texto`, sem olhar acento, em
      * `pessoas`, e os grupos da própria pessoa que casam com `texto`, em `grupos`, cada um
      * `{ grupo, pessoas }`.
      */
-    function buscar(texto: string): Promise<unknown>;
+    function buscar(texto: string): Promise<{ pessoas: { usuario: string, nome: string, login: string, iniciais: string }[], grupos: { grupo: string, pessoas: number }[] }>;
     /**
      * A pessoa dona de cada uma de até 200 `contas` do sistema no servidor do app, pela conta com
      * que o ambiente entra nele, em `pessoas`, cada uma
@@ -737,7 +737,7 @@ declare namespace vssh {
      * Serve ao app que dá acesso a quem está num grupo do sistema: num servidor com nomes próprios,
      * o `login` não é a conta.
      */
-    function daConta(contas: string[]): Promise<unknown>;
+    function daConta(contas: string[]): Promise<{ pessoas: { usuario: string, nome: string, login: string, iniciais: string, conta: string }[] }>;
 
     /** Este espaço não declara eventos: `ao` não aceita nome nenhum. */
     interface Eventos {}
@@ -754,19 +754,19 @@ declare namespace vssh {
      * Se a seção deste app aparece em Configurações, em `ligada`, e se ela é opcional, em
      * `opcional`. Um app sem `settingsOptIn` lê `ligada: true` sempre.
      */
-    function ligada(): Promise<unknown>;
+    function ligada(): Promise<{ ligada: boolean, opcional: boolean }>;
     /**
      * Liga (`true`) ou desliga (`false`) a seção deste app em Configurações, e responde o mesmo que
      * `ligada`. Só faz efeito num app com `settingsOptIn`; nos outros a seção existe sempre, e a
      * resposta diz isso.
      */
-    function ligar(ligado: boolean): Promise<unknown>;
+    function ligar(ligado: boolean): Promise<{ ligada: boolean, opcional: boolean }>;
     /**
      * Abre Configurações na seção deste app. Com a seção desligada, ou antes de ela ter sido
      * carregada, abre Configurações no índice; a resposta traz em `secao` o id da seção aberta, ou
      * `null`.
      */
-    function abrir(): Promise<unknown>;
+    function abrir(): Promise<{ secao: string | null }>;
 
     /** Este espaço não declara eventos: `ao` não aceita nome nenhum. */
     interface Eventos {}
@@ -820,7 +820,7 @@ declare namespace vssh {
      * escolhe a impressora e confirma é a pessoa, com o `nome` do arquivo na tela (o do caminho,
      * por padrão). A resposta é `true` assim que a tela abre, sem esperar a impressão.
      */
-    function imprimir(caminho: string, nome?: string): Promise<unknown>;
+    function imprimir(caminho: string, nome?: string): Promise<boolean>;
 
     /** Este espaço não declara eventos: `ao` não aceita nome nenhum. */
     interface Eventos {}
@@ -839,12 +839,12 @@ declare namespace vssh {
      * tópico de entrada), ou num tópico do ambiente com `ambiente/<id>`. A resposta é `true` quando
      * a Ajuda abre no tópico, e `false` quando o tópico não existe.
      */
-    function abrir(topico?: string): Promise<unknown>;
+    function abrir(topico?: string): Promise<boolean>;
     /**
      * O SDK chama este verbo sozinho: o retângulo, no quadro, do controle que o evento `mostrar`
      * pediu, de novo a cada rolagem, e `null` quando ele some.
      */
-    function achou(pedido: number, retangulo?: { x: number; y: number; w: number; h: number } | null): void;
+    function achou(pedido: number, retangulo?: { x: number, y: number, w: number, h: number } | null): void;
     /**
      * O SDK chama este verbo sozinho quando a pessoa faz no controle o gesto que o evento `gesto`
      * pediu, e o Passo a passo segue para o passo seguinte. Ele também responde assim ao evento
@@ -861,7 +861,7 @@ declare namespace vssh {
      * nome que ela lê, o `data-ajuda` do primeiro ancestral que o tem, e o retângulo. O clique não
      * chega ao app.
      */
-    function isto(nome: string, ajuda?: string | null, retangulo?: { x: number; y: number; w: number; h: number }): void;
+    function isto(nome: string, ajuda?: string | null, retangulo?: { x: number, y: number, w: number, h: number }): void;
     /**
      * O SDK chama este verbo sozinho quando a pessoa aperta F1 dentro do quadro, e o shell abre a
      * Ajuda da janela, como o F1 dele faz. Com `isto`, que vem do Shift+F1, o shell liga o modo "O
@@ -877,17 +877,17 @@ declare namespace vssh {
        * `[data-ajuda="transcrever"]`) ou pelo nome que a pessoa lê. Com `alvo` nulo, o pedido
        * acaba. O SDK atende sozinho.
        */
-      mostrar: { pedido: number; alvo: { seletor?: string; nome?: string } | null };
+      mostrar: { pedido: number; alvo: { seletor?: string, nome?: string } | null };
       /**
        * O shell pede o aviso do gesto de um passo no controle. Com `tipo` nulo, o pedido acaba. O
        * SDK atende sozinho.
        */
-      gesto: { pedido: number; alvo: { seletor?: string; nome?: string } | null; tipo: 'click' | 'dblclick' | 'contextmenu' | 'keydown' | null; tecla?: string };
+      gesto: { pedido: number; alvo: { seletor?: string, nome?: string } | null; tipo: 'click' | 'dblclick' | 'contextmenu' | 'keydown' | null; tecla?: string };
       /**
        * O "Fazer por mim" de um passo pede ao quadro o gesto no controle: o clique (o direito, o
        * duplo) ou o texto num campo. O SDK atende sozinho e responde com `feito`.
        */
-      fazer: { pedido: number; alvo: { seletor?: string; nome?: string }; verbo: 'clicar' | 'digitar'; botao?: 'direito' | 'duplo'; texto?: string };
+      fazer: { pedido: number; alvo: { seletor?: string, nome?: string }; verbo: 'clicar' | 'digitar'; botao?: 'direito' | 'duplo'; texto?: string };
       /** O modo "O que é isto?" ligou ou desligou. O SDK atende sozinho. */
       modo: { ligado: boolean };
     }
@@ -910,7 +910,7 @@ declare namespace vssh {
      * ocupar neste aparelho. Antes da primeira medida, as classes e os elos saem `nao-medido`, e o
      * evento `mudou` avisa quando a medida chega.
      */
-    function perfil(): Promise<unknown>;
+    function perfil(): Promise<{ versao: 1, classes: Record<'ambiente' | 'desenhar' | 'ler' | 'video', 'acima' | 'referencia' | 'abaixo' | 'fora' | 'nao-medido'>, elos: Record<'cpu' | 'layout' | 'canvas2d' | 'webgl2', { valor?: number, estado: 'medido' | 'nao-medido' }> & { placa: { familia?: string, software?: boolean, estado: 'medido' | 'nao-medido' } }, memoriaParaOApp: number }>;
 
     /** Os eventos deste espaço, e o que cada um entrega ao `cb` de `ao`. */
     interface Eventos {
@@ -939,7 +939,7 @@ declare namespace vssh {
      * nomes de letras, números e `_`, oito níveis no máximo e o corpo inteiro abaixo de 96 KB; o
      * portal a guarda sem quem mandou.
      */
-    function mandarMedida(medida: Record<string, unknown>): Promise<unknown>;
+    function mandarMedida(medida: Record<string, unknown>): Promise<{ mandado: boolean }>;
     /**
      * Registra uma vez de uma medida que o manifesto declara em `desempenho.medidas`: o tempo em
      * ms, ou a fração de 0 a 1 numa medida de unidade `razao`. O shell junta as vezes com o campo
@@ -977,7 +977,7 @@ declare namespace vssh {
      * `não consegui consultar este servidor`), e `null` quando é sim. A janela e o backend leem o
      * mesmo registro, e o gerenciador de tarefas mostra a mesma frase.
      */
-    function estado(): Promise<unknown>;
+    function estado(): Promise<{ concedida: boolean, dispositivos: { fabricante: string, driver: string | null, virtual: boolean, video: string | null, renderNode: string | null }[], motivo: string | null }>;
 
     /** Este espaço não declara eventos: `ao` não aceita nome nenhum. */
     interface Eventos {}
@@ -1060,7 +1060,7 @@ declare namespace vssh {
      * `preventDefault()` antes: o auxiliar decide se cancela o evento, e só o deixa passar no
      * cliente de desktop, que entrega a palavra errada ao shell. Responde como `menuDeContexto`.
      */
-    function menuDoEvento(evento: MouseEvent, itens: object[]): Promise<unknown>;
+    function menuDoEvento(evento: MouseEvent, itens: object[]): Promise<string | null>;
   }
 
   namespace desempenho {

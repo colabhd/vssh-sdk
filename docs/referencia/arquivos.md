@@ -47,6 +47,7 @@ Ler e escrever com o consentimento do usuário, escolher, vigiar, abrir, abrir c
 As entradas de uma pasta concedida: `{ path, items }`, com nome, tipo e tamanho de cada item.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ path: string, items: { name: string, type: 'file' | 'directory', size: number, mtime: number, link?: true, broken?: true }[] }`.
 Um 404 do servidor é resposta, e não falha: é o verbo com que um app sonda antes de criar.
 Consentimento: o shell confere `caminho` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
@@ -64,6 +65,7 @@ O que um caminho é: tamanho, data de modificação, `isFile`, `isDirectory` e o
 que não existe responde 404, e o app que sonda antes de criar lê isso como resposta.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ path: string, size: number, mtime: number, isFile: boolean, isDirectory: boolean, mime: string | null, realpath: string, writable: boolean }`.
 Um 404 do servidor é resposta, e não falha: é o verbo com que um app sonda antes de criar.
 Consentimento: o shell confere `caminho` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
@@ -80,6 +82,7 @@ No fio: `type: "fs", op: "stat"`.
 O conteúdo de um arquivo, como texto.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `string`.
 Um 404 do servidor é resposta, e não falha: é o verbo com que um app sonda antes de criar.
 Consentimento: o shell confere `caminho` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
@@ -97,6 +100,7 @@ O conteúdo de um arquivo, em bytes. No fio ele viaja em base64, porque um `Arra
 atravessa o `postMessage` entre os dois documentos sem cópia; o SDK o devolve como `Uint8Array`.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `transferencia`, a resposta leva o tempo de mover o arquivo inteiro).
+Resposta: `Uint8Array`.
 Um 404 do servidor é resposta, e não falha: é o verbo com que um app sonda antes de criar.
 Consentimento: o shell confere `caminho` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
@@ -113,6 +117,7 @@ No fio: `type: "fs", op: "readBytes"`.
 Grava texto num arquivo, criando ou substituindo.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ ok: true }`.
 Consentimento: o shell confere `caminho` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
 No fio: `type: "fs", op: "write"`.
@@ -131,6 +136,7 @@ Grava bytes num arquivo, criando ou substituindo. É a rota de um binário: um P
 base64 para o fio; uma string já é base64 e passa como veio.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `transferencia`, a resposta leva o tempo de mover o arquivo inteiro).
+Resposta: `{ ok: true }`.
 Consentimento: o shell confere `caminho` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
 No fio: `type: "fs", op: "writeBytes"`.
@@ -147,6 +153,7 @@ No fio: `type: "fs", op: "writeBytes"`.
 Cria uma pasta.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ ok: true }`.
 Consentimento: o shell confere `caminho` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
 No fio: `type: "fs", op: "mkdir"`.
@@ -163,6 +170,7 @@ Apaga de vez um arquivo ou uma pasta com o conteúdo dela. A lixeira fica de for
 caminho com desfazer usa o gerenciador de arquivos.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ ok: true }`.
 Consentimento: o shell confere `caminho` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
 No fio: `type: "fs", op: "delete"`.
@@ -179,6 +187,7 @@ Se um caminho existe: `{ exists }`. Só o 404 do servidor vira `false`; permiss�
 fora lançam, porque "não pude perguntar" e "não existe" pedem do app ações opostas.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ exists: boolean }`.
 Consentimento: o shell confere `caminho` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
 No fio: `type: "fs", op: "exists"`.
@@ -196,6 +205,7 @@ que já existe falha; `overwrite` substitui, e precisa ser dito, porque perder u
 não tem desfazer.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ ok: true }`.
 Consentimento: o shell confere `origem` e `destino` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
 No fio: `type: "fs", op: "rename"`.
@@ -214,6 +224,7 @@ Copia. Origem e destino precisam estar concedidos, e um destino que já existe s
 `renomear`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ ok: true }`.
 Consentimento: o shell confere `origem` e `destino` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
 No fio: `type: "fs", op: "copy"`.
@@ -235,6 +246,7 @@ depois pelo evento `arquivoMudou`, com o `vigia` que o app escolheu e a pasta qu
 vigia até 16 pastas, e as assinaturas morrem com ela.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ ok: true, watchId: string }`.
 Consentimento: o shell confere `caminho` contra o que o usuário concedeu a este app.
 Num hiperlink: vale.
 No fio: `type: "fs", op: "watch"`.
@@ -252,6 +264,7 @@ Encerra uma assinatura de `vigiar`. A janela vigia até 16 pastas, e encerrar a 
 é o que mantém as outras cabendo.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ ok: true }`.
 Num hiperlink: vale.
 No fio: `type: "fs", op: "unwatch"`.
 
@@ -269,6 +282,7 @@ Escolher é consentir: o caminho passa a estar concedido a este app, e a concess
 e à sessão.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `humano`, a resposta depende de uma pessoa).
+Resposta: `string | null`.
 Num hiperlink: vale.
 No fio: `type: "pick", variant: "open"`.
 
@@ -288,6 +302,7 @@ Shift com o clique), e a resposta é a lista dos caminhos escolhidos, ou `null` 
 caminho passa a estar concedido a este app. É o seletor de quem anexa vários arquivos de uma vez.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `humano`, a resposta depende de uma pessoa).
+Resposta: `string[] | null`.
 Num hiperlink: vale.
 No fio: `type: "pick", variant: "openMany"`.
 
@@ -305,6 +320,7 @@ Abre o seletor de "salvar como", com `nome` sugerido, e responde com o caminho o
 `null` se o usuário cancelou. O caminho escolhido fica concedido a este app.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `humano`, a resposta depende de uma pessoa).
+Resposta: `string | null`.
 Num hiperlink: vale.
 No fio: `type: "pick", variant: "save"`.
 
@@ -324,6 +340,7 @@ inteira fica concedida a este app, e é assim que um app trabalha numa árvore s
 arquivo.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `humano`, a resposta depende de uma pessoa).
+Resposta: `string | null`.
 Num hiperlink: vale.
 No fio: `type: "pick", variant: "directory"`.
 
@@ -344,6 +361,7 @@ ela desligou os recentes em Configurações, e um arquivo que não existe mais n
 é um caminho: `permissoes(caminho)` diz se o app ainda o abre sem seletor.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ itens: { caminho: string, nome: string, tamanho: number, modificado: number, em: number, acao: 'aberto' | 'salvo' }[] }`.
 Num hiperlink: vale.
 No fio: `type: "recentes"`.
 
@@ -362,6 +380,7 @@ sozinhos. Responde `{ registrado }`, que é `false` quando a pessoa desligou os 
 de rede e num caminho com trecho escondido.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ registrado: boolean }`.
 Num hiperlink: vale.
 No fio: `type: "recentes-lembrar"`.
 
@@ -379,6 +398,7 @@ Tira arquivos dos recentes deste app: os de `caminhos`, ou todos quando a lista 
 recentes deles.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ esquecidos: number }`.
 Num hiperlink: vale.
 No fio: `type: "recentes-esquecer"`.
 
@@ -395,6 +415,7 @@ ele, com que o app refaz um handle sem abrir seletor. Quem decide é o shell; o 
 mantém serve só ao que precisa responder sem esperar.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `boolean | string[] | null`.
 Num hiperlink: vale.
 No fio: `type: "grants"`.
 
@@ -411,6 +432,7 @@ O que está na área de transferência de arquivos do ambiente: `{ action, paths
 `navigator.clipboard`, direto no app.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ action: 'copy' | 'cut', paths: string[] } | null`.
 Num hiperlink: recusado. A área de transferência de arquivos tem os caminhos que a pessoa copiou, sem passar pelo seletor.
 No fio: `type: "clipboard", op: "files"`.
 
@@ -426,6 +448,7 @@ na próxima colagem a partir de uma mensagem de iframe, e fica com o gerenciador
 que faz.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `number | false`.
 Num hiperlink: vale só para o que o seletor de arquivos concedeu (`caminhos`).
 No fio: `type: "clipboard", op: "setFiles"`.
 
@@ -473,6 +496,7 @@ gerenciador, e abre no escolhido. Responde com o nome do aplicativo, ou `null` s
 cancelou. Sem X11 a lista tem só vssh-apps.
 
 Responde: uma promessa, com prazo de 10 min (ritmo `humano`, a resposta depende de uma pessoa).
+Resposta: `string | null`.
 Num hiperlink: vale só para o que o seletor de arquivos concedeu (`caminho`).
 No fio: `type: "open-with"`.
 
@@ -490,6 +514,7 @@ lê. Só `http` e `https`. Um link cujo host outro app declarou em `opens.urls` 
 `destino: 'navegador'` pede o navegador mesmo assim.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `null`.
 Num hiperlink: vale.
 No fio: `type: "open-url"`.
 
@@ -572,7 +597,7 @@ voltou para o app. Sem o evento, o app só descobriria perguntando em laço.
 
 | campo | tipo | opcional | no fio |
 |---|---|---|---|
-| `conteudo` | `{ action, paths } \| null` | não | `clipboard` |
+| `conteudo` | `{ action: 'copy' \| 'cut', paths: string[] } \| null` | não | `clipboard` |
 
 Num hiperlink: não chega. A área de transferência de arquivos tem os caminhos que a pessoa copiou, sem passar pelo seletor.
 No fio: `type: "clipboard-change"`.

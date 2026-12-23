@@ -28,6 +28,7 @@ origem do shell, e é dela que ele passa a conferir as mensagens. Traz também o
 do ambiente.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ origem: string, tokens: Record<string, string>, idioma: 'pt-BR' | 'en' | 'es' }`.
 Num hiperlink: vale.
 No fio: `type: "vssh-ola"`.
 
@@ -45,6 +46,7 @@ aplicação da plataforma no Authentik. Só a janela de um hiperlink recebe o bi
 na estação, como a pessoa.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ bilhete: string, expira: string }`.
 Num hiperlink: vale.
 No fio: `type: "identity"`.
 
@@ -60,6 +62,7 @@ que a aba baixou e que um relato de erro cita; ele não se compara) e a lista de
 desta tabela. Com a lista, o app decide sozinho se o shell em que caiu tem o que ele precisa.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ host: 'navegador' | 'cliente-de-desktop' | 'chromeos' | 'none', shellVersion: string | null, verbos: string[], eventos: string[] }`.
 Num hiperlink: vale.
 No fio: `type: "capabilities"`.
 
@@ -73,6 +76,7 @@ O idioma ativo do ambiente (`pt-BR`, `en` ou `es`). Também chega no aperto de m
 evento `idioma` quando a pessoa troca nas Configurações.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ idioma: 'pt-BR' | 'en' | 'es' }`.
 Num hiperlink: vale.
 No fio: `type: "language"`.
 

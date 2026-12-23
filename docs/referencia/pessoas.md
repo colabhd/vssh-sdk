@@ -23,6 +23,7 @@ A pessoa que usa o app: `{ usuario, nome, login, iniciais, grupos }`, com os gru
 último login dela trouxe.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ usuario: string, nome: string, login: string, iniciais: string, grupos: string[] }`.
 Num hiperlink: vale.
 No fio: `type: "pessoas", op: "me"`.
 
@@ -36,6 +37,7 @@ Até 20 pessoas cujo nome ou login contém cada palavra de `texto`, sem olhar ac
 os grupos da própria pessoa que casam com `texto`, em `grupos`, cada um `{ grupo, pessoas }`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ pessoas: { usuario: string, nome: string, login: string, iniciais: string }[], grupos: { grupo: string, pessoas: number }[] }`.
 Num hiperlink: vale.
 No fio: `type: "pessoas", op: "search"`.
 
@@ -53,6 +55,7 @@ que nenhuma pessoa tem fica de fora. Serve ao app que dá acesso a quem está nu
 num servidor com nomes próprios, o `login` não é a conta.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ pessoas: { usuario: string, nome: string, login: string, iniciais: string, conta: string }[] }`.
 Num hiperlink: vale.
 No fio: `type: "pessoas", op: "accounts"`.
 

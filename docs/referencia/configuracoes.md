@@ -23,6 +23,7 @@ Se a seção deste app aparece em Configurações, em `ligada`, e se ela é opci
 app sem `settingsOptIn` lê `ligada: true` sempre.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ ligada: boolean, opcional: boolean }`.
 Num hiperlink: recusado. A seção de um app em Configurações roda o script dele na origem do shell.
 No fio: `type: "settings-section", op: "get"`.
 
@@ -37,6 +38,7 @@ Liga (`true`) ou desliga (`false`) a seção deste app em Configurações, e res
 diz isso.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ ligada: boolean, opcional: boolean }`.
 Num hiperlink: recusado. A seção de um app em Configurações roda o script dele na origem do shell.
 No fio: `type: "settings-section", op: "set"`.
 
@@ -52,6 +54,7 @@ Abre Configurações na seção deste app. Com a seção desligada, ou antes de 
 abre Configurações no índice; a resposta traz em `secao` o id da seção aberta, ou `null`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ secao: string | null }`.
 Num hiperlink: recusado. A seção de um app em Configurações roda o script dele na origem do shell.
 No fio: `type: "settings-section", op: "open"`.
 

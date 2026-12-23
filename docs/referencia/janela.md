@@ -35,6 +35,7 @@ janela nova leva o título e o ícone do app. O shell recusa uma rota que sai do
 caminho absoluto, um `..`) e responde `false`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `boolean`.
 Num hiperlink: vale.
 No fio: `type: "window", op: "open"`.
 
@@ -116,6 +117,7 @@ Como a janela está agora: `maximizada`, e `encaixe` com a zona da tela que ela 
 restaurar no lugar do de maximizar; as mudanças seguintes chegam pelo evento `estado`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ maximizada: boolean, encaixe: string | null }`.
 Num hiperlink: vale.
 No fio: `type: "window", op: "state"`.
 

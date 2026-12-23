@@ -35,6 +35,7 @@ recentes às mais antigas. Cada uma traz `id`, `titulo`, `papel` (`dona`, `edita
 `ver`), `criadaEm` e `atualizadaEm`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ salas: { id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }[] }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "list"`.
 
@@ -48,6 +49,7 @@ Cria uma sala deste app, com a pessoa como dona, e responde a sala. Sem `titulo`
 título".
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "create"`.
 
@@ -67,6 +69,7 @@ portal. A sala de outro app, ou uma em que a pessoa não está, responde o erro 
 encontrada.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ sala: { id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }, pessoas: { usuario: string, nome: string, login: string, iniciais: string, papel: string }[], grupos: { grupo: string, papel: string }[], canais: string[], papeis: { id: string, rotulo: { pt: string, en?: string, es?: string }, escreve: string[] }[], autoria: string[], historico: string[] }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "get"`.
 
@@ -81,6 +84,7 @@ No fio: `type: "salas", op: "get"`.
 Troca o título da sala e responde a sala. Só a dona renomeia.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "rename"`.
 
@@ -97,6 +101,7 @@ Apaga a sala, o documento e os anexos. Só a dona apaga, e quem estava conectado
 4410.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ apagada: true }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "delete"`.
 
@@ -113,6 +118,7 @@ responde), ou muda o papel dela, e responde a pessoa. Quem não estava na sala r
 sino. Só a dona dá acesso.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ usuario: string, nome: string, login: string, iniciais: string, papel: string }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "share"`.
 
@@ -131,6 +137,7 @@ sala. A dona tira qualquer pessoa, e cada pessoa tira a si mesma (o `usuario` de
 Responde `{ tirado: true }`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ tirado: true }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "unshare"`.
 
@@ -148,6 +155,7 @@ até a sala fica com o papel mais forte. Só a dona, e só com um grupo de que e
 no grupo recebe o convite. Responde `{ grupo, papel, pessoas }`, com quantas pessoas o grupo tem.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ grupo: string, papel: string, pessoas: number }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "share-group"`.
 
@@ -165,6 +173,7 @@ Tira o grupo da sala; quem ficou sem caminho até ela sai com 4403. Só a dona. 
 `{ tirado: true }`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ tirado: true }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "unshare-group"`.
 
@@ -184,6 +193,7 @@ pessoa duas vezes. Só quem escreve comentários na sala avisa, e só quem está
 `{ avisados }`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ avisados: number }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "notify"`.
 
@@ -205,6 +215,7 @@ apagada e responde até 1000 escritas; `completa: false` diz que há mais antiga
 autoria responde o erro `sem_autoria`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ canal: string, escritas: { raiz: string, chave: string, em: string, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[], completa: boolean }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "authorship"`.
 
@@ -228,6 +239,7 @@ dois, o app desenha uma versão antiga com o nome de quem inseriu e de quem apag
 canal sem histórico responde o erro `sem_historico`.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ canal: string, clientes: { cliente: number, forte: boolean, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[], exclusoes: { ds: string, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[], reenvios: { cliente: number, de: number, ate: number, em: string, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[] }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "history"`.
 
@@ -248,6 +260,7 @@ app. Sem acesso à sala (ela foi apagada, a pessoa saiu dela, ou é de outro app
 próprio do y-websocket o usa direto.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
+Resposta: `{ bilhete: string, validoAte: string, usuario: string, papel: string, caminho: string, canais: string[], escreve: string[], anexos: boolean } | { bilhete: null }`.
 Num hiperlink: recusado. O provedor das salas abre o WebSocket na origem do portal, e um hiperlink tem backend próprio.
 No fio: `type: "salas", op: "ticket"`.
 

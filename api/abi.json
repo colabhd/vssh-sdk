@@ -12,6 +12,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ origem: string, tokens: Record<string, string>, idioma: 'pt-BR' | 'en' | 'es' }",
           "ritmo": "rapido",
           "descricao": "O aperto de mão com que o SDK confirma que está numa janela do ambiente, antes de assumir os links, o `window.open` e o menu de contexto da página. O SDK o manda sozinho ao carregar; a resposta vem da origem do shell, e é dela que ele passa a conferir as mensagens. Traz também os tokens de destaque do ambiente."
         },
@@ -21,6 +22,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ bilhete: string, expira: string }",
           "ritmo": "rapido",
           "descricao": "O bilhete com que uma plataforma aberta como hiperlink reconhece a pessoa: `{ bilhete, expira }`, um JWT RS256 de 60 s que o portal assina para a origem da plataforma. O backend dela o confere pela chave em `/.well-known/jwks.json` do portal (`typ` `vssh-bilhete+jwt`, `aud` na origem dela, o `jti` guardado até o `exp`) e abre a sessão própria. Antes de emitir, o portal confere a política da aplicação da plataforma no Authentik. Só a janela de um hiperlink recebe o bilhete; um vssh-app roda na estação, como a pessoa."
         },
@@ -30,6 +32,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ host: 'navegador' | 'cliente-de-desktop' | 'chromeos' | 'none', shellVersion: string | null, verbos: string[], eventos: string[] }",
           "ritmo": "rapido",
           "descricao": "O ambiente em que o app está: o cliente que serve o shell (`host`: `navegador`, `cliente-de-desktop` ou `chromeos`; `none` fora do ambiente), o build do shell (`shellVersion`, um hash que identifica o que a aba baixou e que um relato de erro cita; ele não se compara) e a lista de verbos e eventos desta tabela. Com a lista, o app decide sozinho se o shell em que caiu tem o que ele precisa."
         },
@@ -39,6 +42,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ idioma: 'pt-BR' | 'en' | 'es' }",
           "ritmo": "rapido",
           "descricao": "O idioma ativo do ambiente (`pt-BR`, `en` ou `es`). Também chega no aperto de mão (`ola`) e pelo evento `idioma` quando a pessoa troca nas Configurações."
         },
@@ -219,6 +223,7 @@
             }
           ],
           "responde": true,
+          "resposta": "boolean",
           "ritmo": "rapido",
           "descricao": "Outra janela deste app, e a rota decide o que vai dentro dela: sem rota, uma cópia da mesma página; com rota (`?painel=notas`), um painel ou um segundo documento. O backend continua sendo um só, e a janela nova leva o título e o ícone do app. O shell recusa uma rota que sai do app (um esquema, um caminho absoluto, um `..`) e responde `false`."
         },
@@ -274,6 +279,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ maximizada: boolean, encaixe: string | null }",
           "ritmo": "rapido",
           "descricao": "Como a janela está agora: `maximizada`, e `encaixe` com a zona da tela que ela ocupa (`left`, `top-right`, ...) ou `null`. É para quem desenha a própria barra de título e mostra o botão de restaurar no lugar do de maximizar; as mudanças seguintes chegam pelo evento `estado`."
         },
@@ -486,6 +492,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ path: string, items: { name: string, type: 'file' | 'directory', size: number, mtime: number, link?: true, broken?: true }[] }",
           "ritmo": "rapido",
           "sonda": true,
           "caminhos": [
@@ -506,6 +513,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ path: string, size: number, mtime: number, isFile: boolean, isDirectory: boolean, mime: string | null, realpath: string, writable: boolean }",
           "ritmo": "rapido",
           "sonda": true,
           "caminhos": [
@@ -526,6 +534,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string",
           "ritmo": "rapido",
           "sonda": true,
           "caminhos": [
@@ -546,6 +555,7 @@
             }
           ],
           "responde": true,
+          "resposta": "Uint8Array",
           "ritmo": "transferencia",
           "sonda": true,
           "caminhos": [
@@ -571,6 +581,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ ok: true }",
           "ritmo": "rapido",
           "caminhos": [
             "path"
@@ -595,6 +606,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ ok: true }",
           "ritmo": "transferencia",
           "caminhos": [
             "path"
@@ -614,6 +626,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ ok: true }",
           "ritmo": "rapido",
           "caminhos": [
             "path"
@@ -633,6 +646,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ ok: true }",
           "ritmo": "rapido",
           "caminhos": [
             "path"
@@ -652,6 +666,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ exists: boolean }",
           "ritmo": "rapido",
           "caminhos": [
             "path"
@@ -682,6 +697,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ ok: true }",
           "ritmo": "rapido",
           "caminhos": [
             "from",
@@ -713,6 +729,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ ok: true }",
           "ritmo": "rapido",
           "caminhos": [
             "from",
@@ -738,6 +755,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ ok: true, watchId: string }",
           "ritmo": "rapido",
           "caminhos": [
             "path"
@@ -757,6 +775,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ ok: true }",
           "ritmo": "rapido",
           "caminhos": [],
           "descricao": "Encerra uma assinatura de `vigiar`. A janela vigia até 16 pastas, e encerrar a que deixou de servir é o que mantém as outras cabendo."
@@ -799,6 +818,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "humano",
           "descricao": "Abre o seletor de arquivo do sistema e responde com o caminho escolhido, ou `null` se o usuário cancelou. O `filtro` é uma lista de grupos no estilo do Qt: `Imagens (*.png *.jpg);;Tudo (*)`. Escolher é consentir: o caminho passa a estar concedido a este app, e a concessão sobrevive à janela e à sessão."
         },
@@ -834,6 +854,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string[] | null",
           "ritmo": "humano",
           "descricao": "O seletor de `escolherArquivo`, em que a pessoa marca um ou mais arquivos da mesma pasta (Ctrl e Shift com o clique), e a resposta é a lista dos caminhos escolhidos, ou `null` se ela cancelou. Cada caminho passa a estar concedido a este app. É o seletor de quem anexa vários arquivos de uma vez."
         },
@@ -875,6 +896,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "humano",
           "descricao": "Abre o seletor de \"salvar como\", com `nome` sugerido, e responde com o caminho onde gravar, ou `null` se o usuário cancelou. O caminho escolhido fica concedido a este app."
         },
@@ -904,6 +926,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "humano",
           "descricao": "Abre o seletor de pasta e responde com o caminho escolhido, ou `null` se o usuário cancelou. A pasta inteira fica concedida a este app, e é assim que um app trabalha numa árvore sem pedir arquivo a arquivo."
         },
@@ -920,6 +943,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ itens: { caminho: string, nome: string, tamanho: number, modificado: number, em: number, acao: 'aberto' | 'salvo' }[] }",
           "ritmo": "rapido",
           "descricao": "Os arquivos que a pessoa abriu ou salvou por último com este app, do mais novo ao mais antigo: `{ itens }`, cada um com `caminho`, `nome`, `tamanho`, `modificado` (em segundos), `em` (o instante do uso, em ms) e `acao` (`aberto` ou `salvo`). Entram o arquivo que ela escolheu num seletor deste app e o que o ambiente abriu nele. `limite` vai até 200, e o padrão é 20. A lista vem vazia quando ela desligou os recentes em Configurações, e um arquivo que não existe mais não aparece. Um recente é um caminho: `permissoes(caminho)` diz se o app ainda o abre sem seletor."
         },
@@ -941,6 +965,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ registrado: boolean }",
           "ritmo": "rapido",
           "descricao": "Põe um arquivo nos recentes deste app, ou o leva ao alto da lista: `acao` é `aberto` (o padrão) ou `salvo`. Serve ao arquivo que o app abre sem o seletor: um recente clicado na tela inicial dele, um arquivo solto na janela, o que a sessão restaurou. O seletor e o \"Abrir com\" do ambiente já anotam sozinhos. Responde `{ registrado }`, que é `false` quando a pessoa desligou os recentes, numa pasta de rede e num caminho com trecho escondido."
         },
@@ -957,6 +982,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ esquecidos: number }",
           "ritmo": "rapido",
           "descricao": "Tira arquivos dos recentes deste app: os de `caminhos`, ou todos quando a lista não vem. Responde `{ esquecidos }`. Os arquivos continuam no disco, e o que outro app ou o ambiente abriu continua nos recentes deles."
         },
@@ -973,6 +999,7 @@
             }
           ],
           "responde": true,
+          "resposta": "boolean | string[] | null",
           "ritmo": "rapido",
           "descricao": "Com `caminho`, se este app pode tocá-lo: `true` ou `false`. Sem, a lista dos caminhos concedidos a ele, com que o app refaz um handle sem abrir seletor. Quem decide é o shell; o espelho que o SDK mantém serve só ao que precisa responder sem esperar."
         },
@@ -984,6 +1011,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ action: 'copy' | 'cut', paths: string[] } | null",
           "ritmo": "rapido",
           "descricao": "O que está na área de transferência de arquivos do ambiente: `{ action, paths }`, ou `null`. É a área do gerenciador de arquivos, que nenhuma API do navegador alcança; texto e imagem vão por `navigator.clipboard`, direto no app."
         },
@@ -1005,6 +1033,7 @@
             }
           ],
           "responde": true,
+          "resposta": "number | false",
           "ritmo": "rapido",
           "descricao": "Põe caminhos na área de transferência de arquivos, como se o usuário os tivesse copiado no gerenciador, e responde com quantos entraram. Sempre copiar: recortar moveria um arquivo do usuário na próxima colagem a partir de uma mensagem de iframe, e fica com o gerenciador, onde a pessoa vê o que faz."
         },
@@ -1087,6 +1116,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "humano",
           "descricao": "Mostra ao usuário os aplicativos que abrem o arquivo, a mesma lista do menu de contexto do gerenciador, e abre no escolhido. Responde com o nome do aplicativo, ou `null` se o usuário cancelou. Sem X11 a lista tem só vssh-apps."
         },
@@ -1111,6 +1141,7 @@
             }
           ],
           "responde": true,
+          "resposta": "null",
           "ritmo": "rapido",
           "descricao": "Abre um link no navegador do ambiente, que resolve a rede a partir do servidor Linux: um `http://localhost:3000` chega ao loopback do servidor, e numa aba de fora chegaria à máquina de quem lê. Só `http` e `https`. Um link cujo host outro app declarou em `opens.urls` vai para esse app; `destino: 'navegador'` pede o navegador mesmo assim."
         },
@@ -1185,7 +1216,7 @@
             {
               "nome": "conteudo",
               "fio": "clipboard",
-              "tipo": "{ action, paths } | null"
+              "tipo": "{ action: 'copy' | 'cut', paths: string[] } | null"
             }
           ],
           "descricao": "A área de transferência de arquivos mudou, por qualquer janela: o usuário copiou no gerenciador e voltou para o app. Sem o evento, o app só descobriria perguntando em laço."
@@ -1276,6 +1307,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "rapido",
           "descricao": "Um fato que aconteceu, gravado no histórico do sino e anunciado num aviso: um caminho, um erro que a pessoa vai querer reencontrar. `nivel` é o tom (cor e ícone); `prioridade` é quanto interromper: `baixa` só marca o sino, `normal` mostra o aviso por alguns segundos, `alta` o deixa na tela até a pessoa responder. Um app não abre modal, e `critica` vira `alta`. A mesma `chave` substitui a notificação anterior no lugar de empilhar. O clique numa das `acoes` volta pelo evento `acaoDeNotificacao`. `abrir` é onde o clique na notificação leva, um caminho dentro do app (`?documento=x`), que chega pelo evento `abertura` quando a janela já está aberta. `figura` é o que aparece à esquerda do título: o ícone do arquivo de que se fala (`arquivo`, com o caminho no servidor) ou uma imagem de dentro do pacote do app (`icone`, com o caminho relativo a ele). O ícone e o nome do app vêm do manifesto. A resposta é o id da notificação."
         },
@@ -1315,6 +1347,7 @@
             }
           ],
           "responde": true,
+          "resposta": "null",
           "ritmo": "rapido",
           "descricao": "A frase que se lê e se esquece (\"copiado\", \"salvo\"): some sozinha depois de `duracao` milissegundos (4000 por padrão) e não entra no histórico. A mesma `chave` reescreve o aviso que está na tela e recomeça o relógio dele."
         },
@@ -1365,6 +1398,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "rapido",
           "descricao": "Uma condição que é verdade agora, na bandeja e no painel de atividades: um progresso, algo tocando. `item` leva `titulo`, `texto`, `formato` (`simples`, `progresso` ou `midia`), `progresso` (`{ feito, total }`, com `unidade: 'bytes'` para o painel mostrar tamanhos, vazão e o tempo que falta, ou `{ indeterminado: true }`) e `acoes`; a mesma `chave` atualiza no lugar, então relatar progresso não empilha linhas. O clique numa ação volta pelo evento `acaoDeAtividade`. A resposta é a chave completa, `app:<id>:<chave>`, que é a que o ambiente usa. Sem `item`, o mesmo fio encerra a atividade, como `encerrarAtividade`."
         },
@@ -1412,6 +1446,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "rapido",
           "descricao": "Encerra uma atividade. Sem `registrar` ela some sem deixar rastro, que é o certo para uma indisponibilidade resolvida; com `registrar` (`titulo`, `texto`, `level`) o fim vira uma notificação no histórico, como \"550 arquivos copiados\". A resposta é a chave completa."
         },
@@ -1428,6 +1463,7 @@
             }
           ],
           "responde": true,
+          "resposta": "boolean",
           "ritmo": "rapido",
           "descricao": "O ícone do app ao lado do relógio. `item` leva `icon` (nome de ícone do ambiente ou caminho dentro do pacote), `tooltip`, `badge` (`{ count }`, `{ dot: true }` ou `{ text }`) e `menu` (itens com `id` e `label`). É um item por app, e chamar de novo troca o conteúdo sem o ícone mudar de lugar. O clique e a escolha no menu voltam pelo evento `acaoNaBandeja`. A resposta é `true`."
         },
@@ -1438,6 +1474,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "boolean",
           "ritmo": "rapido",
           "descricao": "Tira o ícone do app da bandeja. A resposta diz se havia um."
         }
@@ -1517,6 +1554,7 @@
             }
           ],
           "responde": true,
+          "resposta": "void",
           "ritmo": "humano",
           "descricao": "Uma caixa de informação com um botão OK. A resposta chega quando a pessoa fecha a caixa."
         },
@@ -1539,6 +1577,7 @@
             }
           ],
           "responde": true,
+          "resposta": "void",
           "ritmo": "humano",
           "descricao": "A mesma caixa de `mostrar`, com o tom de erro."
         },
@@ -1576,6 +1615,7 @@
             }
           ],
           "responde": true,
+          "resposta": "boolean",
           "ritmo": "humano",
           "descricao": "Uma pergunta com dois botões, Cancelar e o que confirma, que diz o verbo em `sim` (\"Excluir\", \"Publicar\"; \"OK\" quando não vem). Com `perigo`, o botão que confirma tem a cor de destruir e o foco abre no Cancelar. A caixa mostra o ícone e o nome do app em cima. A resposta é `true` só quando a pessoa confirmou; fechar a caixa vale como cancelar."
         },
@@ -1603,6 +1643,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "humano",
           "descricao": "Uma pergunta com de duas a quatro respostas, uma por botão, na ordem dada. A resposta é o `id` da escolhida, ou `null` quando a pessoa fechou a caixa sem escolher. É a pergunta de \"Salvar\", \"Não salvar\" e \"Cancelar\", em que fechar a caixa não pode valer como nenhuma das duas primeiras."
         },
@@ -1634,6 +1675,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "humano",
           "descricao": "Um campo de texto de uma linha. A resposta é o que a pessoa escreveu, ou `null` quando ela cancelou."
         },
@@ -1659,6 +1701,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "humano",
           "descricao": "Um campo de senha, com o texto escondido. A resposta é o valor digitado, ou `null` quando a pessoa cancelou. O valor chega ao app; para uma credencial que o app não deve ver, o caminho é `segredos.pedir`."
         },
@@ -1690,6 +1733,7 @@
             }
           ],
           "responde": true,
+          "resposta": "string | null",
           "ritmo": "humano",
           "descricao": "O menu de contexto do ambiente, montado com os itens que o app descreve: `label`, `icon`, `id`, `danger`, `checked`, `disabled`, `separator`, `header` e um nível de `submenu`. `icon` é o nome de um ícone do Tuff (`sigma`, `table`). `x` e `y` são do viewport do app, e o shell soma a posição da janela. A resposta é o `id` do item escolhido (o `label`, quando o item não tem id), e `null` quando a pessoa fechou sem escolher. `ortografia` põe na frente as sugestões do corretor para a palavra errada do clique, e quem o passa é `vssh.dialogos.menuDoEvento`, do runtime: ele só vale num `contextmenu` que o app deixou sem cancelar, e o runtime sabe quando o ambiente o atende. A escolha de uma sugestão troca a palavra no campo e responde `null`."
         }
@@ -1720,6 +1764,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ names: string[] } | null",
           "ritmo": "rapido",
           "descricao": "Os nomes guardados para este app, em `names`. Só os nomes: o cofre não devolve valor."
         },
@@ -1748,6 +1793,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ names: string[] | null, cancelado?: true, requerReinicio?: true } | null",
           "ritmo": "humano",
           "descricao": "Pede à pessoa uma credencial pelo nome (maiúsculas, dígitos e sublinhado, até 64 caracteres). O shell mostra um campo de senha com a `descricao`, grava no servidor e responde `{ names, requerReinicio: true }`; o valor não passa pelo app. O ambiente de um processo é fixado no start, e `requerReinicio` é o app saber que precisa reiniciar para enxergar o segredo. Cancelar responde `{ names: null, cancelado: true }`."
         },
@@ -1764,6 +1810,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ names: string[], requerReinicio: true } | null",
           "ritmo": "rapido",
           "descricao": "Apaga uma credencial pelo nome. A resposta é `{ names, requerReinicio: true }`, com a lista que sobrou."
         }
@@ -1782,6 +1829,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ salas: { id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }[] }",
           "ritmo": "rapido",
           "descricao": "As salas deste app em que a pessoa está, as dela e as que dividiram com ela, em `salas`, das mais recentes às mais antigas. Cada uma traz `id`, `titulo`, `papel` (`dona`, `editar`, `comentar` ou `ver`), `criadaEm` e `atualizadaEm`."
         },
@@ -1799,6 +1847,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }",
           "ritmo": "rapido",
           "descricao": "Cria uma sala deste app, com a pessoa como dona, e responde a sala. Sem `titulo`, ela se chama \"Sem título\"."
         },
@@ -1815,6 +1864,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ sala: { id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }, pessoas: { usuario: string, nome: string, login: string, iniciais: string, papel: string }[], grupos: { grupo: string, papel: string }[], canais: string[], papeis: { id: string, rotulo: { pt: string, en?: string, es?: string }, escreve: string[] }[], autoria: string[], historico: string[] }",
           "ritmo": "rapido",
           "descricao": "A sala e quem está nela, em `{ sala, pessoas, grupos, canais, papeis, autoria, historico }`: as pessoas com `usuario`, `nome`, `login`, `iniciais` e `papel`, a dona primeiro, e os grupos com `grupo` e `papel`. `canais`, `papeis` (cada um com `id`, `rotulo` e `escreve`), `autoria` e `historico` são a tabela da sala: a que o manifesto do app declara em `recursos.salas`, ou a do portal. A sala de outro app, ou uma em que a pessoa não está, responde o erro de sala não encontrada."
         },
@@ -1836,6 +1886,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ id: string, app: string, titulo: string, dona: string | number, papel: string, criadaEm: string, atualizadaEm: string }",
           "ritmo": "rapido",
           "descricao": "Troca o título da sala e responde a sala. Só a dona renomeia."
         },
@@ -1852,6 +1903,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ apagada: true }",
           "ritmo": "rapido",
           "descricao": "Apaga a sala, o documento e os anexos. Só a dona apaga, e quem estava conectado recebe o fechamento 4410."
         },
@@ -1878,6 +1930,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ usuario: string, nome: string, login: string, iniciais: string, papel: string }",
           "ritmo": "rapido",
           "descricao": "Dá a uma pessoa (o `usuario` de `vssh.pessoas.buscar`) um papel na sala (um dos `papeis` que `ler` responde), ou muda o papel dela, e responde a pessoa. Quem não estava na sala recebe o convite no sino. Só a dona dá acesso."
         },
@@ -1899,6 +1952,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ tirado: true }",
           "ritmo": "rapido",
           "descricao": "Tira uma pessoa da sala, e as conexões dela fecham com 4403, a não ser que ela continue num grupo da sala. A dona tira qualquer pessoa, e cada pessoa tira a si mesma (o `usuario` de `vssh.pessoas.eu`). Responde `{ tirado: true }`."
         },
@@ -1925,6 +1979,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ grupo: string, papel: string, pessoas: number }",
           "ritmo": "rapido",
           "descricao": "Dá a um grupo do OIDC um papel na sala: quem está no grupo entra com ele, e quem tem outro caminho até a sala fica com o papel mais forte. Só a dona, e só com um grupo de que ela faz parte. Quem está no grupo recebe o convite. Responde `{ grupo, papel, pessoas }`, com quantas pessoas o grupo tem."
         },
@@ -1946,6 +2001,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ tirado: true }",
           "ritmo": "rapido",
           "descricao": "Tira o grupo da sala; quem ficou sem caminho até ela sai com 4403. Só a dona. Responde `{ tirado: true }`."
         },
@@ -1977,6 +2033,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ avisados: number }",
           "ritmo": "rapido",
           "descricao": "Avisa de 1 a 20 pessoas da sala de uma menção, de uma resposta ou de um comentário atribuído a elas (`atribuicao`). `ancora` é o id do comentário (letras, dígitos, `_` e `-`, até 64), e o aviso abre o app em `?sala=<id>&comentario=<ancora>`. O texto é do portal, e a mesma âncora não avisa a mesma pessoa duas vezes. Só quem escreve comentários na sala avisa, e só quem está nela recebe. Responde `{ avisados }`."
         },
@@ -1998,6 +2055,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ canal: string, escritas: { raiz: string, chave: string, em: string, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[], completa: boolean }",
           "ritmo": "rapido",
           "descricao": "Quem escreveu cada chave dos mapas de topo de um canal que o manifesto põe em `recursos.salas.autoria`, da escrita mais nova para a mais antiga: `{ canal, escritas, completa }`, cada escrita com `raiz` (o nome do mapa), `chave`, `em` e `pessoa`. O portal guarda até a sala ser apagada e responde até 1000 escritas; `completa: false` diz que há mais antigas. Um canal sem autoria responde o erro `sem_autoria`."
         },
@@ -2019,6 +2077,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ canal: string, clientes: { cliente: number, forte: boolean, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[], exclusoes: { ds: string, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[], reenvios: { cliente: number, de: number, ate: number, em: string, pessoa: { usuario: string, nome: string, login: string, iniciais: string } }[] }",
           "ritmo": "rapido",
           "descricao": "De quem é cada `clientID` do Yjs que escreveu num canal que guarda histórico (`recursos.salas.historico`, ou o `documento` da tabela do portal): `{ canal, clientes, exclusoes, reenvios }`. Cada cliente tem `cliente`, `forte` (a pessoa o publicou na presença) e `pessoa`; cada exclusão, `ds` (um snapshot do Yjs em base64, com o que a pessoa apagou: `Y.decodeSnapshot(...).ds`) e `pessoa`; cada reenvio, `cliente`, `de`, `ate`, `em` e `pessoa`, um trecho daquele cliente que chegou pela conexão de outra pessoa. Quem diz é o portal, que sabe qual pessoa está em cada conexão, e o canal com histórico guarda o texto apagado: com os dois, o app desenha uma versão antiga com o nome de quem inseriu e de quem apagou cada trecho. Um canal sem histórico responde o erro `sem_historico`."
         },
@@ -2035,6 +2094,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ bilhete: string, validoAte: string, usuario: string, papel: string, caminho: string, canais: string[], escreve: string[], anexos: boolean } | { bilhete: null }",
           "ritmo": "rapido",
           "descricao": "O bilhete que abre o WebSocket da sala por 60 s: `{ bilhete, validoAte, usuario, papel, caminho, canais, escreve, anexos }`, com `escreve` os canais em que o papel escreve. O endereço é `caminho + \"/\" + canal + \"?bilhete=\" + bilhete`, na origem do app. Sem acesso à sala (ela foi apagada, a pessoa saiu dela, ou é de outro app), a resposta é `{ bilhete: null }`. `vssh.salas.entrar` pede um bilhete novo a cada conexão; um app com provedor próprio do y-websocket o usa direto."
         }
@@ -2065,6 +2125,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ apps: { id: string, nome: string, icone: string | null, rotulo: string | null }[] }",
           "ritmo": "rapido",
           "descricao": "Os apps deste ambiente que oferecem `capacidade` (`nome/vN`), em `apps`, cada um `{ id, nome, icone, rotulo }`, na ordem dos ids: `icone` é o endereço do ícone no portal, e `rotulo` o que o manifesto dele declara para a capacidade, ou `null`. Nenhum app sobe e a pessoa não responde nada. Sem quem ofereça, `apps` vem vazia. Uma capacidade que este app não declara em `requires` nem em `usa` responde erro. Para `mcp/v1`, `apps` traz os que têm ferramentas para um agente, com a descrição delas em `rotulo`."
         },
@@ -2092,6 +2153,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ status: number, tipo: string, corpo: any }",
           "ritmo": "humano",
           "descricao": "Faz um pedido HTTP ao app que oferece `capacidade` (`nome/vN`), em `caminho`, relativo ao prefixo que ele declarou, com a consulta junto (`buscar?q=silva`). Na primeira vez que este app usa aquele, a pessoa responde se pode, e a resposta vale até ela a revogar em Configurações. Um app parado sobe antes do pedido. `opcoes` leva `metodo` (GET por padrão; POST, PUT, PATCH, DELETE), `corpo` (um objeto vai como JSON), `tipo`, o Content-Type de um corpo em texto, e `app`, o id de um dos apps que `listar` devolveu; sem `app`, o pedido vai ao primeiro. Responde `{ status, tipo, corpo }`: `corpo` é o JSON lido quando a resposta é JSON, e o texto nos outros casos. Um caminho que sai do prefixo, uma capacidade que o app não declara em `requires` nem em `usa`, um `app` que não a oferece e a recusa da pessoa respondem erro, sem pedido nenhum. Na abertura de uma conversa de `agentes/v1`, `ferramentasDe` leva até quatro ids de apps cujo servidor MCP (`contributes.mcp`) o agente também recebe: este app declara `mcp/v1` em `usa`, a pessoa responde uma vez por app, e o `ferramentas_de` da resposta traz os que ela permitiu."
         },
@@ -2119,6 +2181,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ url: string, origem: string }",
           "ritmo": "humano",
           "hiperlink": "O painel é a página de um app com backend na estação, montada no quadro de outro app.",
           "descricao": "O endereço de uma página do app que oferece `capacidade`, em `caminho` sob o prefixo dele, para este app mostrar como painel num `<iframe>` dentro da própria janela. Responde `{ url, origem }`: `url` vai no `src` do quadro, e `origem` é a da página, que o app confere em cada mensagem dela (`e.origin`, com `e.source` igual ao `contentWindow` do quadro). Os portões são os de `pedir`: a capacidade declarada, o caminho sob o prefixo e a resposta da pessoa, que vale para os dois verbos. Um app parado sobe antes da resposta. A página do painel fica fora do ambiente: o SDK dela não fala com o shell, `vssh.painel` traz a origem de quem a mostra, e ela conversa com esse app por `postMessage`, no contrato da capacidade."
@@ -2138,6 +2201,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ usuario: string, nome: string, login: string, iniciais: string, grupos: string[] }",
           "ritmo": "rapido",
           "descricao": "A pessoa que usa o app: `{ usuario, nome, login, iniciais, grupos }`, com os grupos do OIDC que o último login dela trouxe."
         },
@@ -2154,6 +2218,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ pessoas: { usuario: string, nome: string, login: string, iniciais: string }[], grupos: { grupo: string, pessoas: number }[] }",
           "ritmo": "rapido",
           "descricao": "Até 20 pessoas cujo nome ou login contém cada palavra de `texto`, sem olhar acento, em `pessoas`, e os grupos da própria pessoa que casam com `texto`, em `grupos`, cada um `{ grupo, pessoas }`."
         },
@@ -2170,6 +2235,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ pessoas: { usuario: string, nome: string, login: string, iniciais: string, conta: string }[] }",
           "ritmo": "rapido",
           "descricao": "A pessoa dona de cada uma de até 200 `contas` do sistema no servidor do app, pela conta com que o ambiente entra nele, em `pessoas`, cada uma `{ conta, usuario, nome, login, iniciais }`. Uma conta que nenhuma pessoa tem fica de fora. Serve ao app que dá acesso a quem está num grupo do sistema: num servidor com nomes próprios, o `login` não é a conta."
         }
@@ -2188,6 +2254,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ ligada: boolean, opcional: boolean }",
           "ritmo": "rapido",
           "descricao": "Se a seção deste app aparece em Configurações, em `ligada`, e se ela é opcional, em `opcional`. Um app sem `settingsOptIn` lê `ligada: true` sempre."
         },
@@ -2204,6 +2271,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ ligada: boolean, opcional: boolean }",
           "ritmo": "rapido",
           "descricao": "Liga (`true`) ou desliga (`false`) a seção deste app em Configurações, e responde o mesmo que `ligada`. Só faz efeito num app com `settingsOptIn`; nos outros a seção existe sempre, e a resposta diz isso."
         },
@@ -2214,6 +2282,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ secao: string | null }",
           "ritmo": "rapido",
           "descricao": "Abre Configurações na seção deste app. Com a seção desligada, ou antes de ela ter sido carregada, abre Configurações no índice; a resposta traz em `secao` o id da seção aberta, ou `null`."
         }
@@ -2354,6 +2423,7 @@
             }
           ],
           "responde": true,
+          "resposta": "boolean",
           "ritmo": "rapido",
           "descricao": "Abre a tela de impressão do ambiente para um arquivo do servidor, por caminho absoluto. Quem escolhe a impressora e confirma é a pessoa, com o `nome` do arquivo na tela (o do caminho, por padrão). A resposta é `true` assim que a tela abre, sem esperar a impressão."
         }
@@ -2379,6 +2449,7 @@
             }
           ],
           "responde": true,
+          "resposta": "boolean",
           "ritmo": "rapido",
           "descricao": "Abre a Ajuda num tópico do app, pelo id dele na pasta `contributes.ajuda` (sem o argumento, o tópico de entrada), ou num tópico do ambiente com `ambiente/<id>`. A resposta é `true` quando a Ajuda abre no tópico, e `false` quando o tópico não existe."
         },
@@ -2579,6 +2650,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ versao: 1, classes: Record<'ambiente' | 'desenhar' | 'ler' | 'video', 'acima' | 'referencia' | 'abaixo' | 'fora' | 'nao-medido'>, elos: Record<'cpu' | 'layout' | 'canvas2d' | 'webgl2', { valor?: number, estado: 'medido' | 'nao-medido' }> & { placa: { familia?: string, software?: boolean, estado: 'medido' | 'nao-medido' } }, memoriaParaOApp: number }",
           "ritmo": "rapido",
           "descricao": "O perfil deste aparelho: `{ versao, classes, elos, memoriaParaOApp }`. `classes` traz `ambiente`, `desenhar`, `ler` e `video`, cada uma `acima`, `referencia`, `abaixo`, `fora` ou `nao-medido`, contra o Celeron dual-core de 4 GB de referência. `elos` traz o índice de `cpu`, `layout`, `canvas2d` e `webgl2` (`{ valor, estado }`, 100 é o Celeron, maior é melhor) e a `placa` (`{ familia, software, estado }`). `memoriaParaOApp` são os MB que o app pode ocupar neste aparelho. Antes da primeira medida, as classes e os elos saem `nao-medido`, e o evento `mudou` avisa quando a medida chega."
         }
@@ -2615,6 +2687,7 @@
             }
           ],
           "responde": true,
+          "resposta": "{ mandado: boolean }",
           "ritmo": "humano",
           "descricao": "Manda o resultado de uma bancada do app, como o \"Medir este aparelho\" dele, ao portal, junto da descrição deste aparelho e da classe de cada experiência que o shell tem. O shell pergunta antes, num diálogo com o nome do app, e a resposta é `{ mandado: true }`, ou `{ mandado: false }` quando a pessoa não quis. A medida é um objeto de até 2000 campos, com nomes de letras, números e `_`, oito níveis no máximo e o corpo inteiro abaixo de 96 KB; o portal a guarda sem quem mandou."
         },
@@ -2653,6 +2726,7 @@
           },
           "campos": [],
           "responde": true,
+          "resposta": "{ concedida: boolean, dispositivos: { fabricante: string, driver: string | null, virtual: boolean, video: string | null, renderNode: string | null }[], motivo: string | null }",
           "ritmo": "rapido",
           "descricao": "O que o sistema concedeu de GPU a este app, na forma que o backend lê em `vssh.gpu.concedida()`: `{ concedida, dispositivos, motivo }`. `dispositivos` são os que o processo do app abre, cada um com `fabricante`, `driver`, `virtual`, `video` (o caminho de codificação: `nvenc`, `vaapi` ou `null`) e `renderNode`; a lista fica vazia quando nada foi concedido. `motivo` é a frase do lançador quando a resposta é não (`não declarada no manifesto`, `sem GPU utilizável: ...`, `não consegui consultar este servidor`), e `null` quando é sim. A janela e o backend leem o mesmo registro, e o gerenciador de tarefas mostra a mesma frase."
         }
