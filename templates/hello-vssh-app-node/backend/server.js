@@ -47,9 +47,8 @@ const { servidor, web, eventos, dados, banco, avisos, app, gpu, fila } = require
 // $VSSH_APP_SOCKET. Quem lê a variável,
 // limpa socket órfão e falha alto quando não veio nenhuma é o `escutar()`, lá no fim.
 //
-// Base só para PARSING de URL relativa. Ela era `http://127.0.0.1:${PORT}` e isso amarrava o
-// roteamento ao transporte sem necessidade: num socket unix não existe porta, `${PORT}` vira `NaN`
-// e o `new URL` estoura em toda requisição. O host aqui nunca vai à rede.
+// A base que transforma o caminho do pedido numa URL. Num socket unix não existe porta, e o host
+// aqui nunca vai à rede.
 const BASE_URL = 'http://vssh-app.invalid';
 const APP_ID = app.ident();
 
@@ -451,18 +450,32 @@ function _porQueVaapiFalhou(stderr, dispositivo) {
 }
 
 /**
+ * Roda um programa e resolve com o stdout dele. Uma falha rejeita com o erro do Node, que leva o
+ * `stderr`. É assíncrono porque o processo atende todas as janelas: um `execFileSync` de um minuto
+ * pararia o SSE, o `/saude` e cada pedido das outras.
+ */
+function executar(comando, args, prazoMs) {
+  const { execFile } = require('node:child_process');
+  return new Promise((resolve, reject) => {
+    execFile(comando, args, { encoding: 'utf8', timeout: prazoMs, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (err) reject(Object.assign(err, { stderr })); else resolve(stdout);
+    });
+  });
+}
+
+let benchmarkEmCurso = null;
+
+/**
  * O que a placa DIZ que sabe fazer, pela ferramenta do caminho dela. É a resposta, não um consolo.
  *
  * NVENC não tem `vainfo`: quem responde é o próprio ffmpeg, listando os codificadores `*_nvenc`
  * que ele carrega. É menos que um inventário de perfis, e é a pergunta certa — "este ffmpeg fala
  * com esta placa?" —, que é onde a NVIDIA costuma falhar (userspace incompleto no container).
  */
-function _oQueAPlacaSabe(alvo) {
-  const { execFileSync } = require('node:child_process');
+async function _oQueAPlacaSabe(alvo) {
   if (alvo.video === 'nvenc') {
     try {
-      const saida = execFileSync('ffmpeg', ['-hide_banner', '-encoders'],
-        { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'pipe'] });
+      const saida = await executar('ffmpeg', ['-hide_banner', '-encoders'], 15000);
       const linhas = saida.split('\n').filter((l) => l.includes('nvenc')).map((l) => l.trim());
       return { tem: true, ferramenta: 'ffmpeg -encoders', entrypoints: linhas.slice(0, 40),
                codifica: linhas.some((l) => l.includes('h264_nvenc')) };
@@ -473,15 +486,13 @@ function _oQueAPlacaSabe(alvo) {
   }
   const node = alvo.renderNode;
   try {
-    const saida = execFileSync('vainfo', ['--display', 'drm', '--device', node],
-      { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'pipe'] });
+    const saida = await executar('vainfo', ['--display', 'drm', '--device', node], 15000);
     const perfis = saida.split('\n').filter((l) => l.includes('VAEntrypoint')).map((l) => l.trim());
     return { tem: true, ferramenta: 'vainfo', entrypoints: perfis.slice(0, 40),
              codifica: perfis.some((l) => /VAEntrypointEnc/.test(l)) };
   } catch (err) {
-    // `vainfo` ausente é o caso COMUM e não é erro — ele não vem instalado por padrão. Devolver o
-    // `spawnSync vainfo ENOENT` cru seria jogar na cara de quem lê um detalhe de implementação do
-    // Node em vez da única coisa acionável: instale o pacote e a pergunta fica respondida.
+    // `vainfo` ausente é o caso comum, porque ele não vem instalado por padrão. A resposta diz o
+    // pacote a instalar, no lugar do `spawn vainfo ENOENT` do Node.
     const bruto = (err.stderr?.toString() || err.message || '');
     return {
       tem: false,
@@ -494,8 +505,7 @@ function _oQueAPlacaSabe(alvo) {
   }
 }
 
-function benchmarkGpu({ frames = 300 } = {}) {
-  const { execFileSync } = require('node:child_process');
+async function benchmarkGpu({ frames = 300 } = {}) {
   // Quadros da execução CURTA de cada lado: o bastante para o ffmpeg passar da partida, pouco o
   // bastante para não custar nada. A diferença entre ela e a longa é o regime.
   const AQUECER = 30;
@@ -504,10 +514,7 @@ function benchmarkGpu({ frames = 300 } = {}) {
   const alvo = gpu.concedida().dispositivos.find((d) => d.acesso === 'ok') || null;
   const node = alvo?.renderNode || null;
 
-  const temFfmpeg = (() => {
-    try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore', timeout: 5000 }); return true; }
-    catch { return false; }
-  })();
+  const temFfmpeg = await executar('ffmpeg', ['-version'], 5000).then(() => true, () => false);
   if (!temFfmpeg) {
     return { rodou: false, motivo: 'ffmpeg não está nesta estação — o app o declara em ' +
                                    'requiredPackages, então o instalador deveria ter recusado' };
@@ -516,23 +523,20 @@ function benchmarkGpu({ frames = 300 } = {}) {
   // `testsrc` é gerado pelo próprio ffmpeg: sem arquivo de entrada, sem download, sem depender de
   // nada em disco. Saída para /dev/null — o que se mede é o encode, não o I/O.
   //
-  // **stderr é CAPTURADO.** A primeira versão usava `stdio: 'ignore'`, e o `err.stderr` vinha nulo:
-  // o que sobrava era `err.message`, ou seja, "Command failed: ffmpeg …" — a linha de comando
-  // truncada, que não diz absolutamente nada sobre o que houve. Num servidor real isso virou "a
-  // GPU não codificou" sem uma pista de por quê. Erro que não dá o que procurar é quase tão ruim
-  // quanto erro nenhum.
+  // O stderr vai para o erro reportado: o `err.message` do Node é a linha de comando truncada, e
+  // não diz por que a placa não codificou.
   //
   // O `time` do bash é o que dá o tempo de PROCESSADOR do ffmpeg. O `-loglevel error` fica, e o
   // stderr do ffmpeg continua sendo o stderr: a linha do `time` vai para o STDOUT (o malabarismo de
   // descritores é só isso), então o diagnóstico de uma falha lê o que era do ffmpeg e nada mais.
-  const rodar = (args, rotulo) => {
+  const rodar = async (args, rotulo) => {
     const t0 = process.hrtime.bigint();
     let saida = '';
     try {
-      saida = execFileSync('bash', [
+      saida = await executar('bash', [
         '-c', 'TIMEFORMAT="vssh-cpu %U %S"; { time ffmpeg "$@" 2>&3; } 3>&2 2>&1',
         'ffmpeg', '-hide_banner', '-loglevel', 'error', ...args,
-      ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 });
+      ], 60000);
     } catch (err) {
       const saida = (err.stderr?.toString() || '').trim();
       return {
@@ -555,10 +559,10 @@ function benchmarkGpu({ frames = 300 } = {}) {
    * `fps` é o do REGIME: o que um filme inteiro veria. `partida` é o que se paga uma vez por
    * transcode — e é ela que, somada à média, fazia o NVENC parecer mais lento que a CPU.
    */
-  const medir = (argsDe, rotulo) => {
-    const curta = rodar(argsDe(AQUECER), rotulo);
+  const medir = async (argsDe, rotulo) => {
+    const curta = await rodar(argsDe(AQUECER), rotulo);
     if (!curta.ok) return curta;
-    const longa = rodar(argsDe(frames), rotulo);
+    const longa = await rodar(argsDe(frames), rotulo);
     if (!longa.ok) return longa;
     const delta = longa.ms - curta.ms;
     const quadros = frames - AQUECER;
@@ -574,7 +578,7 @@ function benchmarkGpu({ frames = 300 } = {}) {
   };
 
   const fonte = (n) => ['-f', 'lavfi', '-i', `testsrc=size=1280x720:rate=30:duration=${n / 30}`];
-  const cpu = medir((n) => [...fonte(n), '-c:v', 'libx264', '-preset', 'veryfast', '-f', 'null', '-'], 'cpu');
+  const cpu = await medir((n) => [...fonte(n), '-c:v', 'libx264', '-preset', 'veryfast', '-f', 'null', '-'], 'cpu');
   // Sem `-hwaccel vaapi`: aquilo é para DECODIFICAR em hardware, e a fonte aqui é gerada pelo
   // próprio ffmpeg. Pedir aceleração de decode de um `lavfi` faz o ffmpeg tentar inicializar um
   // caminho que não existe — e o erro que sai daí fala do decode, não do encode que se queria medir.
@@ -587,9 +591,9 @@ function benchmarkGpu({ frames = 300 } = {}) {
   const gpuRes = !node
     ? { rotulo: 'gpu', ok: false, erro: 'nenhum render node acessível — ver o inventário acima' }
     : alvo.video === 'nvenc'
-      ? medir((n) => [...fonte(n), '-vf', 'format=nv12', '-c:v', 'h264_nvenc', '-f', 'null', '-'], 'gpu')
+      ? await medir((n) => [...fonte(n), '-vf', 'format=nv12', '-c:v', 'h264_nvenc', '-f', 'null', '-'], 'gpu')
     : alvo.video === 'vaapi'
-      ? medir((n) => ['-vaapi_device', node, ...fonte(n),
+      ? await medir((n) => ['-vaapi_device', node, ...fonte(n),
                       '-vf', 'format=nv12,hwupload', '-c:v', 'h264_vaapi', '-f', 'null', '-'], 'gpu')
     // Virtual, ou driver que a descoberta não conhece. Tentar VA-API aqui é o que produzia "driver
     // ausente" numa placa que não tem, nem vai ter, codificador.
@@ -607,7 +611,7 @@ function benchmarkGpu({ frames = 300 } = {}) {
   const economia = ganho !== null && cpu.cpuMs && gpuRes.cpuMs ? +(cpu.cpuMs / gpuRes.cpuMs).toFixed(1) : null;
   // Só quando falhou, e só quando há placa: perguntar "o que você sabe fazer?" a uma placa que
   // acabou de codificar seria gastar segundos para confirmar o óbvio.
-  const capacidades = !gpuRes.ok && node ? _oQueAPlacaSabe(alvo) : null;
+  const capacidades = !gpuRes.ok && node ? await _oQueAPlacaSabe(alvo) : null;
 
   let leitura;
   if (ganho === null) {
@@ -642,21 +646,26 @@ function benchmarkGpu({ frames = 300 } = {}) {
 }
 
 /**
- * O corpo JSON de uma requisição — para os POSTs que o AMBIENTE faz no seu backend (o clique na
+ * O corpo JSON de uma requisição, para os POSTs que o ambiente faz no seu backend (o clique na
  * bandeja, a ação de uma notificação).
  *
- * Corpo ilegível vira `{}` em vez de erro, de propósito: estas rotas existem para reagir a um
- * clique do usuário, e derrubar a reação porque o JSON veio torto seria perder o gesto dele. O
- * teto é para que um corpo enorme não vire memória — um clique não tem 64 KB a dizer.
+ * Um corpo ilegível, ou um JSON que não é um objeto, vira `{}`: estas rotas existem para reagir a
+ * um clique, e um corpo torto não pode custar o gesto. O teto de 64 KB impede um corpo enorme de
+ * virar memória. O `setEncoding` junta o caractere acentuado que a rede partiu entre dois pedaços.
  */
 function lerCorpo(req) {
   return new Promise((resolve) => {
     let corpo = '';
+    req.setEncoding('utf8');
     req.on('data', (pedaco) => {
       corpo += pedaco;
       if (corpo.length > 64 * 1024) { corpo = ''; req.destroy(); }
     });
-    req.on('end', () => { try { resolve(JSON.parse(corpo || '{}')); } catch { resolve({}); } });
+    req.on('end', () => {
+      let lido;
+      try { lido = JSON.parse(corpo || '{}'); } catch { lido = null; }
+      resolve(lido && typeof lido === 'object' && !Array.isArray(lido) ? lido : {});
+    });
     req.on('error', () => resolve({}));
   });
 }
@@ -671,7 +680,9 @@ function lerCorpo(req) {
 // que dá acesso sensível (shell, arquivos) confere o token; um app trivial pode não conferir, e
 // aí basta não passar pelo portão.
 const server = http.createServer(servidor.portao(async (req, res) => {
-  const url = new URL(req.url, BASE_URL);
+  // Concatenado, e não `new URL(req.url, BASE_URL)`: um pedido a `//` seria lido como outro host, e o
+  // construtor lançaria fora do `try`.
+  const url = new URL(`${BASE_URL}/${req.url.replace(/^\//, '')}`);
 
   try {
     // ── A tarefa longa, e o ciclo completo de uma atividade ────────────────────
@@ -824,7 +835,8 @@ const server = http.createServer(servidor.portao(async (req, res) => {
     // deixaria um stream morto no conjunto e o número de conexões só subiria.
     if (url.pathname === '/api/events') {
       difusor.atender(res, (fluxo) => {
-        fluxo.enviar('estado', estado());
+        // O estado vai a todas: a janela que entrou muda a contagem que as outras mostram.
+        difundir();
         let n = 0;
         const timer = setInterval(() => {
           fluxo.enviar('tick', { n: ++n, time: new Date().toISOString() });
@@ -834,12 +846,6 @@ const server = http.createServer(servidor.portao(async (req, res) => {
       return;
     }
 
-    // ── Duas janelas, um backend ────────────────────────────────────────────
-    //
-    // O contador vive AQUI, no processo. Duas janelas do mesmo app (menu de contexto da janela →
-    // "Nova janela") são duas visões deste mesmo processo — mesma porta, mesmo token, mesmo
-    // VSSH_APP_DATA_DIR. É o que este par de rotas demonstra, e também o que ele avisa: estado de
-    // UI guardado no backend passa a ter mais de um cliente.
     // ── O banco do app ──────────────────────────────────────────────────────
     // A página pede, e quem lê e escreve no banco é este processo. Um banco que não abre responde
     // 503 com o motivo, em vez de derrubar as outras peças.
@@ -861,6 +867,11 @@ const server = http.createServer(servidor.portao(async (req, res) => {
       return;
     }
 
+    // ── Duas janelas, um backend ────────────────────────────────────────────
+    //
+    // O contador vive no processo. Duas janelas do mesmo app ("Nova janela", no menu de contexto
+    // da janela) são duas visões dele, com o mesmo socket, o mesmo token e o mesmo
+    // VSSH_APP_DATA_DIR. Um estado de interface guardado no backend passa a ter mais de um cliente.
     if (url.pathname === '/api/estado' && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(estado()));
@@ -889,7 +900,10 @@ const server = http.createServer(servidor.portao(async (req, res) => {
     // O benchmark fica numa rota À PARTE, e num POST. Ele leva segundos e queima CPU: pendurá-lo
     // no `/api/runtime` faria toda abertura da galeria pagar por um número que ninguém pediu.
     if (url.pathname === '/api/gpu/benchmark' && req.method === 'POST') {
-      const r = benchmarkGpu();
+      // Dois cliques ao mesmo tempo dividem a mesma medida: dois ffmpeg disputando a máquina
+      // mediriam um ao outro.
+      benchmarkEmCurso ||= benchmarkGpu().finally(() => { benchmarkEmCurso = null; });
+      const r = await benchmarkEmCurso;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(r));
       return;

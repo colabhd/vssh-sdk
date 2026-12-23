@@ -1,53 +1,45 @@
 'use strict';
 
-// Motor de impressão — `provides: ["print/v1"]`.
+// Motor de impressão, `provides: ["print/v1"]`.
 //
-// ─── O contrato, e ele é curto de propósito ────────────────────────────────
+// ─── O contrato ─────────────────────────────────────────────────────────────
 //
-//   GET  /healthz          → 200 "ok". Não depende do chromium: o healthcheck do portal tem teto
-//                            de 15 s e bloqueia o clique de quem abre o app. Responder aqui só
-//                            depois de conferir uma ferramenta externa é como se transforma
-//                            "está lento" em "não subiu".
-//   GET  /capabilities     → { capability: "print/v1", ok, motivo }. É AQUI que se descobre se o
-//                            chromium existe — a pergunta cara, feita quando alguém precisa da
-//                            resposta, não no boot.
-//   POST /render           → { origem, destino? } → { ok, caminho } | { ok:false, motivo }
+//   GET  /saude            → 200, do portão do runtime. Não olha o chromium: a sondagem segura o
+//                            clique de quem abre o app, e a falta dele é resposta do
+//                            `/capabilities`.
+//   GET  /capabilities     → { capability: "print/v1", ok, motivo }. É aqui que se descobre se há um
+//                            chromium, quando alguém precisa da resposta.
+//   POST /render           → { origem, destino? } → { ok, caminho } | { ok: false, motivo, detalhe? }
 //
-// ─── Por que o PDF fica no SERVIDOR ────────────────────────────────────────
+// ─── O PDF fica no servidor ─────────────────────────────────────────────────
 //
-// É a mesma razão de o `lp` rodar lá: o arquivo não viaja. Um PDF de 200 páginas gerado aqui e
-// devolvido pela rede desfaria justamente o destino que este motor existe para oferecer — se
-// fosse para o arquivo atravessar, o navegador já imprime sozinho.
+// O arquivo não viaja, como num trabalho de `lp`: um PDF de 200 páginas devolvido pela rede desfaria
+// o destino que este motor existe para oferecer, porque imprimir no navegador já é o caminho de quem
+// quer o arquivo na própria máquina. O ambiente abre o caminho devolvido no visualizador, e quem quer
+// baixá-lo o baixa pelo gerenciador de arquivos.
 //
-// O caminho devolvido é o que o ambiente abre no visualizador. Quem quiser o arquivo na máquina
-// dele baixa depois, pelo gerenciador de arquivos, que é onde baixar já mora.
+// Sem `destino`, o PDF nasce ao lado do original com um nome livre: `relatorio.pdf`, e
+// `relatorio (2).pdf` quando o primeiro já existe. Um arquivo da pessoa nunca é substituído por um
+// nome que ela não escolheu. Um `destino` pedido é gravado como veio.
 //
-// ─── Por que chromium, e não uma biblioteca ────────────────────────────────
+// ─── Por que chromium ───────────────────────────────────────────────────────
 //
-// A promessa deste destino é **fidelidade ao que a pessoa viu**. O que ela viu foi renderizado
-// por um navegador; qualquer outro renderizador diverge no CSS de impressão — `@page`, quebras,
-// `print-color-adjust` — e a divergência só aparece depois de imprimir. Uma biblioteca leve seria
-// menor e entregaria outro arquivo.
+// A promessa é a fidelidade ao que a pessoa viu, e o que ela viu foi desenhado por um navegador.
+// Outro renderizador diverge no CSS de impressão (`@page`, quebras, `print-color-adjust`), e a
+// divergência só aparece depois de imprimir.
 
 const http = require('node:http');
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const os = require('node:os');
+const { pathToFileURL } = require('node:url');
 
-const { escutar } = require('vssh-app-toolkit/listen');
-const TOKEN = process.env.VSSH_APP_TOKEN || '';
-const DATA = process.env.VSSH_APP_DATA_DIR || os.tmpdir();
+const { app, servidor } = require('vssh');
 
 /**
- * Os nomes com que um navegador da família chromium se apresenta em servidor de verdade. Ordem =
- * preferência.
- *
- * Todos aceitam `--headless=new --print-to-pdf`: é a mesma engine, empacotada por gente diferente.
- * O Edge está aqui porque um servidor real tinha Chrome e Edge e nenhum `chromium` — e o motor foi
- * recusado na instalação por um nome, não por uma falta. A lista aqui e o `requiredPackages` do
- * manifesto dizem a MESMA coisa em dois lugares: o manifesto decide se instala, esta lista decide
- * se renderiza, e as duas divergirem é o defeito que faz o app instalar e não funcionar.
+ * Os nomes com que um navegador da família chromium se apresenta, na ordem de preferência. Todos
+ * aceitam `--headless=new --print-to-pdf`. A lista e o `requiredPackages` do manifesto dizem a mesma
+ * coisa: o manifesto decide se o app instala, e a lista decide se ele renderiza.
  */
 const CANDIDATOS = [
   'chromium', 'chromium-browser',
@@ -55,142 +47,170 @@ const CANDIDATOS = [
   'microsoft-edge', 'microsoft-edge-stable',
 ];
 
-let _binario = null;
+/** O navegador deste servidor, ou `''`. Só o achado fica guardado: um que instalem depois serve. */
+let binario = '';
 function acharChromium() {
-  if (_binario !== null) return _binario;
+  if (binario && fs.existsSync(binario)) return binario;
+  binario = '';
   for (const nome of CANDIDATOS) {
     for (const dir of (process.env.PATH || '').split(path.delimiter)) {
       const p = path.join(dir, nome);
-      try { fs.accessSync(p, fs.constants.X_OK); _binario = p; return p; } catch { /* próximo */ }
+      try { fs.accessSync(p, fs.constants.X_OK); binario = p; return p; } catch { /* próximo */ }
     }
   }
-  _binario = '';
   return '';
 }
 
 /**
- * Extensões que o chromium abre e imprime com fidelidade.
- *
- * Fora daqui ele **abre mesmo assim** e imprime a tela de download ou de erro — um PDF de uma
- * página dizendo que não sabe abrir o arquivo. Recusar antes é a diferença entre "este tipo não
- * dá" e um arquivo inútil que parece ter dado certo.
+ * As extensões que o chromium abre e imprime com fidelidade. As outras ele abre mesmo assim, e
+ * imprime a tela de download ou de erro: um PDF de uma página que parece ter dado certo.
  */
 const RENDERIZAVEIS = /\.(html?|xhtml|md|txt|log|csv|svg|pdf|png|jpe?g|gif|webp)$/i;
 
-function json(res, code, corpo) {
-  const b = Buffer.from(JSON.stringify(corpo));
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': b.length });
-  res.end(b);
+const MAX_CORPO = 64 * 1024;
+const MAX_NOMES = 1000;
+
+/** Os bytes do corpo, ou `null` quando passam do teto. O resto do corpo é lido e jogado fora. */
+async function lerCorpo(req) {
+  const partes = [];
+  let total = 0;
+  for await (const p of req) {
+    total += p.length;
+    if (total <= MAX_CORPO) partes.push(p);
+  }
+  return total > MAX_CORPO ? null : Buffer.concat(partes);
 }
 
-/** O PDF ao lado do original: `relatorio.html` → `relatorio.pdf`. */
-function destinoPadrao(origem) {
-  const dir = path.dirname(origem);
-  const base = path.basename(origem).replace(/\.[^.]*$/, '');
-  return path.join(dir, `${base}.pdf`);
+/**
+ * Põe o PDF pronto ao lado do original com o primeiro nome livre. O `COPYFILE_EXCL` faz o próprio
+ * sistema de arquivos recusar o nome ocupado, então duas impressões do mesmo arquivo ao mesmo tempo
+ * ficam com nomes diferentes.
+ */
+function guardarAoLado(pronto, origem) {
+  const { dir, name } = path.parse(origem);
+  for (let n = 1; n <= MAX_NOMES; n++) {
+    const destino = path.join(dir, n === 1 ? `${name}.pdf` : `${name} (${n}).pdf`);
+    try { fs.copyFileSync(pronto, destino, fs.constants.COPYFILE_EXCL); return destino; } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+    }
+  }
+  throw new Error(`todos os nomes de ${name}.pdf até (${MAX_NOMES}) estão ocupados`);
 }
 
-function renderizar(origem, destino) {
+/** Roda o chromium e resolve com o que ele disse: `null` sem erro, ou a última linha do stderr. */
+function imprimir(bin, origem, perfil, saida) {
+  const args = [
+    '--headless=new',
+    '--disable-gpu',
+    // Sem um perfil dado, o chromium usa um em `~/.config`, que num servidor sem sessão gráfica
+    // pode não existir. Um por impressão, porque o chromium trava o perfil: duas janelas mandando
+    // imprimir juntas disputariam o mesmo.
+    `--user-data-dir=${perfil}`,
+    '--no-first-run',
+    '--no-sandbox',
+    // O mesmo pedido com os dois nomes: o segundo é o dos chromium anteriores ao primeiro.
+    '--no-pdf-header-footer',
+    '--print-to-pdf-no-header',
+    `--print-to-pdf=${saida}`,
+    // `pathToFileURL` escapa o `#`, o `?` e o `%` do nome, que num `file://` colado à mão viram
+    // fragmento, consulta e escape.
+    pathToFileURL(origem).href,
+  ];
   return new Promise((resolve) => {
-    const bin = acharChromium();
-    if (!bin) return resolve({ ok: false, motivo: 'sem-chromium' });
-
-    const args = [
-      '--headless=new',
-      '--disable-gpu',
-      // O motor roda como o usuário, num servidor sem sessão gráfica. Sem isto o chromium tenta
-      // um perfil em `~/.config` que pode não existir e morre sem dizer por quê.
-      `--user-data-dir=${path.join(DATA, 'chrome-profile')}`,
-      '--no-first-run',
-      '--no-sandbox',
-      '--print-to-pdf-no-header',
-      `--print-to-pdf=${destino}`,
-      `file://${origem}`,
-    ];
-    execFile(bin, args, { timeout: 60000 }, (err, _out, stderr) => {
-      if (err) {
-        // O stderr do chromium é o que diz o que aconteceu. Devolver a linha de comando em vez do
-        // motivo foi um defeito que o benchmark de GPU já pagou uma vez.
-        const linha = String(stderr || err.message || '').trim().split('\n').filter(Boolean).pop();
-        return resolve({ ok: false, motivo: 'falhou', detalhe: (linha || '').slice(0, 300) });
-      }
-      // O chromium sai 0 mesmo quando não escreveu nada — conferir o arquivo é o que separa
-      // "renderizou" de "terminou".
-      try {
-        const st = fs.statSync(destino);
-        if (!st.size) return resolve({ ok: false, motivo: 'vazio' });
-      } catch { return resolve({ ok: false, motivo: 'vazio' }); }
-      resolve({ ok: true, caminho: destino });
+    execFile(bin, args, { timeout: 60000 }, (err, _saida, stderr) => {
+      if (!err) { resolve(null); return; }
+      resolve(String(stderr || err.message || '').trim().split('\n').filter(Boolean).pop() || 'sem detalhe');
     });
   });
 }
 
-const servidor = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
-
-  // O healthcheck é isento do token DE PROPÓSITO: o poll do portal não passa pelo proxy, então
-  // não carrega o header. Um gate aqui faz o app nunca ficar "pronto".
-  if (url.pathname === '/healthz') return res.end('ok');
-
-  if (TOKEN && req.headers['x-vssh-app-token'] !== TOKEN) return json(res, 403, { erro: 'token' });
-
-  if (url.pathname === '/capabilities') {
-    const bin = acharChromium();
-    return json(res, 200, {
-      capability: 'print/v1',
-      ok: !!bin,
-      // Nomear o pacote é o que transforma "não funciona" em uma linha de comando para quem
-      // administra. `requiredPackages` já recusa a instalação sem ele; isto cobre o servidor em
-      // que alguém o removeu depois. E nomear TODOS os que serviriam é o que impede a mensagem de
-      // mandar instalar chromium num servidor que já tem Chrome — o erro que originou esta lista.
-      motivo: bin ? null
-        : `nenhum navegador da família chromium encontrado nesta estação. Qualquer um destes serve: ${CANDIDATOS.join(', ')} (apt-get install -y chromium)`,
-    });
+async function renderizar(origem, destino) {
+  // Um PDF já é o que esta rota entrega. O chromium o imprimiria pela tela do visualizador dele.
+  if (/\.pdf$/i.test(origem)) {
+    if (destino && path.resolve(destino) !== path.resolve(origem)) fs.copyFileSync(origem, destino);
+    return { ok: true, caminho: destino || origem };
   }
 
-  if (url.pathname === '/render' && req.method === 'POST') {
-    let bruto = '';
-    for await (const p of req) {
-      bruto += p;
-      if (bruto.length > 64 * 1024) return json(res, 413, { ok: false, motivo: 'corpo grande demais' });
-    }
-    let corpo;
-    try { corpo = JSON.parse(bruto || '{}'); } catch { return json(res, 400, { ok: false, motivo: 'json' }); }
+  const bin = acharChromium();
+  if (!bin) return { ok: false, motivo: 'sem-chromium' };
 
-    const origem = String(corpo.origem || '');
-    if (!origem.startsWith('/') || origem.includes('\0')) {
-      return json(res, 400, { ok: false, motivo: 'caminho-invalido' });
-    }
-    if (!RENDERIZAVEIS.test(origem)) return json(res, 400, { ok: false, motivo: 'tipo-nao-suportado' });
-    if (!fs.existsSync(origem)) return json(res, 404, { ok: false, motivo: 'nao-encontrado' });
+  // O PDF nasce numa pasta só desta impressão, e só vai para o destino depois de conferido: um
+  // arquivo que já estava no destino não passa pelo resultado de uma impressão que falhou.
+  const base = app.dados();
+  fs.mkdirSync(base, { recursive: true });
+  const pasta = fs.mkdtempSync(path.join(base, 'impressao-'));
+  try {
+    const pronto = path.join(pasta, 'saida.pdf');
+    const falha = await imprimir(bin, origem, path.join(pasta, 'perfil'), pronto);
+    if (falha !== null) return { ok: false, motivo: 'falhou', detalhe: falha.slice(0, 300) };
+    // O chromium sai com 0 mesmo quando não escreveu nada.
+    if (!fs.statSync(pronto, { throwIfNoEntry: false })?.size) return { ok: false, motivo: 'vazio' };
+    if (!destino) return { ok: true, caminho: guardarAoLado(pronto, origem) };
+    fs.copyFileSync(pronto, destino);
+    return { ok: true, caminho: destino };
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}
 
-    const destino = corpo.destino ? String(corpo.destino) : destinoPadrao(origem);
-    if (!destino.startsWith('/') || !/\.pdf$/i.test(destino)) {
-      return json(res, 400, { ok: false, motivo: 'destino-invalido' });
-    }
+async function atenderRender(req) {
+  const bruto = await lerCorpo(req);
+  if (!bruto) return [413, { ok: false, motivo: 'corpo grande demais' }];
+  let corpo;
+  try { corpo = JSON.parse(bruto.toString('utf8') || '{}'); } catch { corpo = null; }
+  if (!corpo || typeof corpo !== 'object') return [400, { ok: false, motivo: 'json' }];
 
-    // Nenhuma checagem de permissão aqui, e é decisão: este processo roda COMO o usuário Linux
-    // dono da sessão. Ele não alcança nada que a pessoa já não alcançasse com um terminal — e uma
-    // camada de permissão própria seria uma segunda noção de quem pode o quê.
-    return json(res, 200, await renderizar(origem, destino));
+  const origem = String(corpo.origem || '');
+  if (!origem.startsWith('/') || origem.includes('\0')) return [400, { ok: false, motivo: 'caminho-invalido' }];
+  if (!RENDERIZAVEIS.test(origem)) return [400, { ok: false, motivo: 'tipo-nao-suportado' }];
+  if (!fs.statSync(origem, { throwIfNoEntry: false })?.isFile()) return [404, { ok: false, motivo: 'nao-encontrado' }];
+
+  const destino = corpo.destino ? String(corpo.destino) : null;
+  if (destino && (!destino.startsWith('/') || destino.includes('\0') || !/\.pdf$/i.test(destino))) {
+    return [400, { ok: false, motivo: 'destino-invalido' }];
   }
 
-  json(res, 404, { erro: 'rota' });
+  // Nenhuma permissão se confere aqui, por decisão: o processo roda como a pessoa, e alcança o que
+  // ela alcança com um terminal. Uma camada própria seria uma segunda noção de quem pode o quê.
+  try {
+    return [200, await renderizar(origem, destino)];
+  } catch (err) {
+    // A pasta sem permissão de escrita e o disco cheio chegam aqui, com a frase do sistema.
+    return [200, { ok: false, motivo: 'falhou', detalhe: String(err.message).slice(0, 300) }];
+  }
+}
+
+// O portão recusa quem não traz o token do ambiente e responde o `/saude`.
+const server = http.createServer(servidor.portao(async (req, res) => {
+  const caminho = (req.url || '').split('?')[0];
+  try {
+    if (caminho === '/capabilities') {
+      const bin = acharChromium();
+      servidor.responderJson(res, 200, {
+        capability: 'print/v1',
+        ok: !!bin,
+        // O `requiredPackages` recusa a instalação sem um deles; isto cobre o servidor em que
+        // alguém o removeu depois.
+        motivo: bin ? null
+          : `nenhum navegador da família chromium encontrado nesta estação. Qualquer um destes serve: ${CANDIDATOS.join(', ')} (apt-get install -y chromium)`,
+      });
+      return;
+    }
+    if (caminho === '/render' && req.method === 'POST') {
+      servidor.responderJson(res, ...await atenderRender(req));
+      return;
+    }
+    servidor.responderJson(res, 404, { erro: 'rota' });
+  } catch (err) {
+    servidor.registrar(`${caminho}: ${err.message}`);
+    if (!res.headersSent) servidor.responderJson(res, 500, { ok: false, motivo: 'falhou', detalhe: String(err.message).slice(0, 300) });
+    else res.destroy();
+  }
+}));
+
+servidor.escutar(server).catch((err) => {
+  // Outra instância já atende neste socket, e para o lifecycle sair com 0 é estar de pé.
+  if (err.code === servidor.JA_ESCUTANDO) process.exit(0);
+  servidor.registrar(`não consegui escutar: ${err.message}`);
+  process.exit(1);
 });
-
-// Onde escutar é decisão do lifecycle: socket unix em $VSSH_APP_SOCKET
-// ou TCP em $VSSH_APP_PORT. `escutar()` lê as duas, limpa socket órfão de um processo morto a
-// SIGKILL — que com TCP não existe, porque a porta o kernel devolve sozinho — e falha alto quando
-// não veio endereço nenhum.
-escutar(servidor)
-  .then(({ transporte, endereco }) => {
-    console.log(`[print-engine] escutando em ${endereco} (${transporte})`);
-  })
-  .catch((err) => {
-    if (err.code === 'VSSH_APP_JA_ESCUTANDO') {
-      console.log(`[print-engine] ${err.message}`);
-      process.exit(0);
-    }
-    console.error('[print-engine] não consegui escutar:', err.message);
-    process.exit(1);
-  });

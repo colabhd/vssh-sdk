@@ -223,13 +223,31 @@ class TestBackendDePe(unittest.TestCase):
     def test_a_fila_da_pasta_vem_em_ordem_natural_e_so_com_midia(self):
         pasta = os.path.join(self.tmp, "serie")
         os.makedirs(pasta)
-        for nome in ("ep10.mkv", "ep2.mkv", "ep1.mkv", "capa.jpg", "notas.txt"):
+        # O `._ep2.mkv` é o que uma pasta copiada de um Mac traz ao lado de cada vídeo.
+        for nome in ("ep10.mkv", "ep2.mkv", "ep1.mkv", "Épilogo.mkv", "zz.mkv", "._ep2.mkv", "capa.jpg", "notas.txt"):
             with open(os.path.join(pasta, nome), "wb") as fh:
                 fh.write(b"x")
         status, r = self.json("GET", f"/api/vizinhos?caminho={quote(os.path.join(pasta, 'ep2.mkv'))}")
         self.assertEqual(status, 200)
-        self.assertEqual([i["nome"] for i in r["itens"]], ["ep1.mkv", "ep2.mkv", "ep10.mkv"])
+        self.assertEqual([i["nome"] for i in r["itens"]], ["ep1.mkv", "ep2.mkv", "ep10.mkv", "Épilogo.mkv", "zz.mkv"])
         self.assertEqual(r["atual"], 1)
+
+    def test_marcas_gravadas_ao_mesmo_tempo_ficam_todas(self):
+        # Duas janelas tocando gravam a marca juntas, cada pedido numa thread do backend.
+        filmes = [os.path.join(self.tmp, f"junto {i}.mkv") for i in range(24)]
+        for filme in filmes:
+            with open(filme, "wb") as fh:
+                fh.write(b"x")
+        fios = [threading.Thread(target=self.json, args=("POST", "/api/marca", {"caminho": f, "seg": 600, "dur": 5400}))
+                for f in filmes]
+        for fio in fios:
+            fio.start()
+        for fio in fios:
+            fio.join()
+        for filme in filmes:
+            _, aberto = self.json("POST", "/api/abrir", {"caminho": filme})
+            self.assertEqual(aberto["retomarEm"], 600, filme)
+            self.json("DELETE", f"/api/marca?caminho={quote(filme)}")
 
     def test_a_marca_aparece_em_recentes_e_esquecer_a_tira(self):
         filme = os.path.join(self.tmp, "filme longo.mkv")
