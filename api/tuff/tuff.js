@@ -2319,7 +2319,13 @@
   document.addEventListener('pointermove', (e) => { ponteiroX = e.clientX; }, { capture: true, passive: true });
   document.documentElement.addEventListener('pointerleave', () => { sob = null; olhar(); });
 
-  document.addEventListener('pointerdown', () => { porTecla = false; esconder(true); }, true);
+  document.addEventListener('pointerdown', () => {
+    porTecla = false;
+    // O aperto que chega na mesma volta do `pointerover`: a olhada roda já, para a espera que ela
+    // arma cair aqui embaixo, e a dica não abrir por cima do que o clique abriu.
+    if (olhada) { clearTimeout(olhada); olhar(); }
+    esconder(true);
+  }, true);
   document.addEventListener('dragstart', () => esconder(true), true);
   document.addEventListener('scroll', () => { if (aberta()) esconder(true); }, { capture: true, passive: true });
   document.addEventListener('wheel', () => { if (aberta()) esconder(true); }, { capture: true, passive: true });
