@@ -571,6 +571,10 @@
 // com a ordem nova, e a aba arrastada fica escolhida. O arraste começa depois de 5 px, para um
 // clique com a mão tremendo continuar sendo um clique. No toque, a tira rola de lado, e o arraste
 // fica de fora.
+//
+// Com a classe `tuff-abas--coluna`, a tira é uma coluna: as setas para cima e para baixo também
+// andam entre as abas, o arraste segue o eixo vertical, e a rolagem também. Quem põe e tira a classe
+// é a janela, a qualquer momento.
 
 (function () {
 
@@ -642,6 +646,13 @@
     for (const a of [...tira.children]) if (a.classList.contains('tuff-aba')) lista.append(a);
     return lista;
   }
+  const emColuna = (tira) => tira.classList.contains('tuff-abas--coluna');
+  // O passo de uma seta na tira: -1, 1, ou 0 para a tecla que não anda nela.
+  const passoDaTecla = (tira, tecla) => {
+    if (tecla === 'ArrowRight' || (tecla === 'ArrowDown' && emColuna(tira))) return 1;
+    if (tecla === 'ArrowLeft' || (tecla === 'ArrowUp' && emColuna(tira))) return -1;
+    return 0;
+  };
   const abasDe = (tira) => [...listaDe(tira).children].filter((c) => c.classList.contains('tuff-aba'));
 
   function escolher(el) {
@@ -656,6 +667,12 @@
     // trabalho inteira, com a janela encostada na borda da tela.
     const rt = tira.getBoundingClientRect();
     const ra = el.getBoundingClientRect();
+    if (emColuna(tira)) {
+      const pe = tira.querySelector(':scope > .tuff-aba-nova')?.offsetHeight || 0;
+      if (ra.top < rt.top) tira.scrollTop -= rt.top - ra.top;
+      else if (ra.bottom > rt.bottom - pe) tira.scrollTop += ra.bottom - (rt.bottom - pe);
+      return;
+    }
     const nova = tira.querySelector(':scope > .tuff-aba-nova')?.offsetWidth || 0;
     if (ra.left < rt.left) tira.scrollLeft -= rt.left - ra.left;
     else if (ra.right > rt.right - nova) tira.scrollLeft += ra.right - (rt.right - nova);
@@ -702,8 +719,8 @@
       const abas = abasDe(tira);
       const i = abas.indexOf(atual);
       let alvo = null;
-      if (e.key === 'ArrowRight') alvo = abas[(i + 1) % abas.length];
-      else if (e.key === 'ArrowLeft') alvo = abas[(i - 1 + abas.length) % abas.length];
+      const passo = passoDaTecla(tira, e.key);
+      if (passo) alvo = abas[(i + passo + abas.length) % abas.length];
       else if (e.key === 'Home') alvo = abas[0];
       else if (e.key === 'End') alvo = abas[abas.length - 1];
       else if (e.key === 'Delete' && aoFechar) {
@@ -723,25 +740,26 @@
     tira.addEventListener('keydown', (e) => {
       const atual = e.target.closest('.tuff-aba');
       if (!daTira(atual) || !e.ctrlKey || !e.shiftKey) return;
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const passo = passoDaTecla(tira, e.key);
+      if (!passo) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       const abas = abasDe(tira);
-      const vizinha = abas[abas.indexOf(atual) + (e.key === 'ArrowLeft' ? -1 : 1)];
+      const vizinha = abas[abas.indexOf(atual) + passo];
       if (!vizinha) return;
-      if (e.key === 'ArrowLeft') vizinha.before(atual); else vizinha.after(atual);
+      if (passo < 0) vizinha.before(atual); else vizinha.after(atual);
       atual.focus();
       reordenar(abasDe(tira));
     }, true);
     tira.addEventListener('pointerdown', (e) => {
       const a = e.target.closest('.tuff-aba');
       if (e.button !== 0 || e.pointerType === 'touch' || !daTira(a) || e.target.closest('.tuff-aba-fechar')) return;
-      arraste = { aba: a, x: e.clientX, id: e.pointerId, andou: false, antes: abasDe(tira) };
+      arraste = { aba: a, x: e.clientX, y: e.clientY, id: e.pointerId, andou: false, antes: abasDe(tira) };
     });
     tira.addEventListener('pointermove', (e) => {
       if (!arraste || e.pointerId !== arraste.id) return;
       if (!arraste.andou) {
-        if (Math.abs(e.clientX - arraste.x) < 5) return;
+        if (Math.abs(emColuna(tira) ? e.clientY - arraste.y : e.clientX - arraste.x) < 5) return;
         arraste.andou = true;
         arraste.aba.classList.add('tuff-aba--arrastando');
         // Com a captura na tira, o clique que fecha o gesto cai nela, e não numa aba: quem escolhe
@@ -749,9 +767,17 @@
         tira.setPointerCapture?.(e.pointerId);
       }
       // A aba vai para antes da primeira outra cujo meio fica à direita do ponteiro, e para o fim
-      // da lista (antes do "+") quando não há nenhuma.
+      // da lista (antes do "+") quando não há nenhuma. Na coluna vale o meio da altura, e uma aba
+      // que divide a linha com outras (as fixadas) conta pelo meio da largura.
       const outras = abasDe(tira).filter((x) => x !== arraste.aba);
-      const ref = outras.find((x) => { const r = x.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
+      const coluna = emColuna(tira);
+      const ref = outras.find((x) => {
+        const r = x.getBoundingClientRect();
+        if (!coluna) return e.clientX < r.left + r.width / 2;
+        if (e.clientY < r.top) return true;
+        if (e.clientY >= r.bottom) return false;
+        return r.width < tira.clientWidth / 2 ? e.clientX < r.left + r.width / 2 : e.clientY < r.top + r.height / 2;
+      });
       if (ref && arraste.aba.nextElementSibling !== ref) fila.insertBefore(arraste.aba, ref);
       else if (!ref && fila.lastElementChild !== arraste.aba) fila.append(arraste.aba);
     });

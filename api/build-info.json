@@ -44,10 +44,10 @@
       "sha256": "ac44faa78ed8c438f4e522f9fc3cba76d177c074cfc3544666deb39b28676513"
     },
     "api/tuff/contrato.json": {
-      "sha256": "93ae615d23bfe97c7c3fadfeef121604dc3d6515bbcbba7dd529eba3f7b926a9"
+      "sha256": "d354b3493b62cc844010d1334dac2b6811e93ca044044807cb409f1e16c1e9af"
     },
     "api/tuff/docs/componentes.html": {
-      "sha256": "e39ff84687efd36436771a2762dd1d184bce40497d10a05fe62ba94a66458203"
+      "sha256": "a2114c9fd871b639f3a3e4b236150dcd2b72a3744f2818cd5ed3d326868b4cac"
     },
     "api/tuff/fonts/OFL.txt": {
       "sha256": "bf4dc6d13a8cccd4807133c77a1ee9619a16b92cb23322258725ab6731c2f6e5"
@@ -77,10 +77,10 @@
       "sha256": "cc0c7ae86684f105f4c7e8143d63bf75eee0dec6ba590e0e170bbbefb14a9fd5"
     },
     "api/tuff/tuff.css": {
-      "sha256": "94b5d103630a2cc21de064f3ad1fc9c0dd00226224d573b5e27c15cba8355320"
+      "sha256": "e95b33c840833cd1273f4a73ca826d8f52129210f43cfc9b0958fc438c88b766"
     },
     "api/tuff/tuff.js": {
-      "sha256": "510915e890bee9584b7e126fbafb54b731fec87c18ef53b8fbff4056d62d6f22"
+      "sha256": "da381263990bdf820417fc91eaed23a3d79a2aa64598623c81437c7ac5b7137e"
     },
     "api/tuff/vendor/geotiff-LICENCAS.txt": {
       "sha256": "48fe558bdf8ac64674a9104c2e679400368d529dd36de972419c9d0cfc9d4a40"
