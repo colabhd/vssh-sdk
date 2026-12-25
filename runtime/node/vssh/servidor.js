@@ -31,6 +31,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const net = require('node:net');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const app = require('./app.js');
 
 const SEM_ENDERECO = 'SEM_ENDERECO';
@@ -179,12 +180,39 @@ async function escutar(server, opcoes = {}) {
 
 // ── O portão e o /saude ─────────────────────────────────────────────────────
 
+// Um JSON grande sai comprimido daqui para quem aceita gzip. Entre a estação e o navegador há o túnel
+// até o portal e o enlace do portal até a borda, e só da borda em diante alguém comprimiria: uma
+// transcrição de 3 h são 2 MB nesses dois trechos, e 0,4 MB em gzip. Abaixo do piso a compressão não
+// poupa um pacote que se note, e o nível 5 custa 25 ms em 2 MB.
+const COMPRIMIR_DE = 8 * 1024;
+const NIVEL_DO_GZIP = 5;
+
+/** O `Accept-Encoding` pede gzip? `gzip;q=0` é a recusa dele, e `*` vale para o que não foi dito. */
+function aceitaGzip(aceita) {
+  const pesos = new Map();
+  for (const parte of String(aceita || '').split(',')) {
+    const [nome, ...parametros] = parte.split(';').map((x) => x.trim().toLowerCase());
+    const q = parametros.find((x) => x.startsWith('q='));
+    pesos.set(nome, q ? Number(q.slice(2)) || 0 : 1);
+  }
+  return (pesos.get('gzip') ?? pesos.get('*') ?? 0) > 0;
+}
+
 /** Uma resposta JSON inteira, com `Content-Length`, para a conexão poder ser reusada. */
 function responderJson(res, status, obj, cabecalhos = {}) {
-  const corpo = Buffer.from(JSON.stringify(obj), 'utf8');
+  let corpo = Buffer.from(JSON.stringify(obj), 'utf8');
+  const daCompressao = {};
+  if (corpo.length >= COMPRIMIR_DE && !Object.keys(cabecalhos).some((k) => k.toLowerCase() === 'content-encoding')) {
+    daCompressao.Vary = 'Accept-Encoding';
+    if (aceitaGzip(res.req?.headers['accept-encoding'])) {
+      corpo = zlib.gzipSync(corpo, { level: NIVEL_DO_GZIP });
+      daCompressao['Content-Encoding'] = 'gzip';
+    }
+  }
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': String(corpo.length),
+    ...daCompressao,
     ...cabecalhos,
   });
   res.end(corpo);

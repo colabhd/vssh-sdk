@@ -206,7 +206,7 @@
       "sha256": "e82ccb6b6960fdbc489ee66605ad783820b2f9b146c9f9218cca11de6035da49"
     },
     "runtime/node/vssh/servidor.js": {
-      "sha256": "08b0c86287bd1e7c6a5be3894cfae99437b8f60309daef18ac5b3d9152f07625"
+      "sha256": "cd094f48e6f3f01bb926fe69082ec6693a30a289a3cd17296cdf1644424dcccd"
     },
     "runtime/node/vssh/trabalhos.js": {
       "sha256": "d83e2f78f71a8beee6a002fcdd923d47051ef502b9bd54c3ecd32410e4aa8a92"
@@ -254,7 +254,7 @@
       "sha256": "cbcceab47a69695b8228372e0f069ad1481ada6c004a2404056bdab432d4d959"
     },
     "runtime/python/vssh/servidor.py": {
-      "sha256": "afcb94d1029a86a3a4f842f11aa4e04a1c574d0ce88a176b2e474bd8f522d754"
+      "sha256": "5c02e804a7b91c1617acfec48695198f8f9f3a8152139bcf66fa40d25a644804"
     },
     "runtime/python/vssh/trabalhos.py": {
       "sha256": "cabf65a813893c1bd820213ed7d6a8acdb2c64d23130a8f0dde7b8e8263ed686"

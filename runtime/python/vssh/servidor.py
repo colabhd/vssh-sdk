@@ -32,6 +32,7 @@ o Python do Windows não tem `AF_UNIX`, e é de lá que os testes sobem o app.
 """
 
 import errno
+import gzip
 import hmac
 import http.client
 import http.server
@@ -310,6 +311,30 @@ class _Contado:
 
 # ── O handler base ────────────────────────────────────────────────────────────────────────────
 
+# Um JSON grande sai comprimido daqui para quem aceita gzip. Entre a estação e o navegador há o túnel
+# até o portal e o enlace do portal até a borda, e só da borda em diante alguém comprimiria: uma
+# transcrição de 3 h são 2 MB nesses dois trechos, e 0,4 MB em gzip. Abaixo do piso a compressão não
+# poupa um pacote que se note, e o nível 5 custa 25 ms em 2 MB.
+COMPRIMIR_DE = 8 * 1024
+NIVEL_DO_GZIP = 5
+
+
+def _aceita_gzip(aceita):
+    """O `Accept-Encoding` pede gzip? `gzip;q=0` é a recusa dele, e `*` vale para o que não foi dito."""
+    pesos = {}
+    for parte in (aceita or '').split(','):
+        nome, *parametros = [x.strip().lower() for x in parte.split(';')]
+        peso = 1.0
+        for x in parametros:
+            if x.startswith('q='):
+                try:
+                    peso = float(x[2:])
+                except ValueError:
+                    peso = 0.0
+        pesos[nome] = peso
+    return pesos.get('gzip', pesos.get('*', 0.0)) > 0
+
+
 class Pedido(http.server.BaseHTTPRequestHandler):
     """HTTP/1.1 com keep-alive, log calado por pedido, o portão de token e o `/saude`.
 
@@ -473,8 +498,17 @@ class Pedido(http.server.BaseHTTPRequestHandler):
 
     def responder_json(self, status, obj, cabecalhos=None):
         corpo = _app._utf8(json.dumps(obj, ensure_ascii=False, separators=(',', ':')))
+        comprimivel = len(corpo) >= COMPRIMIR_DE and not any(
+            k.lower() == 'content-encoding' for k in (*self.cabecalhos_fixos, *(cabecalhos or {})))
+        comprimir = comprimivel and _aceita_gzip(self.headers.get('Accept-Encoding'))
+        if comprimir:
+            corpo = gzip.compress(corpo, NIVEL_DO_GZIP, mtime=0)
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
+        if comprimir:
+            self.send_header('Content-Encoding', 'gzip')
+        if comprimivel:
+            self.send_header('Vary', 'Accept-Encoding')
         self.send_header('Content-Length', str(len(corpo)))
         for k, v in self.cabecalhos_fixos.items():
             self.send_header(k, v)
