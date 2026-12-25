@@ -1,0 +1,77 @@
+{
+  "id": "@@id@@",
+  "name": "Hello World (@@runtime@@)",
+  "version": "5.0.0",
+  "traducoes": {
+    "en": {
+      "name": "Hello World (@@runtime@@)",
+      "description": "An example @@runtime@@ app showing the environment bridge, file access, system tray, audio, printing, secret vault, and job queue."
+    },
+    "es": {
+      "name": "Hello World (@@runtime@@)",
+      "description": "Aplicación de ejemplo en @@runtime@@ que muestra el puente con el entorno, el acceso a archivos, la bandeja, el sonido, la impresión, el almacén de secretos y la cola de tareas."
+    }
+  },
+  "icon": "icon.svg",
+  "icone": { "glifo": "icone/glifo.svg" },
+  "category": "Utility",
+  "developer": { "name": "colabhd", "url": "https://github.com/colabhd" },
+  "license": "MIT",
+  "description": "Um app de exemplo, com backend em @@runtime@@, para quem escreve apps: mostra a ponte com o ambiente, o acesso a arquivos, a bandeja, o som, a impressão, o cofre de segredos e a fila de processamento.",
+  "requiredPackages": [
+    "ffmpeg"
+  ],
+  "gpu": true,
+  "recursos": {
+    "fila": true
+  },
+  "resources": {
+    "memoryMax": "512M",
+    "tasksMax": "128"
+  },
+  "secrets": [
+    {
+      "name": "HELLO_SEGREDO",
+      "description": "Qualquer texto. Serve só para demonstrar o cofre: guarde aqui, reinicie o app, e a galeria mostra que ele chegou, sem nunca mostrar o valor.",
+      "required": false
+    }
+  ],
+  "opens": {
+    "extensions": [
+      "hello"
+    ]
+  },
+  "handles": "editor",
+  "contributes": {
+    "ajuda": { "pasta": "ajuda", "inicio": "comecar" },
+    "comandos": [
+      { "nome": "@@id@@", "roda": "bin/hello.@@extensao@@", "backend": true, "descricao": "Pergunta a hora ao backend deste app e a escreve." }
+    ],
+    "mcp": { "roda": "bin/mcp.@@extensao@@", "backend": true, "descricao": "Pergunta a hora ao backend deste app." },
+    "settings": "configuracoes.js",
+    "settingsOptIn": true,
+    "contextMenu": [
+      {
+        "id": "painel",
+        "superficie": "icone-do-app",
+        "rotulo": "Abrir o painel",
+        "acao": "abrirRota",
+        "rota": "?painel=1",
+        "ordem": 12
+      }
+    ]
+  },
+  "backend": {
+    "runtime": "@@interpretador@@",
+    "transport": "socket",
+    "entrypoint": "@@entrypoint@@",
+    "exige": { "@@exige@@": "@@versaoMinima@@" },
+    "healthcheckPath": "/saude",
+    "aoFechar": "encerrar"
+  },
+  "window": {
+    "title": "Hello World (@@runtime@@)",
+    "width": 900,
+    "height": 640
+  }
+}

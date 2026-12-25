@@ -95,9 +95,12 @@ cabeçalhos de seção dos comentários.
 
 Cada um destes tem um modo de falha silencioso, e é por isso que estão aqui.
 
-- Os dois templates são o mesmo app em dois runtimes: mesmas peças, mesmas rotas, e o
-  `frontend/galeria.js` e a pasta `ajuda/` byte a byte idênticos. `tests/galeria-paridade.test.js`
-  reprova a deriva. Uma peça nova entra nos dois lados no mesmo commit.
+- Os dois templates são o mesmo app em dois runtimes. O que eles têm em comum (`frontend/`, `ajuda/`,
+  `icone/`, `configuracoes.js` e `vssh-app.json`) se edita em `scripts/fonte-dos-templates/`, e
+  `node scripts/gerar-templates.js` escreve as duas cópias; uma mudança feita direto na cópia se
+  perde na próxima geração. O que muda de um runtime para o outro é um `@@marcador@@` da tabela
+  `VARIANTES`. O backend e os comandos de `bin/` são escritos em cada linguagem, e uma rota nova
+  entra nos dois no mesmo commit. `tests/galeria-paridade.test.js` reprova a deriva.
 - O `vssh-app-publish` valida contra `api/vssh-app.schema.json`. Um checkout sem `api/` cai nas
   checagens mínimas e diz isso numa anotação do run. O validador implementa um subconjunto de
   JSON Schema (type, enum, pattern, not, required, properties, propertyNames,
@@ -126,7 +129,7 @@ Um teste mede comportamento, executando. O que vincula:
 
   | arquivo | junção que ele fecha |
   |---|---|
-  | `tests/galeria-paridade.test.js` | as duas galerias, byte a byte, e os dois manifestos |
+  | `tests/galeria-paridade.test.js` | os dois templates e a fonte que os gera, e as rotas dos dois backends |
   | `tests/template-galeria.test.js` | a marcação, o comportamento e as rotas do template Node |
   | `tests/docs-links.test.js` | todo link e âncora de `.md` e o arquivo e o cabeçalho que existem |
   | `tests/workflows.test.js` | os `.yml` e os bytes que o YAML aceita |
@@ -156,7 +159,7 @@ Rode o que a sua mudança alcança, com `node --test --test-concurrency=1 --test
 | O reusable que o CI de um app chama | `.github/workflows/_publish-app-reusable.yml` |
 | Publicar os templates e exemplos daqui | `.github/workflows/publish-apps.yml` (pede o secret `VSSH_REPO_PUBLISH_TOKEN` e a var `VSSH_REPO_API`) |
 | O CI deste repositório | `.github/workflows/ci.yml` |
-| Os templates | `templates/hello-vssh-app{,-node}/` + `tests/galeria-paridade.test.js` + `tests/template-galeria.test.js` + `tests/browser/template-fora-do-ambiente.test.js` (o SDK de verdade, num Chrome) + `tests/browser/palco-do-app.test.js` (a ajuda do template executada) + `tests/template-banco.test.js` (a peça do banco nos dois backends, de pé) |
+| Os templates | `scripts/fonte-dos-templates/` (o que os dois têm em comum) + `scripts/gerar-templates.js` (escreve as cópias) + `templates/hello-vssh-app{,-node}/` (os backends e o `bin/` de cada linguagem) + `tests/galeria-paridade.test.js` + `tests/template-galeria.test.js` + `tests/browser/template-fora-do-ambiente.test.js` (o SDK de verdade, num Chrome) + `tests/browser/palco-do-app.test.js` (a ajuda do template executada) + `tests/template-banco.test.js` (a peça do banco nos dois backends, de pé) |
 | Os exemplos | `examples/palco/` (testes em `examples/palco/test/`), `examples/lupa/` (testes em `examples/lupa/test/`; o PDF pesado, desenhado na estação, é `backend/paginas.py` + `frontend/paginas-da-estacao.js` + `tests/browser/lupa-pdf-pesado.test.js`, e o que muda no pdf.js está em `frontend/vendor/pdfjs/ALTERACOES.md`), `examples/print-engine/` (`tests/browser/print-engine.test.js`, o motor de pé com um Chrome) |
 | Conceitos, guias e a aparência (o Tuff) | `docs/`; `docs/aparencia/` é autorado, e o que ele cita (classe `tuff-*`, ícone `#ico-*`) é conferido no build do site contra `api/tuff/` |
 | O site da documentação | `scripts/gerar-site.js` (o Markdown que ele aceita, mais as cercas `html vivo` e `tuff-icones`), `scripts/realce.js` (o realce, uma tabela de regras por linguagem), `site/` (índice, folha, busca), `.github/workflows/site.yml`; `tests/site.test.js` gera o site de verdade e mede a saída |
