@@ -52,7 +52,7 @@ existe quando o manifesto declara o campo dela.
 
 ## Os tópicos do ambiente
 
-Um tópico de app liga a um do ambiente por `{{t:ambiente/<id>|texto}}`. Os 62 que existem:
+Um tópico de app liga a um do ambiente por `{{t:ambiente/<id>|texto}}`. Os 63 que existem:
 
 | id | título |
 |---|---|
@@ -106,6 +106,7 @@ Um tópico de app liga a um do ambiente por `{{t:ambiente/<id>|texto}}`. Os 62 q
 | `placa-de-video` | A placa de vídeo da estação |
 | `portal-nao-responde` | O portal não está respondendo |
 | `praticar` | Praticar os gestos |
+| `previa-de-arquivo` | Ver o que há num arquivo sem abri-lo |
 | `propriedades` | Ver e mudar as propriedades de um arquivo ou de um atalho |
 | `renomear` | Mudar o nome de um arquivo |
 | `rodar-um-script` | Rodar um script e ver o resultado |

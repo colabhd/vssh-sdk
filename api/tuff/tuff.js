@@ -485,10 +485,10 @@
   // é o tipo que traz um ícone próprio no manifesto. Nas duas, o selo leva a cor do app e o texto
   // curto dele, e sem texto não há selo. O ícone e o material são URLs da mesma origem; num `data:` o
   // navegador não os carrega. Com `previa`, a miniatura que o arquivo guarda ocupa o quadro no lugar
-  // da folha, e o selo fica por cima dela; quem desenha escuta o `error` da `<image>` e volta à
+  // da folha, e o selo fica por cima dela, na cor de `tipo` (um dos `TIPOS`) quando não há `cor`; quem desenha escuta o `error` da `<image>` e volta à
   // folha.
-  function doApp({ cor, icone, material, selo: texto, previa } = {}) {
-    const c = /^#[0-9a-f]{6}$/i.test(String(cor || '')) ? cor : TIPOS.outro.selo;
+  function doApp({ cor, icone, material, selo: texto, previa, tipo } = {}) {
+    const c = /^#[0-9a-f]{6}$/i.test(String(cor || '')) ? cor : (TIPOS[tipo] || TIPOS.outro).selo;
     const href = /^\/[^\s"<>]*$/.test(String(icone || '')) ? icone.replace(/&/g, '&amp;') : '';
     const pano = /^\/[^\s"<>]*$/.test(String(material || '')) ? material.replace(/&/g, '&amp;') : '';
     const foto = /^\/[^\s"<>]*$/.test(String(previa || '')) ? previa.replace(/&/g, '&amp;') : '';

@@ -201,6 +201,10 @@
       "titulo": "Praticar os gestos"
     },
     {
+      "id": "previa-de-arquivo",
+      "titulo": "Ver o que há num arquivo sem abri-lo"
+    },
+    {
       "id": "propriedades",
       "titulo": "Ver e mudar as propriedades de um arquivo ou de um atalho"
     },
