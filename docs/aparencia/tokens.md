@@ -46,13 +46,13 @@ passa de 3:1 sobre a peça, o mínimo de um componente de interface.
 
 | token | valor | uso |
 |---|---|---|
-| `--ds-text` | `#ececec` | o corpo |
-| `--ds-text-mid` | `#ffffff` | títulos e o que sobe um degrau |
-| `--ds-text-dim` | `#c4c4c4` | descrição, rótulo, o que fica um degrau abaixo |
+| `--ds-text` | `#d8d8d8` | o corpo |
+| `--ds-text-mid` | `#ededed` | títulos e o que sobe um degrau |
+| `--ds-text-dim` | `#a0a0a0` | descrição, rótulo, o que fica um degrau abaixo |
 | `--ds-text-inv` | `#ffffff` | texto branco fixo |
 | `--ds-on-accent` | `#ffffff` | texto sobre `--ds-accent` |
 
-O texto apagado passa de 7:1 sobre as três superfícies e sobre o campo (7,03:1, o pior caso).
+O texto apagado passa de 4,5:1 sobre as três superfícies e sobre o campo (4,69:1, o pior caso).
 
 O `--ds-on-accent` muda com a cor. Branco sobre o azul padrão dá 6,40:1; quando a pessoa escolhe
 uma cor, o shell o reescreve: branco quando o branco passa de 4,5:1 sobre ela, e `#1b1b1b` quando
@@ -126,11 +126,11 @@ O realce de código deste site usa exatamente essas seis.
 |---|---|
 | `--ds-font` | `'Instrument Sans'`, com a pilha do sistema atrás |
 | `--ds-font-mono` | `'JetBrains Mono'`, `'Cascadia Code'`, `Consolas`, monospace |
-| `--tuff-size-2xs` … `--tuff-size-2xl` | 11, 12, 14, 14, 15, 18 e 24px |
+| `--tuff-size-2xs` … `--tuff-size-2xl` | 10, 11, 12, 13, 14, 16 e 20px |
 | `--tuff-weight-n`, `-m`, `-b` | 400, 500, 600 |
 
-O corpo é o `--tuff-size-md`, 14px, e o rótulo de um controle é o `sm`, com a mesma medida. Uma
-nota ou uma legenda desce para o `xs`, 12px, e o `2xs` só cabe em contador e inicial. Os títulos sobem por peso e cor antes de subir
+13px é a medida do ambiente (`--tuff-size-md`): o conteúdo de um app respira um pouco mais que a
+barra de tarefas, e as peças densas descem para `sm`. Os títulos sobem por peso e cor antes de subir
 por tamanho; uma página de app não é um artigo, e escalas grandes só empurram o conteúdo para baixo.
 Os tamanhos e pesos ficam em `--tuff-*` de propósito: são medidas, e não escolhas semânticas.
 
