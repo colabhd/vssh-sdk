@@ -443,6 +443,9 @@ function montarLupa() {
   const irPaginaPdf = (n) => {
     if (!noPdf()) return;
     visorPdf.viewer.currentPageNumber = Math.max(1, Math.min(visorPdf.doc.numPages, Math.round(n) || 1));
+    // O zoom volta ao lugar que o pdf.js anotou por último, e ele só anota num quadro depois da
+    // rolagem. Sem isto, ampliar logo depois do salto devolveria a pessoa à página de antes.
+    visorPdf.viewer.update();
   };
   $('pdf-pagina').addEventListener('change', () => irPaginaPdf(Number($('pdf-pagina').value)));
   $('pdf-pagina').addEventListener('keydown', (e) => {

@@ -116,7 +116,9 @@ async function abrirNaLupa(caminhoDosProgramas, arquivo = pdf) {
         ...(m ? { 'content-range': `bytes ${de}-${ate}/${size}` } : {}),
       });
       const fluxo = fs.createReadStream(arquivo, { start: de, end: ate });
-      fluxo.on('data', (d) => { conta.lidos += d.length; });
+      // O pdf.js abre o documento com um pedido do arquivo inteiro e o larga ao ver que a frente
+      // aceita Range. O que já estava no cano nessa hora varia com a máquina e fica fora da conta.
+      if (m) fluxo.on('data', (d) => { conta.lidos += d.length; });
       res.on('close', () => fluxo.destroy());
       fluxo.pipe(res);
       return;
