@@ -116,11 +116,11 @@
   --tuff-border-dark:  #1a1a1a;
   --tuff-border-focus: var(--tuff-accent);
 
-  /* Texto. O apagado passa no AA (4,5:1) sobre as três superfícies e sobre o campo: 9,88:1 em
-     `--tuff-bg`, 9,12:1 em `--tuff-bg2`, 8,12:1 em `--tuff-bg3` e 7,03:1 em `--tuff-bg-input`. */
-  --tuff-text:         #ececec;
-  --tuff-text-dim:     #c4c4c4;
-  --tuff-text-bright:  #ffffff;
+  /* Texto. O apagado passa no AA (4,5:1) sobre as três superfícies e sobre o campo: 6,59:1 em
+     `--tuff-bg`, 6,08:1 em `--tuff-bg2`, 5,41:1 em `--tuff-bg3` e 4,69:1 em `--tuff-bg-input`. */
+  --tuff-text:         #d8d8d8;
+  --tuff-text-dim:     #a0a0a0;
+  --tuff-text-bright:  #ededed;
   --tuff-text-inv:     #ffffff;
 
   /* Acentos. Os cinco tokens de destaque são os únicos que mudam em runtime: a
@@ -167,16 +167,13 @@
      nos ~100 ms até o arquivo chegar (`font-display: swap`). */
   --tuff-font:         'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --tuff-font-mono:    'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
-  /* O texto que se lê fica em 14 px e o de apoio em 12, como no Windows 11. `sm` é o rótulo de
-     controle e `md` é o corpo: os dois nomes têm a mesma medida, e um app os lê separados. O `2xs`
-     só cabe em contador e inicial, nunca numa frase. */
-  --tuff-size-2xs:     11px;
-  --tuff-size-xs:      12px;
-  --tuff-size-sm:      14px;
-  --tuff-size-md:      14px;
-  --tuff-size-lg:      15px;
-  --tuff-size-xl:      18px;
-  --tuff-size-2xl:     24px;
+  --tuff-size-2xs:     10px;
+  --tuff-size-xs:      11px;
+  --tuff-size-sm:      12px;
+  --tuff-size-md:      13px;
+  --tuff-size-lg:      14px;
+  --tuff-size-xl:      16px;
+  --tuff-size-2xl:     20px;
   --tuff-weight-n:     400;
   --tuff-weight-m:     500;
   --tuff-weight-b:     600;
@@ -348,6 +345,17 @@
   --tuff-segura-direita: env(safe-area-inset-right, 0px);
   --tuff-segura-baixo: env(safe-area-inset-bottom, 0px);
   --tuff-segura-esquerda: env(safe-area-inset-left, 0px);
+}
+
+/* No celular, o dedo numa tela estreita, a letra pequena sobe um ponto: o corpo vai a 14 px e as
+   notas a 12, lidos a um braço de distância. O tablet, largo, fica na escala da ferramenta, e os
+   títulos não mudam. */
+@media (pointer: coarse) and ((width < 600px) or (height < 480px)) {
+  :root {
+    --tuff-size-xs: 12px;
+    --tuff-size-sm: 13px;
+    --tuff-size-md: 14px;
+  }
 }
 
 }  /* @layer vssh */
