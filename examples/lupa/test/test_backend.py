@@ -38,6 +38,7 @@ TOKEN = "token-de-bancada"
 # As miniaturas pedem o Pillow e o `pdftoppm` que o manifesto declara; sem eles, os casos se pulam.
 TEM_PIL = importlib.util.find_spec("PIL") is not None
 TEM_PDFTOPPM = bool(shutil.which("pdftoppm"))
+TEM_TESSERACT = bool(shutil.which("tesseract"))
 TEM_JPEGTRAN = bool(shutil.which("jpegtran"))
 
 
@@ -307,6 +308,32 @@ class TestBackendDePe(unittest.TestCase):
             status, dados = self.json(f"/api/pagina?{consulta}")
             self.assertEqual(status, esperado, consulta)
             self.assertTrue(dados.get("error"), consulta)
+
+    @unittest.skipUnless(TEM_PIL and TEM_TESSERACT, "sem o Pillow ou o tesseract")
+    def test_o_texto_de_uma_foto_deitada_sai_em_linhas_com_a_posicao(self):
+        from PIL import Image, ImageDraw, ImageFont
+        pasta = self.pasta("texto", ["vazio.pdf"])
+        foto = os.path.join(pasta, "aviso.jpg")
+        im = Image.new("RGB", (1200, 800), "white")
+        d = ImageDraw.Draw(im)
+        d.text((120, 200), "Entrada pela porta", fill="black", font=ImageFont.load_default(60))
+        d.text((120, 600), "Outubro 2026", fill="black", font=ImageFont.load_default(60))
+        exif = Image.Exif()
+        exif[274] = 6   # a câmera gravou deitada, e o visualizador gira 90 graus para a direita
+        im.rotate(90, expand=True).save(foto, quality=92, exif=exif)
+        status, lido = self.json(f"/api/texto?caminho={quote(foto)}")
+        self.assertEqual(status, 200, lido)
+        linhas = [" ".join(p[2] for p in ln["palavras"]) for ln in lido["linhas"]]
+        self.assertEqual(linhas, ["Entrada pela porta", "Outubro 2026"])
+        self.assertNotEqual(lido["linhas"][0]["p"], lido["linhas"][1]["p"])
+        x, largura, _ = lido["linhas"][1]["palavras"][0]
+        self.assertAlmostEqual(x, 0.1, delta=0.02)
+        self.assertAlmostEqual(lido["linhas"][1]["y"], 0.77, delta=0.04)
+        # A página é de um PDF, e a de um PDF torto não sai.
+        self.assertEqual(self.json(f"/api/texto?caminho={quote(foto)}&n=1")[0], 400)
+        torto = quote(os.path.join(pasta, "vazio.pdf"))
+        self.assertEqual(self.json(f"/api/texto?caminho={torto}")[0], 400)
+        self.assertEqual(self.json(f"/api/texto?caminho={torto}&n=1")[0], 422)
 
     def test_o_tipo_que_o_navegador_desenha_nao_passa_pelo_servidor(self):
         pasta = self.pasta("do-navegador", ["a.svg", "b.avif", "c.tif", "d.heic"])

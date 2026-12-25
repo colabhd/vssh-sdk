@@ -386,6 +386,13 @@ function montarLupa() {
         caminho: item.caminho, ...pagina, v: String(ficha.modificado || ''),
       })}`,
     });
+    // Uma página sem letra nenhuma ganha o texto que a estação lê dela. Num documento com senha a
+    // estação não abre a página.
+    P.texto = !ficha.leTexto || tarefa.comSenha ? null : TextoDaEstacao.ligar(doc, {
+      url: (n) => `api/texto?${new URLSearchParams({ caminho: item.caminho, n, v: String(ficha.modificado || '') })}`,
+      aoLer: (n) => pintarLeitura(`Lendo a página ${n} de ${doc.numPages}`),
+      aoLido: () => { fimDaLeitura = setTimeout(pintarLeitura, 1000); },
+    });
     // A página em que outro app pediu o arquivo (`vssh.arquivos.abrir(caminho, pagina)`) vale
     // quando as páginas existem, depois da escala do `pagesinit`.
     if (item.pagina > 1) {
@@ -413,6 +420,9 @@ function montarLupa() {
       visorPdf.viewer.setDocument(null);
       visorPdf.link.setDocument(null, null);
       visorPdf.doc = null;
+      if (visorPdf.texto) visorPdf.texto.buscando(false);
+      visorPdf.texto = null;
+      pintarLeitura();
       visorPdf.item = null;
     }
     if (gradePdf) { gradePdf.destruir(); gradePdf = null; }
@@ -498,6 +508,15 @@ function montarLupa() {
   // Maiúsculas e acentos não contam: "acao" acha "Ação" (`matchDiacritics: false`). A camada de
   // texto é a mesma que deixa selecionar e copiar, com o Ctrl+C do navegador.
 
+  // Numa página escaneada quem lê o texto é a estação (`texto-da-estacao.js`). A busca aberta lê o
+  // documento inteiro, uma página atrás da outra, e fechá-la interrompe a leitura.
+  let fimDaLeitura = null;
+  function pintarLeitura(texto = '') {
+    clearTimeout(fimDaLeitura);
+    $('busca-leitura').textContent = texto;
+    $('busca-leitura').hidden = !texto;
+  }
+
   let esperaDaBusca = null;
   function buscar(tipo, paraTras) {
     if (!noPdf()) return;
@@ -512,6 +531,15 @@ function montarLupa() {
     $('busca').hidden = false;
     $('busca-campo').focus();
     $('busca-campo').select();
+    if (visorPdf.texto) {
+      visorPdf.texto.buscando(true);
+      // O pdf.js guarda o texto de cada página que percorreu, e o de uma busca interrompida está
+      // incompleto.
+      if (visorPdf.texto.ficouPelaMetade()) {
+        visorPdf.find.setDocument(null);
+        visorPdf.find.setDocument(visorPdf.doc);
+      }
+    }
     // Reaberta com o texto de antes, a busca volta a destacar e a contar.
     if ($('busca-campo').value) buscar('', false);
   }
@@ -519,6 +547,8 @@ function montarLupa() {
     if ($('busca').hidden) return;
     $('busca').hidden = true;
     $('busca-contagem').textContent = '';
+    if (visorPdf && visorPdf.texto) visorPdf.texto.buscando(false);
+    pintarLeitura();
     if (visorPdf) visorPdf.eventBus.dispatch('findbarclose', { source: null });
     $('pdf-rolagem').focus({ preventScroll: true });
   }
@@ -1185,6 +1215,7 @@ function montarLupa() {
       } catch { /* sem metadados */ }
     }
     if (item !== atual) return;
+    prepararTexto(item, f);
     const exposicao = [f.abertura, f.exposicao, f.iso && `ISO ${f.iso}`, f.focal].filter(Boolean).join(' · ');
     const linhas = [
       ['Nome', item.nome],
@@ -1210,6 +1241,48 @@ function montarLupa() {
       return [dt, dd];
     }));
   }
+
+  // O texto de uma foto fica na ficha dela. A leitura é um botão, porque a maior parte das fotos não
+  // tem texto nenhum. O Tesseract lê o que o Pillow da estação abre, e a ficha só tem o `formato`
+  // de um desses.
+  let textoDe = '';   // o arquivo e a versão que a seção mostra
+  function prepararTexto(item, f) {
+    const chave = `${item.caminho}\0${f.modificado || ''}`;
+    $('info-texto').hidden = !f.leTexto || !f.formato || ehPdf(item);
+    if (chave === textoDe) return;
+    textoDe = chave;
+    pintarTexto({ url: `api/texto?${new URLSearchParams({ caminho: item.caminho, v: String(f.modificado || '') })}` });
+  }
+  function pintarTexto({ url = $('btn-ler-texto').dataset.url, lendo = false, aviso = '', texto = '' }) {
+    $('btn-ler-texto').dataset.url = url;
+    $('btn-ler-texto').hidden = !!texto;
+    $('btn-ler-texto').disabled = lendo;
+    $('btn-ler-texto-t').textContent = lendo ? 'Lendo…' : 'Ler o texto';
+    $('info-texto-aviso').textContent = aviso;
+    $('info-texto-lido').textContent = texto;
+    $('info-texto-lido').hidden = !texto;
+    $('btn-copiar-texto').hidden = !texto;
+    $('btn-copiar-texto-t').textContent = 'Copiar';
+  }
+  $('btn-ler-texto').addEventListener('click', async () => {
+    const minha = textoDe;
+    const comFoco = document.activeElement === $('btn-ler-texto');
+    pintarTexto({ lendo: true });
+    let pronto;
+    try {
+      const { linhas } = await api($('btn-ler-texto').dataset.url);
+      pronto = linhas.length ? { texto: TextoDaEstacao.corrido(linhas) } : { aviso: 'Nenhum texto nesta imagem.' };
+    } catch { pronto = { aviso: 'O texto desta imagem não pôde ser lido.' }; }
+    if (minha !== textoDe) return;
+    pintarTexto(pronto);
+    if (comFoco) (pronto.texto ? $('btn-copiar-texto') : $('btn-ler-texto')).focus();
+  });
+  $('btn-copiar-texto').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('info-texto-lido').textContent);
+      $('btn-copiar-texto-t').textContent = 'Copiado';
+    } catch { $('info-texto-aviso').textContent = 'O navegador não deixou copiar. Selecione o texto e use Ctrl+C.'; }
+  });
 
   // A ficha é uma coluna na forma ampla, e a pessoa a liga e desliga com a escolha guardada.
   // Abaixo de 840 px ela é o painel da moldura, que abre por cima pelo outro botão e fecha no

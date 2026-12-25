@@ -13,6 +13,7 @@ recorte é desenhado. A resposta não vai para o disco, porque o navegador já a
 import subprocess
 import threading
 import time
+from contextlib import contextmanager
 
 from miniaturas import SemFerramenta
 
@@ -42,6 +43,51 @@ def medidas(n, largura, altura, recorte):
     return n, largura, altura, (x, y, w, h)
 
 
+@contextmanager
+def vaga(vagas, desistiu):
+    """Espera uma das `vagas`, perguntando `desistiu()` enquanto espera. Lança `Desistiu`."""
+    while not vagas.acquire(timeout=0.05):
+        if desistiu():
+            raise Desistiu()
+    try:
+        if desistiu():
+            raise Desistiu()
+        yield
+    finally:
+        vagas.release()
+
+
+def executar(args, pacote, desistiu, entrada=None, env=None):
+    """O que o programa escreve no stdout. `pacote` é o nome do que falta quando ele não existe.
+
+    `desistiu()` é perguntado enquanto o programa roda. Lança `SemFerramenta`, `Desistiu`, ou
+    `ValueError` com o fim do stderr.
+    """
+    try:
+        proc = subprocess.Popen(args, stdin=subprocess.PIPE if entrada is not None else subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+    except FileNotFoundError as e:
+        raise SemFerramenta(pacote) from e
+    fim = time.monotonic() + PRAZO_S
+    while True:
+        try:
+            dados, erro = proc.communicate(entrada, timeout=0.1)
+            break
+        except subprocess.TimeoutExpired:
+            entrada = None   # o `communicate` guarda o que falta enviar, e recusa recebê-lo de novo
+            saiu = desistiu()
+            if not saiu and time.monotonic() < fim:
+                continue
+            proc.kill()
+            proc.communicate()
+            if saiu:
+                raise Desistiu() from None
+            raise ValueError(f"{args[0]} passou de {PRAZO_S} s") from None
+    if proc.returncode != 0:
+        raise ValueError(erro.decode("utf-8", "replace")[-300:] or f"{args[0]} falhou")
+    return dados
+
+
 def desenhar(caminho, n, largura, altura, recorte, desistiu=lambda: False):
     """O JPEG do `recorte` da página `n`, com a página inteira em `largura` x `altura` pixels.
 
@@ -50,39 +96,14 @@ def desenhar(caminho, n, largura, altura, recorte, desistiu=lambda: False):
     tela. Lança `SemFerramenta`, `Desistiu`, ou `ValueError` quando a página não sai.
     """
     x, y, w, h = recorte
-    while not _vagas.acquire(timeout=0.05):
-        if desistiu():
-            raise Desistiu()
-    try:
-        if desistiu():
-            raise Desistiu()
+    with vaga(_vagas, desistiu):
         # `-cropbox` é a caixa que o pdf.js mostra. O `pdftoppm` sem ela usa a do papel, e a página
         # sairia deslocada do texto que se seleciona por cima.
-        try:
-            proc = subprocess.Popen(
-                ["pdftoppm", "-f", str(n), "-l", str(n), "-singlefile", "-cropbox",
-                 "-scale-to-x", str(largura), "-scale-to-y", str(altura),
-                 "-x", str(x), "-y", str(y), "-W", str(w), "-H", str(h),
-                 "-jpeg", "-jpegopt", "quality=85", caminho],
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        except FileNotFoundError as e:
-            raise SemFerramenta("poppler-utils") from e
-        fim = time.monotonic() + PRAZO_S
-        while True:
-            try:
-                dados, erro = proc.communicate(timeout=0.1)
-                break
-            except subprocess.TimeoutExpired:
-                saiu = desistiu()
-                if not saiu and time.monotonic() < fim:
-                    continue
-                proc.kill()
-                proc.communicate()
-                if saiu:
-                    raise Desistiu() from None
-                raise ValueError(f"a página {n} passou de {PRAZO_S} s") from None
-    finally:
-        _vagas.release()
-    if proc.returncode != 0 or not dados.startswith(b"\xff\xd8"):
-        raise ValueError(erro.decode("utf-8", "replace")[-300:] or "o pdftoppm não desenhou a página")
+        dados = executar(
+            ["pdftoppm", "-f", str(n), "-l", str(n), "-singlefile", "-cropbox",
+             "-scale-to-x", str(largura), "-scale-to-y", str(altura),
+             "-x", str(x), "-y", str(y), "-W", str(w), "-H", str(h),
+             "-jpeg", "-jpegopt", "quality=85", caminho], "poppler-utils", desistiu)
+    if not dados.startswith(b"\xff\xd8"):
+        raise ValueError("o pdftoppm não desenhou a página")
     return dados
