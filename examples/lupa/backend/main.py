@@ -16,6 +16,8 @@ lista. As miniaturas são o outro, porque reduzir uma foto de 12 MB no navegador
     GET  /api/vizinhos   ?caminho=               os irmãos de pasta, para anterior e próximo
     GET  /api/pasta      ?caminho=               uma pasta inteira, para a grade
     GET  /api/miniatura  ?caminho=&lado=&v=      uma miniatura, do cache ou gerada (`miniaturas.py`)
+    GET  /api/pagina     ?caminho=&n=&largura=&altura=&recorte=&v=
+                                             uma página de um PDF pesado, desenhada aqui (`paginas.py`)
     GET  /api/info       ?caminho=               a ficha: tamanho, data, dimensões e o EXIF (`informacoes.py`)
     POST /api/girar      {caminho, graus}        gira um JPEG ou um PNG e grava, sem perda (`girar.py`)
 
@@ -27,8 +29,11 @@ em `/opt/vssh/sdk/python` e o `vssh-app-run` põe no `PYTHONPATH`. Fora do servi
 
 import json
 import os
+import select
+import socket
 import sys
 import threading
+import time
 from urllib.parse import parse_qs, urlsplit
 
 _AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -39,6 +44,7 @@ from vssh import app, servidor, web  # noqa: E402
 import girar  # noqa: E402
 import informacoes  # noqa: E402
 import miniaturas  # noqa: E402
+import paginas  # noqa: E402
 from pasta import vizinhanca  # noqa: E402
 
 log = servidor.criar_log()
@@ -48,7 +54,7 @@ log = servidor.criar_log()
 _girando = threading.Lock()
 
 # O SDK web (`_sdk/vssh.js`) o `web.spa` injeta sozinho; a lista abaixo é o Tuff que a Lupa usa, na
-# ordem de carga: as folhas antes da dela, e os scripts antes do `lupa.js`. `tuff.js` traz a
+# ordem de carga: as folhas antes da dela, e os scripts antes dos dela. `tuff.js` traz a
 # moldura (`TuffApp`), e `tuff-midia` traz o palco, a grade, a tira e o visor com zoom. Nenhum
 # destes arquivos viaja no pacote: o sistema os serve em `_sdk/tuff/`, dentro do espaço de URL do
 # app.
@@ -57,7 +63,7 @@ spa = web.spa(
     tuff=["tuff-tokens.css", web.TUFF_BASE, "tuff.css", "tuff-midia.css",
           web.TUFF_ICONES, "tuff.js", "tuff-midia.js"],
     folhas=["lupa.css"],
-    scripts=["lupa.js"],
+    scripts=["paginas-da-estacao.js", "lupa.js"],
     dica="O frontend da Lupa não está no pacote.",
     ao_avisar=log,
 )
@@ -143,6 +149,8 @@ class Pedido(servidor.Pedido):
                 return self._pasta(um("caminho"))
             if rota == "/api/miniatura" and leitura:
                 return self._miniatura(um("caminho"), um("lado"), um("v"))
+            if rota == "/api/pagina" and metodo == "GET":
+                return self._pagina(um)
             if rota == "/api/info" and leitura:
                 caminho = _seguro(um("caminho"))
                 if not caminho:
@@ -265,6 +273,46 @@ class Pedido(servidor.Pedido):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(dados)
+
+    def _foi_embora(self):
+        """O outro lado já fechou a conexão deste pedido?"""
+        try:
+            pronto, _, _ = select.select([self.connection], [], [], 0)
+            return bool(pronto) and self.connection.recv(1, socket.MSG_PEEK) == b""
+        except (OSError, ValueError):
+            return True
+
+    def _pagina(self, um):
+        caminho = _seguro(um("caminho"))
+        if not caminho or miniaturas.extensao(caminho) not in miniaturas.PDF:
+            return self._json(404, {"error": "arquivo não encontrado"})
+        try:
+            medidas = paginas.medidas(um("n"), um("largura"), um("altura"), um("recorte"))
+        except (TypeError, ValueError):
+            return self._json(400, {"error": "n, largura, altura e recorte=x,y,w,h, em pixels"})
+        nome = os.path.basename(caminho)
+        inicio = time.monotonic()
+        try:
+            dados = paginas.desenhar(caminho, *medidas, desistiu=self._foi_embora)
+        except paginas.Desistiu:
+            self.close_connection = True
+            return
+        except miniaturas.SemFerramenta as e:
+            log("pagina-sem-ferramenta", {"falta": str(e)})
+            return self._json(503, {"error": f"falta {e} na estação"})
+        except ValueError as e:
+            log("pagina-falhou", {"nome": nome, "n": medidas[0], "erro": str(e)})
+            return self._json(422, {"error": "não consegui desenhar esta página"})
+        ms = int((time.monotonic() - inicio) * 1000)
+        if ms > 2000:
+            log("pagina-lenta", {"nome": nome, "n": medidas[0], "ms": ms})
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(dados)))
+        # O `v` é a data do arquivo, como na miniatura.
+        self.send_header("Cache-Control", "private, max-age=86400" if um("v") else "private, no-store")
+        self.end_headers()
+        self.wfile.write(dados)
 
 
 def _podar():

@@ -273,6 +273,9 @@ function montarLupa() {
   // pelo `urlFor` com Range e sem o download automático do resto: a primeira página aparece antes
   // de o arquivo inteiro chegar.
   //
+  // Num documento escaneado, quem desenha as páginas é a estação, e este aparelho recebe cada uma
+  // no tamanho da tela (`paginas-da-estacao.js`). O pdf.js continua com o texto, os links e a busca.
+  //
   // É a versão `legacy` do pdf.js. A outra é escrita para o navegador mais novo do momento: a 6.3
   // chama `Map.prototype.getOrInsertComputed` no worker, que o Chromium 144 do cliente de desktop
   // não tem, e todo PDF falhava lá com "não conseguiu abrir".
@@ -303,6 +306,11 @@ function montarLupa() {
     return pdfjs;
   }
 
+  // O pedaço que o pdf.js pede por vez. As fotos de um documento escaneado ficam na estação, e
+  // dele o pdf.js lê a árvore das páginas e o texto, espalhados entre elas: com um pedaço maior, a
+  // busca baixaria junto as fotos em volta.
+  const PEDACO = 64 * 1024;
+
   let visorPdf = null;
   async function prepararPdf() {
     const { lib, V } = await carregarPdfjs();
@@ -323,28 +331,31 @@ function montarLupa() {
     });
     eventBus.on('updatefindmatchescount', ({ matchesCount }) => pintarContagem(matchesCount));
     eventBus.on('updatefindcontrolstate', ({ state, matchesCount }) => pintarContagem(matchesCount, state));
-    eventBus.on('rotationchanging', () => {
-      for (const b of $('pdf-miniaturas').children) {
-        b.querySelector('.folha').replaceChildren();
-        if (observadorPdf) observadorPdf.observe(b);
-      }
+    eventBus.on('rotationchanging', ({ pageNumber }) => {
+      // As páginas mudam de altura, e a rolagem que ficou onde estava cairia noutra página.
+      viewer.currentPageNumber = pageNumber;
+      if (gradePdf) ajustarFolhas();
     });
     visorPdf = { lib, V, eventBus, link, find, viewer, doc: null, tarefa: null, item: null };
     return visorPdf;
   }
 
   async function mostrarPdf(item, minha) {
-    const P = await prepararPdf();
+    const [P, ficha] = await Promise.all([
+      prepararPdf(),
+      api(`api/info?caminho=${encodeURIComponent(item.caminho)}`).catch(() => ({})),
+    ]);
     if (minha !== vista) return;
     fecharPdf();
     const tarefa = P.lib.getDocument({
       url: vssh.arquivos.urlFor(item.caminho),
       cMapUrl: VENDOR + 'cmaps/', cMapPacked: true, wasmUrl: VENDOR + 'wasm/',
-      disableAutoFetch: true, disableStream: true, rangeChunkSize: 256 * 1024,
+      disableAutoFetch: true, disableStream: true, rangeChunkSize: PEDACO,
       isEvalSupported: false,
     });
     P.tarefa = tarefa;
     tarefa.onPassword = async (atualizar, motivo) => {
+      tarefa.comSenha = true;
       carregando(false);
       const errada = motivo === P.lib.PasswordResponses.INCORRECT_PASSWORD;
       const senha = await vssh.dialogos.senha(
@@ -366,6 +377,15 @@ function montarLupa() {
     if (minha !== vista || P.tarefa !== tarefa) return;
     P.doc = doc;
     P.item = item;
+    PaginasDaEstacao.ligar(doc, {
+      lib: P.lib,
+      bytes: ficha.tamanho || 0,
+      // A senha iria na linha de comando do `pdftoppm`, que as outras contas da estação leem.
+      permitida: !tarefa.comSenha,
+      url: (pagina) => `api/pagina?${new URLSearchParams({
+        caminho: item.caminho, ...pagina, v: String(ficha.modificado || ''),
+      })}`,
+    });
     // A página em que outro app pediu o arquivo (`vssh.arquivos.abrir(caminho, pagina)`) vale
     // quando as páginas existem, depois da escala do `pagesinit`.
     if (item.pagina > 1) {
@@ -395,7 +415,7 @@ function montarLupa() {
       visorPdf.doc = null;
       visorPdf.item = null;
     }
-    if (observadorPdf) observadorPdf.disconnect();
+    if (gradePdf) { gradePdf.destruir(); gradePdf = null; }
     $('pdf-miniaturas').textContent = '';
     $('pdf-sumario').textContent = '';
     $('pdf-total').textContent = '';
@@ -426,13 +446,36 @@ function montarLupa() {
 
   function pintarPaginaPdf(n) {
     $('pdf-pagina').value = String(n);
-    marcarNaLista($('pdf-miniaturas'), (b) => Number(b.dataset.pagina) === n,
-      $('pdf-lateral').hidden ? null : { block: 'nearest' });
+    if (gradePdf) gradePdf.selecionar(n - 1);
+  }
+
+  // Acima de dez mil páginas o pdf.js mostra uma por vez, porque a altura de todas passaria do que
+  // o navegador rola. A roda no fim da página leva à seguinte, e no começo, à anterior.
+  let rodaNaBorda = 0;
+  let virouEm = 0;
+  function virarNaBorda(e) {
+    const { ScrollMode } = visorPdf.V;
+    const r = $('pdf-rolagem');
+    if (visorPdf.viewer.scrollMode !== ScrollMode.PAGE) return;
+    const paraBaixo = e.deltaY > 0;
+    const naBorda = paraBaixo ? r.scrollTop + r.clientHeight >= r.scrollHeight - 1 : r.scrollTop <= 0;
+    if (!naBorda || (rodaNaBorda && paraBaixo !== rodaNaBorda > 0)) rodaNaBorda = 0;
+    if (!naBorda) return;
+    e.preventDefault();
+    // O trackpad continua mandando eventos depois do gesto, e uma página vira uma vez por gesto.
+    if (performance.now() - virouEm < 250) return;
+    rodaNaBorda += e.deltaMode ? e.deltaY * 40 : e.deltaY;
+    if (Math.abs(rodaNaBorda) < 100) return;
+    rodaNaBorda = 0;
+    virouEm = performance.now();
+    if (!(paraBaixo ? visorPdf.viewer.nextPage() : visorPdf.viewer.previousPage())) return;
+    r.scrollTop = paraBaixo ? 0 : r.scrollHeight;
   }
 
   // Ctrl e a roda ampliam no ponteiro, proporcionais ao gesto, como o visor faz com uma imagem.
   $('pdf-rolagem').addEventListener('wheel', (e) => {
-    if (!e.ctrlKey || !noPdf()) return;
+    if (!noPdf()) return;
+    if (!e.ctrlKey) { virarNaBorda(e); return; }
     e.preventDefault();
     const expoente = Math.max(-1, Math.min(1, -e.deltaY * (e.deltaMode ? 0.1 : 0.005)));
     visorPdf.viewer.updateScale({ scaleFactor: Math.pow(2, expoente), origin: [e.clientX, e.clientY] });
@@ -512,30 +555,64 @@ function montarLupa() {
 
   // ── A lateral do PDF: as miniaturas das páginas e o sumário ─────────────
 
-  let observadorPdf = null;
+  // As miniaturas das páginas são um `TuffMidia.grade` de uma coluna: num documento de dez mil
+  // páginas existem os botões que estão à vista, e uma miniatura sai da memória quando a página dela
+  // sai da lateral.
+  const LARGURA_DA_FOLHA = 120;
+  const ALTURA_DO_NUMERO = 24;
+  let gradePdf = null;
+  let proporcaoDaFolha = Math.SQRT2;   // altura sobre largura da primeira página, sem o giro
+  function alturaDaFolha() {
+    const deitada = visorPdf.viewer.pagesRotation % 180 !== 0;
+    const k = deitada ? 1 / proporcaoDaFolha : proporcaoDaFolha;
+    return Math.round(Math.max(60, Math.min(240, LARGURA_DA_FOLHA * k)));
+  }
+  const ajustarFolhas = () => gradePdf.redimensionar(LARGURA_DA_FOLHA, alturaDaFolha() + ALTURA_DO_NUMERO);
+
+  /** Monta as miniaturas quando a lateral aparece: fechada, ela não desenha página nenhuma. */
+  function montarMiniaturas() {
+    if (gradePdf || !noPdf()) return;
+    const { doc } = visorPdf;
+    let pronta = false;
+    gradePdf = TuffMidia.grade($('pdf-miniaturas'), {
+      total: doc.numPages, largura: LARGURA_DA_FOLHA, altura: alturaDaFolha() + ALTURA_DO_NUMERO, gap: 12,
+      montar: (i, no) => montarFolha(i, no, doc),
+      aoSelecionar: (i) => { if (pronta && i + 1 !== visorPdf.viewer.currentPageNumber) irPaginaPdf(i + 1); },
+    });
+    gradePdf.selecionar(visorPdf.viewer.currentPageNumber - 1);
+    pronta = true;
+  }
+
+  function montarFolha(i, no, doc) {
+    if (no.__folha) { no.__folha.cancelar(); no.__folha = null; }
+    no.classList.add('pdf-miniatura');
+    no.setAttribute('aria-label', `Página ${i + 1}`);
+    no.innerHTML = `<span class="folha"></span><span class="numero">${i + 1}</span>`;
+    const folha = { tarefa: null, viva: true, cancelar() { this.viva = false; if (this.tarefa) this.tarefa.cancel(); } };
+    no.__folha = folha;
+    // Quem arrasta a barra passa por centenas de páginas: a miniatura espera a página ficar.
+    setTimeout(() => {
+      if (folha.viva) umaFolhaPorVez(() => desenharFolha(no, i + 1, doc, folha)).catch(() => {});
+    }, 80);
+  }
+
+  let filaDeFolhas = Promise.resolve();
+  const umaFolhaPorVez = (fn) => {
+    const p = filaDeFolhas.then(fn);
+    filaDeFolhas = p.catch(() => {});
+    return p;
+  };
+
   function montarLateral(doc, minha) {
-    const lista = $('pdf-miniaturas');
-    lista.textContent = '';
-    if (observadorPdf) observadorPdf.disconnect();
-    observadorPdf = new IntersectionObserver((entradas) => {
-      for (const e of entradas) {
-        if (!e.isIntersecting) continue;
-        observadorPdf.unobserve(e.target);
-        desenharMiniaturaPdf(e.target, doc).catch(() => {});
-      }
-    }, { root: $('pdf-lateral'), rootMargin: '400px 0px' });
-    for (let n = 1; n <= doc.numPages; n++) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'pdf-miniatura';
-      b.setAttribute('role', 'option');
-      b.tabIndex = n === 1 ? 0 : -1;
-      b.dataset.pagina = String(n);
-      b.setAttribute('aria-label', `Página ${n}`);
-      b.innerHTML = `<span class="folha"></span><span class="numero">${n}</span>`;
-      lista.appendChild(b);
-      observadorPdf.observe(b);
-    }
+    doc.getPage(1).then((page) => {
+      if (minha !== vista) return;
+      const { width, height } = page.getViewport({ scale: 1 });
+      proporcaoDaFolha = height / width;
+      if (gradePdf) ajustarFolhas();
+    }).catch(() => {});
+    // Fora da compacta, a lateral já está na tela quando a pessoa a deixou ligada. Na compacta ela é
+    // a gaveta, e quem monta é o botão dela.
+    if (!$('pdf-lateral').hidden && moldura.forma() !== 'compacta') montarMiniaturas();
     $('pdf-sumario').textContent = '';
     $('pdf-abas').hidden = true;
     mostrarAba('paginas');
@@ -546,30 +623,29 @@ function montarLupa() {
     }).catch(() => {});
   }
 
-  async function desenharMiniaturaPdf(botao, doc) {
-    const page = await doc.getPage(Number(botao.dataset.pagina));
-    if (!visorPdf || visorPdf.doc !== doc) return;
+  async function desenharFolha(no, n, doc, folha) {
+    const vale = () => folha.viva && !!visorPdf && visorPdf.doc === doc;
+    if (!vale()) return;
+    const page = await doc.getPage(n);
+    if (!vale()) return;
     const rotacao = (page.rotate + visorPdf.viewer.pagesRotation) % 360;
-    const largura = page.getViewport({ scale: 1, rotation: rotacao }).width;
-    const vp = page.getViewport({ scale: (120 * (window.devicePixelRatio || 1)) / largura, rotation: rotacao });
+    const { width, height } = page.getViewport({ scale: 1, rotation: rotacao });
+    const escala = Math.min(LARGURA_DA_FOLHA / width, alturaDaFolha() / height) * (window.devicePixelRatio || 1);
+    const vp = page.getViewport({ scale: escala, rotation: rotacao });
     const c = document.createElement('canvas');
-    c.width = Math.floor(vp.width);
-    c.height = Math.floor(vp.height);
-    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-    if (visorPdf.doc === doc) botao.querySelector('.folha').replaceChildren(c);
+    c.width = Math.max(1, Math.floor(vp.width));
+    c.height = Math.max(1, Math.floor(vp.height));
+    folha.tarefa = page.render({ canvas: c, viewport: vp });
+    try {
+      await folha.tarefa.promise;
+    } finally {
+      folha.tarefa = null;
+      // Sem isto o pdf.js guarda as fotos da página abertas na memória, dezenas de megabytes cada.
+      // Uma página que o visor está desenhando não é limpa, e uma já desenhada continua na tela.
+      page.cleanup();
+    }
+    if (vale()) no.querySelector('.folha').replaceChildren(c);
   }
-  $('pdf-miniaturas').addEventListener('click', (e) => {
-    const b = e.target.closest('.pdf-miniatura');
-    if (b) irPaginaPdf(Number(b.dataset.pagina));
-  });
-  // A lista de páginas é uma parada só do Tab, e ↑ ↓ andam por ela; Home e End são da janela.
-  $('pdf-miniaturas').addEventListener('keydown', (e) => {
-    if (!noPdf() || e.ctrlKey || e.metaKey || e.altKey) return;
-    const passo = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-    if (!passo) return;
-    e.preventDefault();
-    irPaginaPdf(visorPdf.viewer.currentPageNumber + passo);
-  });
 
   function montarSumario(itens) {
     const ul = document.createElement('ul');
@@ -603,9 +679,14 @@ function montarLupa() {
     const pdf = modo === 'imagem' && janela.dataset.tipo === 'pdf';
     $('pdf-lateral').hidden = !pdf || (moldura.forma() !== 'compacta' && !quer);
     $('btn-lateral').setAttribute('aria-pressed', String(quer));
+    if (!$('pdf-lateral').hidden && moldura.forma() !== 'compacta') montarMiniaturas();
   }
   // Aberta, a lateral vai até a página em que a pessoa está.
-  const irAPaginaNaLateral = () => { if (noPdf()) pintarPaginaPdf(visorPdf.viewer.currentPageNumber); };
+  const irAPaginaNaLateral = () => {
+    if (!noPdf()) return;
+    montarMiniaturas();
+    pintarPaginaPdf(visorPdf.viewer.currentPageNumber);
+  };
   function alternarLateral() {
     gravarPref('lateral', lerPref('lateral', false) !== true);
     sincronizarLateral();
