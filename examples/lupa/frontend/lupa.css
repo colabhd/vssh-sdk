@@ -137,6 +137,9 @@ body { margin: 0; overflow: hidden; }
 /* O pdf.js recusa um contêiner de rolagem que não esteja em posição absoluta. */
 .pdf-rolagem { position: absolute; inset: 0; overflow: auto; }
 .pdf-rolagem:focus-visible { outline: none; }
+/* O pdf.js conta a borda da página por fora da medida dela. Com o `border-box` do Tuff o desenho sai
+   menor que a camada de texto, e a seleção se afasta das letras até o canto de baixo. */
+.pdfViewer .page { box-sizing: content-box; }
 
 /* A busca flutua no canto de cima do documento, como a do navegador. */
 .busca {
@@ -163,6 +166,16 @@ body { margin: 0; overflow: hidden; }
   white-space: nowrap;
   color: var(--ds-text-dim);
 }
+
+/* Enquanto a estação lê as páginas escaneadas, a página em que ela está, numa linha embaixo. */
+.busca:has(.busca-leitura:not([hidden])) { flex-wrap: wrap; }
+.busca-leitura {
+  flex-basis: 100%;
+  font-size: var(--tuff-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-text-dim);
+}
+.busca-leitura[hidden] { display: none; }
 
 /* A largura, o fundo, a borda e a gaveta da compacta são da lateral da moldura. */
 .pdf-lateral { gap: var(--ds-gap-md); padding: var(--ds-gap-md); }
@@ -247,6 +260,24 @@ body { margin: 0; overflow: hidden; }
 
 /* A largura, o fundo, a borda e a forma de cada largura são do painel da moldura. */
 .info-lista dd { overflow-wrap: anywhere; }
+.info-texto { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ds-gap-md); margin-top: var(--ds-gap-lg); }
+.info-texto[hidden], .info-texto .tuff-btn[hidden], .info-texto-lido[hidden] { display: none; }
+.info-texto-aviso { margin: 0; font-size: var(--tuff-size-sm); color: var(--ds-text-dim); }
+.info-texto-aviso:empty { display: none; }
+.info-texto-lido {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 40vh;
+  overflow: auto;
+  padding: var(--ds-gap-md);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.info-texto-lido:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: -2px; }
 
 /* ── A tira ───────────────────────────────────────────────────────────────── */
 

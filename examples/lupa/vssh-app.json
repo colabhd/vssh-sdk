@@ -1,7 +1,7 @@
 {
   "id": "lupa",
   "name": "Lupa",
-  "version": "5.2.0",
+  "version": "5.3.0",
   "icon": "icon.svg",
   "icone": { "glifo": "icone/glifo.svg" },
   "category": "Graphics",
@@ -10,7 +10,7 @@
     "url": "https://github.com/colabhd"
   },
   "license": "MIT",
-  "description": "O visualizador de imagens e PDF do ambiente. Abre o arquivo do gerenciador de arquivos e segue pela pasta, com zoom, a tira de miniaturas e as informações da câmera. Abre TIFF e HEIC sem conversão, e grava a rotação de uma foto sem perda.",
+  "description": "O visualizador de imagens e PDF do ambiente. Abre o arquivo do gerenciador de arquivos e segue pela pasta, com zoom, a tira de miniaturas e as informações da câmera. Seleciona e busca o texto de um PDF escaneado. Abre TIFF e HEIC sem conversão, e grava a rotação de uma foto sem perda.",
   "requiredPackages": [
     "python3-pil",
     "poppler-utils",

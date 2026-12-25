@@ -18,6 +18,7 @@ lista. As miniaturas são o outro, porque reduzir uma foto de 12 MB no navegador
     GET  /api/miniatura  ?caminho=&lado=&v=      uma miniatura, do cache ou gerada (`miniaturas.py`)
     GET  /api/pagina     ?caminho=&n=&largura=&altura=&recorte=&v=
                                              uma página de um PDF pesado, desenhada aqui (`paginas.py`)
+    GET  /api/texto      ?caminho=&n=&v=         o texto de uma página escaneada, ou de uma foto sem `n` (`texto.py`)
     GET  /api/info       ?caminho=               a ficha: tamanho, data, dimensões e o EXIF (`informacoes.py`)
     POST /api/girar      {caminho, graus}        gira um JPEG ou um PNG e grava, sem perda (`girar.py`)
 
@@ -45,6 +46,7 @@ import girar  # noqa: E402
 import informacoes  # noqa: E402
 import miniaturas  # noqa: E402
 import paginas  # noqa: E402
+import texto  # noqa: E402
 from pasta import vizinhanca  # noqa: E402
 
 log = servidor.criar_log()
@@ -63,7 +65,7 @@ spa = web.spa(
     tuff=["tuff-tokens.css", web.TUFF_BASE, "tuff.css", "tuff-midia.css",
           web.TUFF_ICONES, "tuff.js", "tuff-midia.js"],
     folhas=["lupa.css"],
-    scripts=["paginas-da-estacao.js", "lupa.js"],
+    scripts=["paginas-da-estacao.js", "texto-da-estacao.js", "lupa.js"],
     dica="O frontend da Lupa não está no pacote.",
     ao_avisar=log,
 )
@@ -151,11 +153,13 @@ class Pedido(servidor.Pedido):
                 return self._miniatura(um("caminho"), um("lado"), um("v"))
             if rota == "/api/pagina" and metodo == "GET":
                 return self._pagina(um)
+            if rota == "/api/texto" and metodo == "GET":
+                return self._texto(um("caminho"), um("n"), um("v"))
             if rota == "/api/info" and leitura:
                 caminho = _seguro(um("caminho"))
                 if not caminho:
                     return self._json(404, {"error": "arquivo não encontrado"})
-                return self._json(200, informacoes.ficha(caminho))
+                return self._json(200, {**informacoes.ficha(caminho), "leTexto": texto.disponivel()})
 
             if leitura and spa(self):
                 return
@@ -311,6 +315,37 @@ class Pedido(servidor.Pedido):
         self.send_header("Content-Length", str(len(dados)))
         # O `v` é a data do arquivo, como na miniatura.
         self.send_header("Cache-Control", "private, max-age=86400" if um("v") else "private, no-store")
+        self.end_headers()
+        self.wfile.write(dados)
+
+
+    def _texto(self, caminho, n, versao):
+        caminho = _seguro(caminho)
+        if not caminho:
+            return self._json(404, {"error": "arquivo não encontrado"})
+        pdf = miniaturas.extensao(caminho) in miniaturas.PDF
+        if pdf != bool(n and n.isascii() and n.isdigit() and int(n) > 0):
+            return self._json(400, {"error": "n é a página de um PDF"})
+        nome = os.path.basename(caminho)
+        inicio = time.monotonic()
+        try:
+            dados = texto.ler(caminho, int(n) if pdf else None, desistiu=self._foi_embora)
+        except paginas.Desistiu:
+            self.close_connection = True
+            return
+        except miniaturas.SemFerramenta as e:
+            log("texto-sem-ferramenta", {"falta": str(e)})
+            return self._json(503, {"error": f"falta {e} na estação"})
+        except ValueError as e:
+            log("texto-falhou", {"nome": nome, "n": n, "erro": str(e)})
+            return self._json(422, {"error": "não consegui ler o texto"})
+        ms = int((time.monotonic() - inicio) * 1000)
+        if ms > 100:
+            log("texto", {"nome": nome, "n": n, "ms": ms})
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(dados)))
+        self.send_header("Cache-Control", "private, max-age=86400" if versao else "private, no-store")
         self.end_headers()
         self.wfile.write(dados)
 

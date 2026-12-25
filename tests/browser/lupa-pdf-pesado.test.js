@@ -31,6 +31,9 @@ const tem = (programa, opcao) => !spawnSync(programa, [opcao], { stdio: 'ignore'
 const pular = !caminhoDoNavegador() ? motivoDoSkip()
   : !tem('python3', '--version') ? 'sem python3 nesta máquina'
   : !fs.existsSync(path.join(ROOT, 'api', 'vssh.js')) ? 'sem o SDK web em api/' : false;
+const semTesseract = pular || (!tem('pdftoppm', '-v') ? 'sem o pdftoppm (poppler-utils) nesta máquina'
+  : !tem('tesseract', '--version') ? 'sem o tesseract (tesseract-ocr) nesta máquina'
+  : spawnSync('python3', ['-c', 'import PIL']).status ? 'sem o Pillow nesta máquina' : false);
 const semPoppler = pular || (tem('pdftoppm', '-v') ? false : 'sem o pdftoppm (poppler-utils) nesta máquina');
 
 /** Um PDF com uma foto sem compressão por página e o texto invisível que um OCR deixaria por cima. */
@@ -90,7 +93,7 @@ after(async () => {
 });
 
 /** A Lupa aberta no documento. `caminhoDosProgramas` é o `PATH` do backend dela. */
-async function abrirNaLupa(caminhoDosProgramas) {
+async function abrirNaLupa(caminhoDosProgramas, arquivo = pdf) {
   const { subirBackend, subirFrente } = await import('../../scripts/janela-de-bancada.mjs');
   const manifesto = JSON.parse(fs.readFileSync(path.join(APP, 'vssh-app.json'), 'utf8'));
   const casa = fs.mkdtempSync(path.join(tmp, 'casa-'));
@@ -100,19 +103,19 @@ async function abrirNaLupa(caminhoDosProgramas) {
   try { backend = await subirBackend(APP, manifesto, casa, casa); } finally { process.env.PATH = antes; }
   const quadro = await subirFrente(backend.url, 1000, 700, []);
 
-  const conta = { lidos: 0, paginas: [] };
+  const conta = { lidos: 0, paginas: [], textos: [] };
   const frente = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://lupa');
     if (u.pathname === '/_sdk/fs/read') {
-      const { size } = fs.statSync(pdf);
+      const { size } = fs.statSync(arquivo);
       const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
       const de = m ? Number(m[1]) : 0;
       const ate = m && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
       res.writeHead(m ? 206 : 200, {
-        'content-type': 'application/pdf', 'accept-ranges': 'bytes', 'content-length': ate - de + 1,
+        'content-type': arquivo.endsWith('.pdf') ? 'application/pdf' : 'image/png', 'accept-ranges': 'bytes', 'content-length': ate - de + 1,
         ...(m ? { 'content-range': `bytes ${de}-${ate}/${size}` } : {}),
       });
-      const fluxo = fs.createReadStream(pdf, { start: de, end: ate });
+      const fluxo = fs.createReadStream(arquivo, { start: de, end: ate });
       fluxo.on('data', (d) => { conta.lidos += d.length; });
       res.on('close', () => fluxo.destroy());
       fluxo.pipe(res);
@@ -122,6 +125,7 @@ async function abrirNaLupa(caminhoDosProgramas) {
       host: '127.0.0.1', port: quadro.address().port, path: req.url, method: req.method, headers: req.headers,
     }, (r) => {
       if (u.pathname === '/app/api/pagina') conta.paginas.push(r.statusCode);
+      if (u.pathname === '/app/api/texto') conta.textos.push(Number(u.searchParams.get('n')));
       res.writeHead(r.statusCode, r.headers);
       r.pipe(res);
     });
@@ -132,7 +136,7 @@ async function abrirNaLupa(caminhoDosProgramas) {
   await new Promise((ok) => frente.listen(0, '127.0.0.1', ok));
 
   const pagina = await navegador.novaPagina(
-    `http://127.0.0.1:${frente.address().port}/app/?caminho=${encodeURIComponent(pdf)}`);
+    `http://127.0.0.1:${frente.address().port}/app/?caminho=${encodeURIComponent(arquivo)}`);
   const ate = async (expressao, oQue) => {
     const fim = Date.now() + 30000;
     for (;;) {
@@ -247,4 +251,62 @@ test('sem o pdftoppm na estação, o pdf.js desenha o mesmo documento', { skip: 
     await lupa.verCores(9, EM_PE, 'a página do salto');
     assert.equal(lupa.conta.paginas.length, pedidas, 'depois do 503 a Lupa não pergunta de novo');
   } finally { await lupa.fechar(); }
+});
+
+test('o texto de uma página escaneada se seleciona no lugar em que está, a busca lê o documento, e a ficha lê uma foto', { skip: semTesseract, timeout: 120000 }, async () => {
+  // Cinco folhas que são só imagem, cada uma com o número dela por extenso, na metade de baixo.
+  const digitalizado = path.join(tmp, 'digitalizado.pdf');
+  const recibo = path.join(tmp, 'recibo.png');
+  const feito = spawnSync('python3', ['-c', `
+import sys
+from PIL import Image, ImageDraw, ImageFont
+def folha(linhas):
+    im = Image.new("L", (1240, 1754), 250)
+    d = ImageDraw.Draw(im)
+    for i, t in enumerate(linhas):
+        d.text((200, 900 + i * 80), t, fill=30, font=ImageFont.load_default(40))
+    return im
+nomes = ["Primeira", "Segunda", "Terceira", "Quarta", "Quinta"]
+fs = [folha([n + " folha do contrato", "assinado em outubro"]) for n in nomes]
+fs[0].save(sys.argv[1], save_all=True, append_images=fs[1:], resolution=150)
+folha(["Recibo de pagamento", "Valor total 1250"]).save(sys.argv[2])
+`, digitalizado, recibo], { encoding: 'utf8' });
+  assert.equal(feito.status, 0, feito.stderr);
+
+  const lupa = await abrirNaLupa(null, digitalizado);
+  try {
+    const { pagina, conta, ate } = lupa;
+    const camada = `document.querySelector('.page[data-page-number="1"] .textLayer')`;
+    await ate(`${camada}?.textContent.includes('Primeira folha')`, 'o texto da primeira página');
+    // "Primeira" foi escrita a 200 e 900 de uma folha de 1240 por 1754.
+    const onde = await pagina.avaliar(`(() => {
+      const p = document.querySelector('.page[data-page-number="1"] .canvasWrapper').getBoundingClientRect();
+      const s = [...${camada}.querySelectorAll('span')].find((e) => e.textContent.trim() === 'Primeira').getBoundingClientRect();
+      return { x: (s.left - p.left) / p.width, y: (s.top + s.height / 2 - p.top) / p.height, w: s.width / p.width };
+    })()`);
+    assert.ok(Math.abs(onde.x - 200 / 1240) < 0.02 && Math.abs(onde.y - 925 / 1754) < 0.02 && onde.w > 0.08 && onde.w < 0.22,
+      `a palavra está em ${JSON.stringify(onde)}`);
+    const sobra = await pagina.avaliar(`(() => {
+      const [a, b] = [${camada}, document.querySelector('.page[data-page-number="1"] canvas')].map((e) => e.getBoundingClientRect());
+      return Math.abs(a.right - b.right) + Math.abs(a.bottom - b.bottom);
+    })()`);
+    assert.ok(sobra < 2, `a camada de texto e o desenho diferem em ${sobra} px`);
+    assert.ok(!conta.textos.includes(5), 'sem busca, a página longe da tela não é lida');
+
+    await pagina.avaliar(`(() => { document.getElementById('btn-buscar').click();
+      const c = document.getElementById('busca-campo'); c.value = 'quinta folha'; c.dispatchEvent(new Event('input')); })()`);
+    await ate(`document.getElementById('busca-contagem').textContent === '1 de 1'`, 'a busca acha a folha 5');
+    await ate(`document.getElementById('pdf-pagina').value === '5'`, 'a busca leva à folha 5');
+    await ate(`document.querySelector('.page[data-page-number="5"] .textLayer .highlight.selected')?.textContent.toLowerCase().startsWith('quinta')`,
+      'a ocorrência fica destacada');
+  } finally { await lupa.fechar(); }
+
+  const foto = await abrirNaLupa(null, recibo);
+  try {
+    await foto.ate(`!document.getElementById('barra').hidden`, 'a foto aberta');
+    await foto.pagina.avaliar(`document.getElementById('btn-info').click()`);
+    await foto.ate(`document.getElementById('btn-ler-texto').offsetParent !== null`, 'a ficha oferece a leitura');
+    await foto.pagina.avaliar(`document.getElementById('btn-ler-texto').click()`);
+    await foto.ate(`document.getElementById('info-texto-lido').textContent.includes('Valor total 1250')`, 'o texto do recibo');
+  } finally { await foto.fechar(); }
 });

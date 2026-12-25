@@ -53,11 +53,12 @@ jobs:
           . scripts/ambiente-de-dev.sh
           { echo "VSSH_SDK=${VSSH_SDK}"; echo "NODE_PATH=${NODE_PATH}"; echo "PYTHONPATH=${PYTHONPATH}"; } >> "${GITHUB_ENV}"
 
-      # A bancada do PDF da Lupa pede o `pdftoppm`, que num servidor chega com o app.
-      - name: O pacote que a Lupa declara
+      # A bancada do PDF da Lupa pede o `pdftoppm` e o Pillow, que num servidor chegam com o app, e o
+      # Tesseract, que o provisionamento da estação instala.
+      - name: Os pacotes que a Lupa usa
         if: matrix.parte == 'navegador'
         shell: bash
-        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils python3-pil tesseract-ocr tesseract-ocr-por
 
       - name: Testes Node
         shell: bash
@@ -100,7 +101,7 @@ jobs:
       # do que diz.
       - name: Os pacotes que os exemplos declaram
         shell: bash
-        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg python3-pil poppler-utils libjpeg-turbo-progs
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg python3-pil poppler-utils libjpeg-turbo-progs tesseract-ocr tesseract-ocr-por
 
       # Sem `setup-python`: um app Python roda com o interpretador que o servidor tem, e o do
       # runner é o do sistema, como lá.

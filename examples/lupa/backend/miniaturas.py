@@ -60,7 +60,7 @@ def chave(caminho, st, lado):
     return hashlib.sha1(bruto).hexdigest()
 
 
-def _gravar(destino, escrever):
+def gravar(destino, escrever):
     """Grava por `escrever(arquivo_temporario)` e troca de uma vez: quem lê o cache nunca vê meia
     miniatura, nem numa queda no meio."""
     os.makedirs(os.path.dirname(destino), exist_ok=True)
@@ -91,7 +91,7 @@ def _da_imagem(origem, lado, destino):
                 im = im.convert("RGBA" if "A" in im.getbands() or "transparency" in im.info else "RGB")
             im.save(tmp, "WEBP", quality=80, method=4)
 
-    _gravar(destino, escrever)
+    gravar(destino, escrever)
 
 
 def _do_pdf(origem, lado, destino):
@@ -108,7 +108,7 @@ def _do_pdf(origem, lado, destino):
             raise ValueError(r.stderr.decode("utf-8", "replace")[-300:] or "pdftoppm falhou")
         os.replace(base + ".jpg", tmp)
 
-    _gravar(destino, escrever)
+    gravar(destino, escrever)
 
 
 # Pedidos simultâneos pela mesma miniatura geram uma vez: a tira pede as vizinhas todas de uma vez,

@@ -142,6 +142,7 @@
                     data-tuff-dica="Fechar (Esc)">
               <svg class="tuff-ico" aria-hidden="true"><use href="#ico-close"></use></svg>
             </button>
+            <span class="busca-leitura" id="busca-leitura" hidden></span>
           </div>
         </div>
       </div>
@@ -189,6 +190,17 @@
       </button>
     </div>
     <dl class="tuff-kv info-lista" id="info-lista"></dl>
+    <!-- O texto de uma foto: um recibo, um quadro, a captura de uma tela. -->
+    <section class="info-texto" id="info-texto" hidden aria-label="Texto da imagem">
+      <button class="tuff-btn" type="button" id="btn-ler-texto">
+        <svg class="tuff-ico" aria-hidden="true"><use href="#ico-file-text"></use></svg><span id="btn-ler-texto-t">Ler o texto</span>
+      </button>
+      <p class="info-texto-aviso" id="info-texto-aviso" role="status"></p>
+      <div class="info-texto-lido" id="info-texto-lido" tabindex="0" role="region" aria-label="Texto lido" hidden></div>
+      <button class="tuff-btn" type="button" id="btn-copiar-texto" hidden>
+        <svg class="tuff-ico" aria-hidden="true"><use href="#ico-copy"></use></svg><span id="btn-copiar-texto-t">Copiar</span>
+      </button>
+    </section>
   </aside>
 
   <!-- A pasta, em miniaturas, com a atual marcada. -->
