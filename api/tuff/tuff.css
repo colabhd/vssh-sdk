@@ -379,7 +379,7 @@
      há pseudo-elemento em `<select>` para desenhar outra. SVG embutido, sem
      arquivo.
 
-     Limite: a cor da seta (`%23a0a0a0`, que é `--tuff-text-dim`) está escrita
+     Limite: a cor da seta (`%23c4c4c4`, que é `--tuff-text-dim`) está escrita
      dentro do SVG, e é o único lugar da biblioteca, junto com a lupa de
      `.tuff-busca`, onde uma cor não sai de um token. Um data URI não lê custom
      property, e a técnica que resolveria (`mask-image` sobre `background-color`)
@@ -397,7 +397,7 @@
     appearance: none;
     background-repeat: no-repeat;
     background-position: right var(--ds-gap-md) center;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a0a0a0' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c4c4c4' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
     cursor: pointer;
   }
   .tuff-select:focus { border-color: var(--ds-border-focus); }
@@ -1921,7 +1921,7 @@
     background-color: var(--ds-bg-input);
     background-repeat: no-repeat;
     background-position: var(--ds-gap-md) center;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Ccircle cx='5' cy='5' r='3.5' fill='none' stroke='%23a0a0a0' stroke-width='1.3'/%3E%3Cpath d='M8 8l3 3' stroke='%23a0a0a0' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Ccircle cx='5' cy='5' r='3.5' fill='none' stroke='%23c4c4c4' stroke-width='1.3'/%3E%3Cpath d='M8 8l3 3' stroke='%23c4c4c4' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
     border: 1px solid var(--ds-border-input);
     border-radius: var(--ds-radius-md);
   }
@@ -2135,7 +2135,7 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    font: 600 10px/1 var(--ds-font);
+    font: 600 var(--tuff-size-2xs)/1 var(--ds-font);
     color: #1b1b1b;
     background: var(--tuff-cor);
     box-shadow: 0 0 0 2px var(--ds-bg2);
@@ -2143,7 +2143,7 @@
   button.tuff-avatar { cursor: pointer; }
   /* Sob o dedo, o avatar que leva a algum lugar cresce até o alvo, e as iniciais com ele. */
   @media (pointer: coarse) {
-    button.tuff-avatar { width: var(--ds-alvo); height: var(--ds-alvo); font-size: 13px; }
+    button.tuff-avatar { width: var(--ds-alvo); height: var(--ds-alvo); font-size: var(--tuff-size-md); }
   }
   button.tuff-avatar:focus-visible { outline: 2px solid var(--ds-border-focus); outline-offset: 2px; }
   .tuff-avatar--pequeno { width: 20px; height: 20px; font-size: var(--tuff-size-2xs); }
@@ -2243,7 +2243,7 @@
     align-items: center;
     gap: 8px;
     padding: 14px 20px 0;
-    font-size: 11px;
+    font-size: var(--tuff-size-xs);
     color: var(--ds-text-dim);
   }
   .tuff-dialogo-origem-ico {
@@ -2293,14 +2293,14 @@
   }
   .tuff-dialogo-mensagem {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--tuff-size-md);
     line-height: 1.5;
     color: var(--ds-text);
     overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
   /* O texto de um diálogo de um campo é o rótulo dele, menor e acima do campo. */
-  label.tuff-dialogo-mensagem { font-size: 12px; color: var(--ds-text-dim); }
+  label.tuff-dialogo-mensagem { font-size: var(--tuff-size-sm); color: var(--ds-text-dim); }
 
   .tuff-dialogo-acoes {
     display: flex;
@@ -2340,9 +2340,9 @@
     }
     .tuff-dialogo-corpo { flex-direction: column; gap: 12px; padding: 16px 20px 8px; }
     .tuff-dialogo-texto { align-self: stretch; }
-    .tuff-dialogo-mensagem { font-size: 14px; }
+    .tuff-dialogo-mensagem { font-size: var(--tuff-size-lg); }
     .tuff-dialogo-acoes { flex-direction: column-reverse; align-items: stretch; padding: 8px 16px 20px; background: none; border-top: 0; }
-    .tuff-dialogo-acoes .tuff-btn { min-height: 44px; font-size: 14px; }
+    .tuff-dialogo-acoes .tuff-btn { min-height: 44px; font-size: var(--tuff-size-lg); }
   }
   @keyframes tuff-dialogo-sobe {
     from { opacity: 0; transform: translateY(24px); }

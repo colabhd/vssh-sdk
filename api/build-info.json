@@ -41,7 +41,7 @@
       "sha256": "0bf07c92217fe6ef27c9653a262e2476ae97bcb40a519f31c574652e974ef593"
     },
     "api/tuff/DESIGN.md": {
-      "sha256": "ac44faa78ed8c438f4e522f9fc3cba76d177c074cfc3544666deb39b28676513"
+      "sha256": "51b0bd17ee450ba369c8f05619ebed5d6a521ba04bce40fe140587e6030e986b"
     },
     "api/tuff/contrato.json": {
       "sha256": "93ae615d23bfe97c7c3fadfeef121604dc3d6515bbcbba7dd529eba3f7b926a9"
@@ -59,7 +59,7 @@
       "sha256": "2ee17598a98d8a59e4df8152d015bec9ab8e4d5672cc0ab42bef806b568e3971"
     },
     "api/tuff/tuff-base.css": {
-      "sha256": "9024ff287cba3f11e6b10a27ee75d9fc5d3e51e14a464fde82e68c2fdbd80c20"
+      "sha256": "bff3b0828f3b17249bcfeb5c521071811d769f05ef51e3bef2f5c73f1cc15cd0"
     },
     "api/tuff/tuff-icones.js": {
       "sha256": "022c8f2ad78c72dd37651c0024103529fe20260e1930f1560195cf4e7a39eabd"
@@ -74,10 +74,10 @@
       "sha256": "8752b7ae86030ac6b52441d8ec522b964126f325deb7a3ef46cb5f72d9136099"
     },
     "api/tuff/tuff-tokens.css": {
-      "sha256": "cc0c7ae86684f105f4c7e8143d63bf75eee0dec6ba590e0e170bbbefb14a9fd5"
+      "sha256": "6bdedf7e34b7793caf7966ba913e750e9f1e6e6c3cd6b579b76f02ea66d5cfa5"
     },
     "api/tuff/tuff.css": {
-      "sha256": "94b5d103630a2cc21de064f3ad1fc9c0dd00226224d573b5e27c15cba8355320"
+      "sha256": "40925b64b193861da52a9c49fd88455c120e82ad8061b8322ad1bb1aaf4e9961"
     },
     "api/tuff/tuff.js": {
       "sha256": "510915e890bee9584b7e126fbafb54b731fec87c18ef53b8fbff4056d62d6f22"

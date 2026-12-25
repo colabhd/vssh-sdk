@@ -60,14 +60,14 @@ chamaria de cópia de produto (R-30).
 | campo | `--ds-bg-input` | `#353535` |
 | fio | `--ds-border` | `#454545` |
 | contorno de campo | `--ds-border-input` | `#767676` |
-| texto | `--ds-text` | `#d8d8d8` |
-| texto forte | `--ds-text-mid` | `#ededed` |
-| texto apagado | `--ds-text-dim` | `#a0a0a0` |
+| texto | `--ds-text` | `#ececec` |
+| texto forte | `--ds-text-mid` | `#ffffff` |
+| texto apagado | `--ds-text-dim` | `#c4c4c4` |
 
 Contraste medido (WCAG):
 
-- texto: 12,08 sobre a página e 8,61 sobre o campo;
-- texto apagado: 6,59 sobre a página, 6,08 sobre a peça, 5,41 sobre o terceiro degrau e 4,69
+- texto: 14,58 sobre a página e 10,38 sobre o campo;
+- texto apagado: 9,88 sobre a página, 9,12 sobre a peça, 8,12 sobre o terceiro degrau e 7,03
   sobre o campo;
 - o contorno de campo: 3,79 sobre a página, 3,50 sobre a peça e 3,12 sobre o terceiro degrau,
   onde a janela de propriedades e as fichas põem campos. O campo se acha pelo contorno, e não só
@@ -307,14 +307,15 @@ linha. Um texto que já está inteiro na tela não ganha tooltip.
 ## Tipografia
 
 - Instrument Sans, variável de 400 a 700, servida pelo próprio ambiente (41 KB nos dois
-  subconjuntos). Ela fica: é uma grotesca de desenho contido que se lê em 11 a 13 px, o tamanho de
-  uma interface densa, e a licença OFL a deixa viajar com cada app. A tipografia denuncia uma janela
-  estrangeira antes de qualquer cor.
-- A escala vai de 10 a 20 px (`--tuff-size-2xs` a `--tuff-size-2xl`), em três pesos: 400 para o
-  texto, 500 para o rótulo de controle, 600 para título e valor que importa. Rótulo e valor nunca
-  têm o mesmo peso.
-- No celular (ponteiro grosso e menos de 600 px) a letra pequena sobe um ponto: 12, 13 e 14 px no
-  lugar de 11, 12 e 13. Os títulos ficam como estão.
+  subconjuntos). Ela fica: é uma grotesca de desenho contido que se lê bem em 12 e 14 px, e a
+  licença OFL a deixa viajar com cada app. A tipografia denuncia uma janela estrangeira antes de
+  qualquer cor.
+- O texto principal tem 14 px (`--tuff-size-sm` no rótulo de controle, `--tuff-size-md` no corpo) e
+  o de apoio tem 12 (`--tuff-size-xs`), as medidas do Windows 11. Os títulos vão de 15 a 24 px. Os
+  11 px do `--tuff-size-2xs` ficam para contador e inicial. São três pesos: 400 para o texto, 500
+  para o rótulo de controle, 600 para título e valor que importa. Rótulo e valor nunca têm o mesmo
+  peso.
+- O celular usa a mesma escala do computador.
 - Rótulos de seção e de lista ficam na caixa da frase, nunca em caixa alta espaçada (VSSH-270).
 - A monoespaçada é a pilha do sistema, e aparece só para código, caminho de arquivo e número que
   muda enquanto a pessoa olha (com `tabular-nums`).

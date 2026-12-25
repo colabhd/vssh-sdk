@@ -78,9 +78,7 @@
     margin: 0;
     background: var(--ds-bg);
     color: var(--ds-text);
-    /* 13px é a medida do ambiente. Nos componentes do shell, 12px domina, com 11
-       e 13 ao lado; o conteúdo de um app respira um pouco mais que a barra de
-       tarefas, então a base é o `md` e as peças densas descem para `sm`. */
+    /* O corpo é o `md`, 14px. Uma nota ou uma legenda desce para o `xs`, 12px. */
     font: var(--tuff-weight-n) var(--tuff-size-md)/1.5 var(--ds-font);
     -webkit-font-smoothing: antialiased;
   }
@@ -230,7 +228,7 @@
     appearance: none;
     background-repeat: no-repeat;
     background-position: right var(--ds-gap-md) center;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a0a0a0' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c4c4c4' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
     cursor: pointer;
   }
   :where(select:not([class])):focus { border-color: var(--ds-border-focus); }
