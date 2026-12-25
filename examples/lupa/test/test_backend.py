@@ -290,6 +290,24 @@ class TestBackendDePe(unittest.TestCase):
         r, g, b = m.getpixel((m.size[0] // 2, m.size[1] // 2))
         self.assertTrue(r > 150 and b < 80, f"a primeira página é a vermelha: {(r, g, b)}")
 
+    def test_uma_pagina_so_sai_de_um_pdf_e_com_medidas_que_cabem(self):
+        pasta = self.pasta("pagina", ["foto.jpg", "torto.pdf"])
+        torto = quote(os.path.join(pasta, "torto.pdf"))
+        casos = [
+            (404, f"caminho={quote(os.path.join(pasta, 'foto.jpg'))}&n=1&largura=10&altura=10"),
+            (404, "caminho=relativo.pdf&n=1&largura=10&altura=10"),
+            (400, f"caminho={torto}&n=1"),
+            (400, f"caminho={torto}&n=-r&largura=10&altura=10"),
+            (400, f"caminho={torto}&n=0&largura=10&altura=10"),
+            (400, f"caminho={torto}&n=1&largura=10&altura=10&recorte=1,2"),
+            (400, f"caminho={torto}&n=1&largura=9000&altura=9000"),
+            (422 if TEM_PDFTOPPM else 503, f"caminho={torto}&n=1&largura=10&altura=10"),
+        ]
+        for esperado, consulta in casos:
+            status, dados = self.json(f"/api/pagina?{consulta}")
+            self.assertEqual(status, esperado, consulta)
+            self.assertTrue(dados.get("error"), consulta)
+
     def test_o_tipo_que_o_navegador_desenha_nao_passa_pelo_servidor(self):
         pasta = self.pasta("do-navegador", ["a.svg", "b.avif", "c.tif", "d.heic"])
         for nome in ("a.svg", "b.avif", "c.tif", "d.heic"):

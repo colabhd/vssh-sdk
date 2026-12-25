@@ -53,6 +53,12 @@ jobs:
           . scripts/ambiente-de-dev.sh
           { echo "VSSH_SDK=${VSSH_SDK}"; echo "NODE_PATH=${NODE_PATH}"; echo "PYTHONPATH=${PYTHONPATH}"; } >> "${GITHUB_ENV}"
 
+      # A bancada do PDF da Lupa pede o `pdftoppm`, que num servidor chega com o app.
+      - name: O pacote que a Lupa declara
+        if: matrix.parte == 'navegador'
+        shell: bash
+        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+
       - name: Testes Node
         shell: bash
         env:
