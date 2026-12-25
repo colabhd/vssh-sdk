@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { test, before, after } = require('node:test');
+const { describe, test, before, after } = require('node:test');
 
 const { caminhoDoNavegador, motivoDoSkip } = require('../../scripts/navegador.cjs');
 
@@ -41,6 +41,12 @@ function motivoParaPular() {
   return false;
 }
 const pular = motivoParaPular();
+
+// Cada caso sobe o backend, o quadro e o Chrome dele, em portas e pastas próprias, e passa quase
+// todo o tempo esperando a janela. Por isso eles rodam quatro por vez, na suíte do fim do arquivo: o
+// `node --test` só põe em paralelo os arquivos, e os casos soltos de um arquivo rodam em fila.
+const casos = [];
+const caso = (...args) => casos.push(args);
 
 const temporarios = [];
 after(() => { for (const d of temporarios) fs.rmSync(d, { recursive: true, force: true }); });
@@ -74,7 +80,7 @@ function rodar(script, args, env = {}) {
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
-test('o palco executa os passos do template, com uma figura por passo, e a ponte responde', { skip: pular }, async () => {
+caso('o palco executa os passos do template, com uma figura por passo, e a ponte responde', { skip: pular }, async () => {
   const saida = pasta('vssh-palco-');
   const r = await rodar(PALCO, [TEMPLATE, '--saida', saida]);
   assert.equal(r.code, 0, r.saida);
@@ -93,7 +99,7 @@ test('o palco executa os passos do template, com uma figura por passo, e a ponte
   assert.deepEqual(c.valores('NIVEL'), ['4'], c.saida);
 });
 
-test('um rótulo que a janela não mostra tira a figura do nível, com o arquivo e a linha', { skip: pular }, async () => {
+caso('um rótulo que a janela não mostra tira a figura do nível, com o arquivo e a linha', { skip: pular }, async () => {
   const app = copiaDoTemplate((t) => t.replace('[[guardar HELLO_SEGREDO]]', '[[guardar a senha]]'));
   const saida = pasta('vssh-palco-');
   const r = await rodar(PALCO, [app, '--saida', saida]);
@@ -105,7 +111,7 @@ test('um rótulo que a janela não mostra tira a figura do nível, com o arquivo
   assert.deepEqual(c.valores('NIVEL'), ['2'], c.saida);
 });
 
-test('sem o SDK respondendo pela ponte, as figuras continuam e o nível para no 3', { skip: pular }, async () => {
+caso('sem o SDK respondendo pela ponte, as figuras continuam e o nível para no 3', { skip: pular }, async () => {
   const vazio = path.join(pasta('vssh-sdk-vazio-'), 'vssh.js');
   fs.writeFileSync(vazio, 'window.vssh = { noAmbiente: false };\n');
   const saida = pasta('vssh-palco-');
@@ -216,7 +222,7 @@ A janela mostra o nome da pasta de projeto que você escolher.
   return dir;
 }
 
-test('a cena do app prepara a HOME e os dados, e a ponte responde o que ela diz', { skip: pular }, async () => {
+caso('a cena do app prepara a HOME e os dados, e a ponte responde o que ela diz', { skip: pular }, async () => {
   const app = appDaCena();
   const saida = pasta('vssh-palco-');
   const r = await rodar(PALCO, [app, '--saida', saida]);
@@ -229,7 +235,7 @@ test('a cena do app prepara a HOME e os dados, e a ponte responde o que ela diz'
   assert.deepEqual(c.valores('NIVEL'), ['4'], c.saida);
 });
 
-test('a janela do palco fala com o WebSocket do app, e o Enter envia o formulário dela', { skip: pular }, async () => {
+caso('a janela do palco fala com o WebSocket do app, e o Enter envia o formulário dela', { skip: pular }, async () => {
   const app = appDaCena(null);
   const servidor = path.join(app, 'backend', 'server.js');
   fs.writeFileSync(servidor, fs.readFileSync(servidor, 'utf8')
@@ -277,7 +283,7 @@ A janela cumprimenta quem escreve o nome.
   assert.deepEqual(r.valores('FALTA'), [], r.saida);
 });
 
-test('sem a cena, a ponte recusa a pasta e o passo diz o nome que faltou', { skip: pular }, async () => {
+caso('sem a cena, a ponte recusa a pasta e o passo diz o nome que faltou', { skip: pular }, async () => {
   const r = await rodar(PALCO, [appDaCena(null), '--saida', pasta('vssh-palco-')]);
   assert.equal(r.code, 0, r.saida);
   assert.deepEqual(r.valores('EVIDENCIA_FIGURAS'), ['0']);
@@ -285,7 +291,7 @@ test('sem a cena, a ponte recusa a pasta e o passo diz o nome que faltou', { ski
   assert.ok(r.valores('FALTA').some((f) => f.includes('[[Bancada da cena]]')), r.saida);
 });
 
-test('uma regra da cena responde só o pedido cujos campos batem com o quando dela', { skip: pular }, async () => {
+caso('uma regra da cena responde só o pedido cujos campos batem com o quando dela', { skip: pular }, async () => {
   const regras = `[
     { verbo: 'arquivos.escolherPasta', quando: { titulo: 'Outro título' }, valor: join(home, 'Outra') },
     { verbo: 'arquivos.escolherPasta', quando: { titulo: 'A pasta do projeto' }, valor: pasta },
@@ -300,7 +306,7 @@ test('uma regra da cena responde só o pedido cujos campos batem com o quando de
   assert.ok(f.valores('FALTA').some((x) => x.includes('[[Projetos de exemplo]]')), f.saida);
 });
 
-test('um alvo achado pelo seletor leva na figura o nome que o SDK diz do controle', { skip: pular }, async () => {
+caso('um alvo achado pelo seletor leva na figura o nome que o SDK diz do controle', { skip: pular }, async () => {
   const saida = pasta('vssh-palco-');
   const r = await rodar(PALCO, [appDaCena(CENA, 'click', { seletor: '#escolher' }), '--saida', saida]);
   assert.equal(r.code, 0, r.saida);
@@ -314,7 +320,7 @@ test('um alvo achado pelo seletor leva na figura o nome que o SDK diz do control
   assert.equal(comRotulo['comecar-0-0'].alvos[0].nome, 'O botão da pasta');
 });
 
-test('um botão que só atende ao ponteiro passa com o clique de verdade e reprova pelo "Fazer por mim"', { skip: pular }, async () => {
+caso('um botão que só atende ao ponteiro passa com o clique de verdade e reprova pelo "Fazer por mim"', { skip: pular }, async () => {
   const app = appDaCena(CENA, 'pointerdown');
   const saida = pasta('vssh-palco-');
   const r = await rodar(PALCO, [app, '--saida', saida]);
@@ -329,7 +335,7 @@ test('um botão que só atende ao ponteiro passa com o clique de verdade e repro
   assert.deepEqual(c.valores('NIVEL'), ['2'], c.saida);
 });
 
-test('uma cena que responde um verbo que a ponte não tem interrompe o palco com o nome dele', { skip: pular }, async () => {
+caso('uma cena que responde um verbo que a ponte não tem interrompe o palco com o nome dele', { skip: pular }, async () => {
   const app = appDaCena(CENA.replace("'arquivos.escolherPasta'", "'arquivos.escolherPastinha'"));
   const r = await rodar(PALCO, [app, '--saida', pasta('vssh-palco-')]);
   assert.equal(r.code, 1, r.saida);
@@ -351,7 +357,7 @@ function tuffCom(regra) {
   return dir;
 }
 
-test('com o mesmo Tuff as figuras ficam iguais, e uma regra nova na folha aparece na figura de cada passo', { skip: pular }, async () => {
+caso('com o mesmo Tuff as figuras ficam iguais, e uma regra nova na folha aparece na figura de cada passo', { skip: pular }, async () => {
   const igual = pasta('vssh-dois-tuffs-');
   const a = await rodar(COMPARAR, [TEMPLATE, '--depois', path.join(ROOT, 'api', 'tuff'), '--saida', igual]);
   assert.equal(a.code, 0, a.saida);
@@ -374,7 +380,7 @@ test('com o mesmo Tuff as figuras ficam iguais, e uma regra nova na folha aparec
   for (const lado of ['antes', 'depois', 'diferenca']) assert.ok(html.includes(`src="${lado}/comecar-0-0.png"`), `a página não mostra a figura de ${lado}`);
 });
 
-test('uma folha que esconde o botão do passo vira falta nova, e a figura dele só existe na rodada de antes', { skip: pular }, async () => {
+caso('uma folha que esconde o botão do passo vira falta nova, e a figura dele só existe na rodada de antes', { skip: pular }, async () => {
   const saida = pasta('vssh-dois-tuffs-');
   const r = await rodar(COMPARAR, [TEMPLATE, '--depois', tuffCom('.tuff-btn { display: none !important; }'), '--saida', saida]);
   assert.equal(r.code, 0, r.saida);
@@ -383,7 +389,7 @@ test('uma folha que esconde o botão do passo vira falta nova, e a figura dele s
   assert.deepEqual(r.valores('MUDARAM'), ['0'], r.saida);
 });
 
-test('a figura que muda com o mesmo Tuff sai da conta, e a falta que o app já tinha não é nova', { skip: pular }, async () => {
+caso('a figura que muda com o mesmo Tuff sai da conta, e a falta que o app já tinha não é nova', { skip: pular }, async () => {
   // Um quadrado de cor sorteada no canto da janela, e um rótulo que a janela não mostra.
   const app = copiaDoTemplate((t) => t.replace('[[listar os nomes guardados]]', '[[listar as senhas]]'));
   const pagina = path.join(app, 'frontend', 'index.html');
@@ -424,7 +430,7 @@ before(async () => {
 });
 after(async () => { if (worker) await new Promise((r) => worker.close(r)); });
 
-test('o publish roda o palco, manda a ajuda no nível 4 e sobe as figuras depois dela', { skip: pularPublish }, async () => {
+caso('o publish roda o palco, manda a ajuda no nível 4 e sobe as figuras depois dela', { skip: pularPublish }, async () => {
   const app = copiaDoTemplate();
   recebidos.length = 0;
   const r = await new Promise((resolve) => {
@@ -445,4 +451,8 @@ test('o publish roda o palco, manda a ajuda no nível 4 e sobe as figuras depois
   assert.equal(ajuda.nivel, 4);
   const passos = ajuda.topicos[0].blocos.find((b) => b.t === 'passos');
   assert.equal(passos.itens[0].figuras.larga.id, 'comecar-0-0');
+});
+
+describe('o palco de um app', { concurrency: 4 }, () => {
+  for (const c of casos) test(...c);
 });

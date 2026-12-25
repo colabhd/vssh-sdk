@@ -26,8 +26,15 @@ on:
   workflow_dispatch:
 
 jobs:
+  # A suíte Node em duas partes, cada uma no seu runner: os casos que sobem um Chrome (`tests/browser/`),
+  # que são quase todo o tempo dela, e os outros. O `npm test` de quem desenvolve roda as duas.
   test:
+    name: test (${{ matrix.parte }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [node, navegador]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -48,14 +55,39 @@ jobs:
 
       - name: Testes Node
         shell: bash
+        env:
+          PARTE: ${{ matrix.parte }}
         run: |
           set -euo pipefail
-          npm test 2>&1 | tee "${RUNNER_TEMP}/node.log"
+          # As duas buscas se completam: um arquivo novo cai numa das partes, em qualquer pasta.
+          if [ "${PARTE}" = navegador ]; then
+            mapfile -t arquivos < <(find tests/browser -name '*.test.js' | sort)
+          else
+            mapfile -t arquivos < <(find tests -name '*.test.js' -not -path 'tests/browser/*' | sort)
+          fi
+          [ "${#arquivos[@]}" -gt 0 ] || { echo "::error::nenhum teste na parte ${PARTE}"; exit 1; }
+          node --test "${arquivos[@]}" 2>&1 | tee "${RUNNER_TEMP}/node.log"
           # Um teste se pula quando falta a ferramenta dele, para a suíte servir em qualquer máquina.
           # Aqui a ferramenta se instala, e um caso pulado reprova.
           if ! grep -qE '^(ℹ|#) skipped 0$' "${RUNNER_TEMP}/node.log"; then
             echo "::error::a suíte Node pulou casos: a linha com ﹣ ou SKIP diz o que falta no runner"; exit 1
           fi
+
+  test-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # O runtime `vssh` que os templates importam é a cópia gerada em `runtime/` deste checkout,
+      # posta no caminho dos dois interpretadores pelo mesmo script que quem desenvolve usa
+      # (`source scripts/ambiente-de-dev.sh`). Num servidor quem faz isso é o `vssh-app-run`, com
+      # /opt/vssh/sdk. O ambiente de um passo morre com ele, daí o `GITHUB_ENV`.
+      - name: O runtime vssh no caminho do Node e do Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          . scripts/ambiente-de-dev.sh
+          { echo "VSSH_SDK=${VSSH_SDK}"; echo "NODE_PATH=${NODE_PATH}"; echo "PYTHONPATH=${PYTHONPATH}"; } >> "${GITHUB_ENV}"
 
       # Os pacotes que os exemplos Python declaram em `requiredPackages`, que num servidor chegam
       # pela instalação do app. Sem eles os testes que dependem deles se pulam, e o CI mediria menos
