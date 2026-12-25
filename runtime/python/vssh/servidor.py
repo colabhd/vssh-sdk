@@ -496,19 +496,25 @@ class Pedido(http.server.BaseHTTPRequestHandler):
         """O que é do app. O padrão responde 404 a tudo."""
         self.responder_json(404, {'error': 'Rota desconhecida.'})
 
+    def comprimir(self, corpo, cabecalhos=()):
+        """`(corpo, cabeçalhos)` de um JSON já serializado, em gzip quando ele passa do piso e quem
+        pediu aceita. `cabecalhos` são os da resposta: um corpo que já tem `Content-Encoding` fica
+        como está. Quem monta a própria resposta passa por aqui."""
+        if len(corpo) < COMPRIMIR_DE or any(k.lower() == 'content-encoding' for k in cabecalhos):
+            return corpo, {}
+        extra = {'Vary': 'Accept-Encoding'}
+        if _aceita_gzip(self.headers.get('Accept-Encoding')):
+            corpo = gzip.compress(corpo, NIVEL_DO_GZIP, mtime=0)
+            extra['Content-Encoding'] = 'gzip'
+        return corpo, extra
+
     def responder_json(self, status, obj, cabecalhos=None):
         corpo = _app._utf8(json.dumps(obj, ensure_ascii=False, separators=(',', ':')))
-        comprimivel = len(corpo) >= COMPRIMIR_DE and not any(
-            k.lower() == 'content-encoding' for k in (*self.cabecalhos_fixos, *(cabecalhos or {})))
-        comprimir = comprimivel and _aceita_gzip(self.headers.get('Accept-Encoding'))
-        if comprimir:
-            corpo = gzip.compress(corpo, NIVEL_DO_GZIP, mtime=0)
+        corpo, da_compressao = self.comprimir(corpo, (*self.cabecalhos_fixos, *(cabecalhos or {})))
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
-        if comprimir:
-            self.send_header('Content-Encoding', 'gzip')
-        if comprimivel:
-            self.send_header('Vary', 'Accept-Encoding')
+        for k, v in da_compressao.items():
+            self.send_header(k, v)
         self.send_header('Content-Length', str(len(corpo)))
         for k, v in self.cabecalhos_fixos.items():
             self.send_header(k, v)
