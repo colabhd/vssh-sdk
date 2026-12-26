@@ -247,8 +247,8 @@ class Navegador {
  * Apaga o perfil temporário, com três tentativas.
  *
  * O `exit` do processo pai não garante que os filhos dele já soltaram os arquivos, e no Windows um
- * handle ainda aberto faz o `rm` falhar. Uma tentativa só deixava um perfil de dezenas de MB no
- * TEMP a cada execução — foram nove antes de alguém reparar.
+ * handle ainda aberto faz o `rm` falhar. Uma tentativa só deixaria um perfil de dezenas de MB no
+ * TEMP a cada execução.
  */
 async function apagarPerfil(dir) {
   for (let i = 0; i < 3; i++) {
@@ -304,7 +304,7 @@ function nucleosLivres(n) {
  *
  * O prazo é generoso e configurável por `VSSH_TEST_CHROME_TIMEOUT` porque a máquina onde isto mais
  * aperta é a que menos se controla: num runner compartilhado, com os arquivos de teste rodando em
- * paralelo, um Chrome frio pode levar mais que os 20 s que este número já foi.
+ * paralelo, um Chrome frio pode levar mais de 20 s.
  */
 async function abrirNavegador({ timeoutMs = Number(process.env.VSSH_TEST_CHROME_TIMEOUT) || 45000, placa = null, nucleos = null } = {}) {
   const exe = caminhoDoNavegador();

@@ -501,7 +501,7 @@ async function main() {
   prepararTemporaria();
   // O teto do processo inteiro: as rodadas no prazo de cada uma, e cinco minutos para a calibração,
   // os lados e o julgamento. O prazo da rodada não cobre o que vem antes dela, e uma espera sem
-  // prazo ali (um servidor que não fecha, um backend que não sobe) segurava a bancada sem fim.
+  // prazo ali (um servidor que não fecha, um backend que não sobe) seguraria a bancada sem fim.
   const tetoMin = (op.modo === 'calibrar' ? 0 : op.ciclos * 4 * op.prazo) + 5;
   setTimeout(() => {
     console.error(`a bancada passou de ${tetoMin} min sem terminar, e parou`);

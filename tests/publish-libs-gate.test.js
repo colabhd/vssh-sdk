@@ -61,7 +61,7 @@ function rodar(app) {
 }
 
 /**
- * Um pacote de app: manifesto, e o que a geração anterior deixava nele. `declara` é a
+ * Um pacote de app: manifesto, e o que ele traz do `vssh-app-toolkit`. `declara` é a
  * dependência no `package.json`; `instalada`, a cópia em `node_modules`; `instaladaPy`, o
  * `.dist-info` que o `pip install --target` escreve (o nome do diretório é normativo, PEP 376);
  * `requirements`, um `requirements.txt` com o toolkit.

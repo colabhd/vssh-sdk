@@ -331,11 +331,10 @@ def segredo():
     """
     v = os.environ.get("HELLO_SEGREDO")
 
-    # O COFRE em disco, lido só pelas CHAVES. Sem isto a peça só sabia olhar o ambiente, e aí "não
-    # guardado" e "guardado depois deste processo subir" davam a MESMA resposta — que foi
-    # exatamente o que se viu ao testar: guardar, reabrir a janela, e o cartão dizer que não há
-    # nada. Reabrir a janela não reinicia o processo: a janela é uma view, o backend continua o
-    # mesmo. E o ambiente de um processo é fixado no start.
+    # O COFRE em disco, lido só pelas CHAVES. Olhando só o ambiente, "não guardado" e "guardado
+    # depois deste processo subir" dariam a mesma resposta: guardar, reabrir a janela, e o cartão
+    # dizer que não há nada. Reabrir a janela não reinicia o processo: a janela é uma view, o
+    # backend continua o mesmo. E o ambiente de um processo é fixado no start.
     #
     # Só as CHAVES. O app já recebe os valores pelo ambiente; reler valores do arquivo não
     # acrescentaria nada e ensinaria o hábito errado a quem copia este template.
@@ -402,9 +401,8 @@ def _por_que_vaapi_falhou(stderr, dispositivo):
     if "permission denied" in s:
         return "sem permissão no render node — falta o grupo `render` (usermod -aG render <usuario>)"
 
-    # O diagnóstico usa o que a DESCOBERTA já sabe. A primeira versão não recebia o dispositivo e
-    # por isso hesitava — "instale o driver, SE ela for física" — mesmo tendo a resposta a uma
-    # função de distância. Num servidor real isso mandou procurar pacote para uma virtio, onde
+    # O diagnóstico usa o que a DESCOBERTA já sabe. Sem o dispositivo ele só poderia dizer
+    # "instale o driver, se ela for física", e mandaria procurar pacote para uma virtio, onde
     # nenhum pacote resolve.
     virtual = bool(dispositivo and dispositivo.get("virtual") is True)
     nao_inicializou = any(x in s for x in ("vainitialize", "no va display", "failed to initialise",
@@ -484,10 +482,9 @@ def benchmark_gpu(frames=300):
     pacote, não um SDK: por isso este template o DECLARA em `requiredPackages`, e o ambiente
     confere antes de instalar.
 
-    **O codificador é escolhido pelo `video` da descoberta, e não é detalhe.** A primeira versão
-    só sabia `h264_vaapi`, e num servidor NVIDIA de verdade — com `vainfo` instalado e a libva
-    respondendo — ela dizia "driver ausente" para uma placa que codifica fino. Não era driver:
-    era a API errada.
+    O codificador é escolhido pelo `video` da descoberta. O driver proprietário da NVIDIA não fala
+    VA-API, e tentar `h264_vaapi` nela responderia "driver ausente" para uma placa que codifica
+    bem.
 
     **O número útil é a RAZÃO.** "180 fps" sozinho não diz nada — depende do vídeo, do preset, da
     máquina. O mesmo trabalho em CPU e em GPU responde a pergunta que se tem de fato: *vale a pena
@@ -521,9 +518,8 @@ def benchmark_gpu(frames=300):
         antes = resource.getrusage(resource.RUSAGE_CHILDREN) if resource else None
         t0 = time.perf_counter()
         try:
-            # **stderr é CAPTURADO.** Descartá-lo deixa só "Command failed: ffmpeg …" — a linha de
-            # comando truncada, que não diz absolutamente nada sobre o que houve. Num servidor real
-            # isso virou "a GPU não codificou" sem uma pista de por quê.
+            # **stderr é CAPTURADO.** Descartá-lo deixa só "Command failed: ffmpeg …", a linha de
+            # comando truncada, sem o motivo.
             subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", *args],
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                            timeout=60, check=True)
@@ -547,7 +543,7 @@ def benchmark_gpu(frames=300):
         """Duas execuções, curta e longa; a diferença é o regime, e a sobra da curta é a partida.
 
         `fps` é o do REGIME: o que um filme inteiro veria. `partida` é o que se paga uma vez por
-        transcode — e é ela que, somada à média, fazia o NVENC parecer mais lento que a CPU.
+        transcode — e é ela que, somada à média, faz o NVENC parecer mais lento que a CPU.
         """
         curta = rodar(args_de(_AQUECER), rotulo)
         if not curta["ok"]:

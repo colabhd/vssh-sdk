@@ -45,15 +45,7 @@ function idsDoHtml(tag) {
 /**
  * Todo id da marcação, seja qual for a tag.
  *
- * ⚠ Aqui havia uma LISTA de tags (`button`, `pre`, `section`, `div`, `a`, `code`), e ela era uma
- * armadilha de dois gumes. Um id declarado em qualquer outra tag — `input`, `select`, `label`,
- * `video`, `canvas`, `details` — **escapava da conferência em silêncio**, que é o oposto do que
- * este arquivo existe para fazer. E, do outro lado, o primeiro `<input id="x">` que a galeria
- * ganhasse faria o teste abaixo REPROVAR dizendo que a marcação não tem o id — quando ela tem, e
- * quem não enxergava era a lista.
- *
- * A lista crescia a cada peça de tipo novo (o comentário que estava aqui contava a rodada em que
- * `div`, `a` e `code` entraram). Perguntar "tem id?" não cresce nunca.
+ * Uma lista de tags deixaria de fora, sem avisar, o id de uma tag nova.
  */
 function todosOsIds() {
   return [...SEM_COMENTARIOS.matchAll(/<[a-z][\w-]*\b[^>]*\sid="([^"]+)"/gi)].map((m) => m[1]);
@@ -165,11 +157,7 @@ test('a janela extra abre a rota que o próprio app sabe atender', () => {
 //
 // A afirmação dela — quem clica não é quem escuta — só existe com dois clientes conectados ao mesmo
 // processo, e é exatamente o que o smoke do `ci.yml` faz: abre um SSE, faz o POST por fora, e cobra
-// que o contador chegou a quem não clicou. Havia aqui quatro `assert.match` citando as linhas do
-// `server.js` que implementam isso (`const conexoes = new Set()`, o corpo do `difundir`, o
-// `conexoes.delete`). Elas ficavam vermelhas quando alguém reescrevia a difusão preservando o
-// comportamento, e verdes se a difusão parasse de funcionar por qualquer outra razão — que é o
-// avesso do que se queria saber.
+// que o contador chegou a quem não clicou.
 
 // ─── O que o ambiente decidiu por este app ────────────────────────────────────
 //
@@ -178,11 +166,8 @@ test('a janela extra abre a rota que o próprio app sabe atender', () => {
 // exatamente o hábito que ela existe para ensinar a não ter.
 
 test('o backend NUNCA devolve o valor do segredo', () => {
-  // Medido EXECUTANDO a função, e não lendo o texto dela. A primeira versão deste teste procurava
-  // um `v` solto no fonte e falhava contra si mesma — o próprio `.replace` que ela usava para
-  // ignorar `.length` transformava `tamanho: v.length` em `tamanho: v`, que era exatamente o
-  // padrão proibido. Uma guarda que precisa normalizar o fonte antes de olhar está medindo a
-  // normalização. A resposta da função não tem essa ambiguidade.
+  // Medido EXECUTANDO a função, e não lendo o texto dela. A resposta da função não tem essa
+  // ambiguidade.
   const i = SERVER.indexOf('function segredo()');
   assert.ok(i > 0, 'não achei a função do segredo — o teste ficou obsoleto');
   // `+2` inclui o `}` que fecha a função — sem ele o corpo fica sem fechamento e o `new Function`
@@ -208,9 +193,9 @@ test('o backend NUNCA devolve o valor do segredo', () => {
 });
 
 test('guardado no cofre e ausente do ambiente é o TERCEIRO estado — não "nada guardado"', () => {
-  // O caso que pareceu defeito ao testar num servidor: guardar, reabrir a janela, e a peça dizer
-  // que não havia nada. Reabrir a janela não reinicia o processo — a janela é uma view, o backend
-  // continua o mesmo —, e o ambiente de um processo é fixado no start.
+  // A pessoa guarda, reabre a janela, e a peça diz que não há nada no ambiente. Reabrir a janela
+  // não reinicia o processo — a janela é uma view, o backend continua o mesmo —, e o ambiente de um
+  // processo é fixado no start.
   //
   // Olhando só `process.env`, "nunca guardado" e "guardado depois deste processo subir" dão a
   // MESMA resposta. E a segunda é a única em que a pessoa fez tudo certo, o que a torna a mais
@@ -260,11 +245,8 @@ test('o manifesto do template declara os três, e o `secrets` sem valor', () => 
   }
   // `gpu: true`, e a decisão MUDOU depois de rodar num servidor de verdade.
   //
-  // A primeira versão não declarava, para demonstrar o padrão (quem não pede não vê). Só que o
-  // padrão se demonstra com uma variável vazia — que é indistinguível de "não há placa" — enquanto
-  // o benchmark, que é a peça que responde algo, precisa da placa para rodar. Uma galeria existe
-  // para ser EXERCITADA num servidor; escolher a demonstração conceitual sobre a utilizável era
-  // preferir a explicação ao experimento.
+  // O template declara a placa: o benchmark, que é a peça que responde algo, precisa dela para
+  // rodar, e a variável vazia do padrão é indistinguível de "não há placa".
   //
   // O padrão continua guardado onde ele é mensurável: em gpu-e-cofre.test.js, contra um manifesto
   // que não declara nada.
@@ -308,8 +290,8 @@ const COM_NVIDIA = { dispositivos: [{ acesso: 'ok', renderNode: '/dev/dri/render
                                       fabricante: 'NVIDIA', driver: 'nvidia', video: 'nvenc' }] };
 
 test('numa NVIDIA o benchmark codifica por NVENC, sem render node e sem tentar VA-API', async () => {
-  // O servidor de verdade: `renderD128` presente, e o benchmark antigo tentava `h264_vaapi` ali —
-  // falhava, e o diagnóstico mandava instalar o driver que já estava instalado.
+  // O servidor de verdade: `renderD128` presente numa NVIDIA: `h264_vaapi` falharia ali, com o
+  // driver instalado.
   const chamadas = [];
   const r = await comBenchmark((bin, args) => { chamadas.push(args); return ''; }, COM_NVIDIA);
   assert.strictEqual(r.video, 'nvenc');
@@ -354,9 +336,9 @@ function benchmarkDeMentira(lados, gpuFake = COM_NVIDIA) {
 }
 
 test('a partida é descontada e o fps é o do REGIME', async () => {
-  // O servidor de verdade: RTX A5500 ao lado de um Ryzen de 16 núcleos. Em 300 quadros o NVENC deu
-  // 366 fps contra 507 da CPU — e a média escondia que 450 ms eram partida (contexto CUDA + sessão
-  // de encode), pagos UMA vez por transcode. Descontada a partida, a placa faz 1250 fps em regime.
+  // Medido numa RTX A5500 ao lado de um Ryzen de 16 núcleos: em 300 quadros o NVENC dá 366 fps
+  // contra 507 da CPU, e a média esconde que 450 ms são partida (contexto CUDA + sessão de encode),
+  // pagos UMA vez por transcode. Descontada a partida, a placa faz 1250 fps em regime.
   const r = await benchmarkDeMentira({ cpu: [30, 2.0, 16], gpu: [450, 0.8, 1] });
   assert.strictEqual(r.rodou, true);
   assert.ok(r.cpu.ok && r.gpu.ok, 'algum dos lados não rodou');
@@ -389,9 +371,8 @@ test('placa lenta que também não poupa processador não compensa — e é dito
 });
 
 test('o stderr do ffmpeg é CAPTURADO — sem ele o erro não dá o que procurar', async () => {
-  // Num servidor de verdade a mensagem foi: "Command failed: ffmpeg -hide_banner …". A linha de
-  // comando truncada, e nenhuma palavra sobre o que houve. A causa era `stdio: 'ignore'`, que
-  // descarta o stderr: `err.stderr` vinha nulo e sobrava o `err.message` do Node.
+  // Com `stdio: 'ignore'` o stderr se perde, `err.stderr` vem nulo e sobra o `err.message` do Node:
+  // "Command failed: ffmpeg -hide_banner …", a linha de comando truncada, sem o motivo.
   //
   // Medido EXECUTANDO: um ffmpeg de mentira que falha com stderr e com a mensagem do Node, e o que
   // se confere é qual dos dois chegou ao erro reportado.
@@ -424,9 +405,7 @@ test('a falha da GPU é CLASSIFICADA — as causas pedem ações opostas', () =>
   const VIRTUAL = { virtual: true, fabricante: 'virtio', driver: 'virtio-pci' };
   const FISICA  = { virtual: false, fabricante: 'AMD', driver: 'amdgpu' };
 
-  // O caso REAL, medido num servidor: `vaInitialize: 2` numa virtio. A primeira versão hesitava —
-  // "instale o driver, SE ela for física" — mesmo com a descoberta já sabendo que é virtual. E aí
-  // a pessoa vai procurar pacote para um problema que nenhum pacote resolve.
+  // `vaInitialize: 2` numa virtio: a descoberta sabe que ela é virtual, e nenhum pacote resolve.
   const s = 'Failed to initialise VAAPI connection: 2 (resource allocation failed).';
   assert.match(fn(s, VIRTUAL), /NÃO implementa VA-API/);
   assert.match(fn(s, VIRTUAL), /nenhum pacote resolve/,
@@ -440,10 +419,9 @@ test('a falha da GPU é CLASSIFICADA — as causas pedem ações opostas', () =>
 
   assert.match(fn("Unknown encoder 'h264_vaapi'", FISICA), /compilado SEM VAAPI/);
 
-  // ⚠ O caso que motivou tudo isto: NVIDIA de verdade, `vainfo` instalado, libva 1.22 respondendo
-  // — e "Failed to initialise VAAPI connection: -1". A resposta antiga era "driver ausente ... o
-  // driver NVIDIA", e mandava instalar o que já estava instalado. Não é driver: o proprietário da
-  // NVIDIA não fala VA-API, e o caminho é outro.
+  // ⚠ NVIDIA com `vainfo` instalado e a libva respondendo dá "Failed to initialise VAAPI
+  // connection: -1" com o driver no lugar. O proprietário da NVIDIA não fala VA-API, e o caminho é
+  // outro.
   const NVIDIA = { virtual: false, fabricante: 'NVIDIA', driver: 'nvidia', video: 'nvenc' };
   const d = fn('Failed to initialise VAAPI connection: -1 (unknown libva error).', NVIDIA);
   assert.match(d, /NVENC/);

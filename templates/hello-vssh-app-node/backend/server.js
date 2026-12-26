@@ -306,9 +306,9 @@ async function sondarFila() {
 function segredo() {
   const v = process.env.HELLO_SEGREDO;
 
-  // O COFRE em disco, lido só pelas CHAVES. Sem isto a peça só sabia olhar `process.env`, e aí
-  // "não guardado" e "guardado depois deste processo subir" davam a MESMA resposta — que foi
-  // exatamente o que se viu ao testar: guardar, reabrir a janela, e o cartão dizer que não há nada.
+  // O COFRE em disco, lido só pelas CHAVES. Olhando só o `process.env`, "não guardado" e "guardado
+  // depois deste processo subir" dariam a mesma resposta: guardar, reabrir a janela, e o cartão
+  // dizer que não há nada.
   //
   // Reabrir a janela não reinicia o processo: a janela é uma view, o backend continua o mesmo. E o
   // ambiente de um processo é fixado no start — então o valor novo só chega no próximo start. Com
@@ -348,11 +348,10 @@ function segredo() {
 /**
  * O BENCHMARK. Descobrir não basta: um inventário não diz se a placa serve para alguma coisa.
  *
- * **Por que ffmpeg, e não CUDA.** Um benchmark de CUDA só roda onde há CUDA, que é justamente o
- * caso que a versão anterior já cobria e o único. VAAPI atravessa Intel, AMD e NVIDIA, e roda
- * contra o render node do DRM — o mesmo caminho genérico que a descoberta usa. E `ffmpeg` é um
- * pacote, não um SDK: por isso este template o DECLARA em `requiredPackages`, e o ambiente confere
- * antes de instalar.
+ * **Por que ffmpeg, e não CUDA.** Um benchmark de CUDA só roda onde há CUDA. VAAPI atravessa
+ * Intel, AMD e NVIDIA, e roda contra o render node do DRM — o mesmo caminho genérico que a
+ * descoberta usa. E `ffmpeg` é um pacote, não um SDK: por isso este template o DECLARA em
+ * `requiredPackages`, e o ambiente confere antes de instalar.
  *
  * **O número útil é a RAZÃO.** "180 fps" sozinho não diz nada — depende do vídeo, do preset, da
  * máquina. O mesmo trabalho em CPU e em GPU, medido em seguida, responde a pergunta que se tem de
@@ -413,11 +412,9 @@ function _porQueVaapiFalhou(stderr, dispositivo) {
     return 'sem permissão no render node — falta o grupo `render` (usermod -aG render <usuario>)';
   }
 
-  // **O diagnóstico usa o que a DESCOBERTA já sabe.** A primeira versão não recebia o dispositivo e
-  // por isso hesitava — "instale o driver, SE ela for física" — mesmo tendo a resposta a uma função
-  // de distância. Num servidor real isso mandou procurar pacote para uma virtio, onde nenhum
-  // pacote resolve. Duas informações que existiam e não se encontravam: o mesmo defeito que fez
-  // "sem GPU" e "sem permissão" darem a mesma resposta.
+  // **O diagnóstico usa o que a DESCOBERTA já sabe.** Sem o dispositivo ele só poderia dizer
+  // "instale o driver, se ela for física", e mandaria procurar pacote para uma virtio, onde nenhum
+  // pacote resolve.
   const virtual = dispositivo && dispositivo.virtual === true;
   const naoInicializou = s.includes('vainitialize') || s.includes('no va display') ||
     s.includes('failed to initialise') || s.includes('failed to create') || s.includes('not implemented');
@@ -557,7 +554,7 @@ async function benchmarkGpu({ frames = 300 } = {}) {
    * Duas execuções, curta e longa; a diferença é o regime, e a sobra da curta é a partida.
    *
    * `fps` é o do REGIME: o que um filme inteiro veria. `partida` é o que se paga uma vez por
-   * transcode — e é ela que, somada à média, fazia o NVENC parecer mais lento que a CPU.
+   * transcode — e é ela que, somada à média, faz o NVENC parecer mais lento que a CPU.
    */
   const medir = async (argsDe, rotulo) => {
     const curta = await rodar(argsDe(AQUECER), rotulo);
@@ -583,11 +580,10 @@ async function benchmarkGpu({ frames = 300 } = {}) {
   // próprio ffmpeg. Pedir aceleração de decode de um `lavfi` faz o ffmpeg tentar inicializar um
   // caminho que não existe — e o erro que sai daí fala do decode, não do encode que se queria medir.
   //
-  // **O codificador é escolhido pelo `video` da descoberta, e não é detalhe.** A primeira versão só
-  // sabia `h264_vaapi`, e num servidor NVIDIA de verdade — com `vainfo` instalado e a libva
-  // respondendo — ela dizia "driver ausente" para uma placa que codifica fino. Não era driver: era
-  // a API errada. NVENC não usa o render node: o ffmpeg abre `/dev/nvidiactl` sozinho, e o quadro
-  // vai em memória de sistema — o próprio codificador o sobe para a placa.
+  // O codificador é escolhido pelo `video` da descoberta. O driver proprietário da NVIDIA não fala
+  // VA-API, e tentar `h264_vaapi` nela responderia "driver ausente" para uma placa que codifica
+  // bem. NVENC não usa o render node: o ffmpeg abre `/dev/nvidiactl` sozinho, e o quadro vai em
+  // memória de sistema — o próprio codificador o sobe para a placa.
   const gpuRes = !node
     ? { rotulo: 'gpu', ok: false, erro: 'nenhum render node acessível — ver o inventário acima' }
     : alvo.video === 'nvenc'

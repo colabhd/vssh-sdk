@@ -130,8 +130,8 @@ class TestBackendDePe(unittest.TestCase):
 
     def test_um_corpo_que_nenhuma_rota_le_nao_corrompe_o_pedido_SEGUINTE(self):
         # A conexão é keep-alive. Um POST com corpo numa rota que não o usa (o beacon da borda,
-        # `/cdn-cgi/rum`) deixava os bytes no socket, e o pedido seguinte chegava com eles colados
-        # na linha de método: a folha de estilo da página voltava 501.
+        # `/cdn-cgi/rum`) deixaria os bytes no socket, e o pedido seguinte chegaria com eles colados
+        # na linha de método.
         con = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=30)
         try:
             con.request("POST", "/cdn-cgi/rum", body=b'{"eventType":3}' * 40,

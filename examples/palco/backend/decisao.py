@@ -126,7 +126,7 @@ class Perfil:
     O caminho direto não passa por MSE em nenhum momento. Medido em Chrome 151, as duas respostas
     discordam em metade dos containers que importam:
 
-        matroska    demuxa ✓   MSE ✗     ← o `.mkv` toca DIRETO; era o caso que eu dava como caro
+        matroska    demuxa ✓   MSE ✗     ← o `.mkv` toca DIRETO
         flac        demuxa ✓   MSE ✗
         ogg/opus    demuxa ✓   MSE ✗
         mpegts      demuxa ✗   MSE ✓     ← o `.ts` é o inverso: só por MSE
@@ -324,10 +324,9 @@ def decidir(sonda, perfil=None):
     # O vídeo manda: se ele precisa ser recodificado, o resto vai junto e não há economia a fazer.
     # É o único caso caro, e é por isso que a interface avisa que está trabalhando.
     if not video_ok:
-        # ⚠ O áudio segue a decisão DELE, e não a do vídeo. Antes esta linha forçava `recodificar`
-        # sempre que o vídeo era recodificado — mas os dois problemas são independentes, e um AAC
-        # que o cliente toca não fica intocável só porque o vídeo ao lado precisa passar pelo x264.
-        # Era CPU gasta a mais no caso que já é o mais caro de todos.
+        # ⚠ O áudio segue a decisão DELE, e não a do vídeo. Os dois problemas são independentes: um
+        # AAC que o cliente toca não fica intocável só porque o vídeo ao lado precisa passar pelo
+        # x264.
         return Decisao(modo="transcode", video=acao_video, audio=acao_audio,
                        faixa_audio=faixa, codec_audio=codec_audio, motivo=porque_video)
 
@@ -346,9 +345,8 @@ def decidir(sonda, perfil=None):
             motivo=(f"a faixa de áudio padrão ({padrao.codec}) não toca aqui, e há outra que toca"
                     if reordenar else f"esta máquina não abre o container {sonda.container}"))
 
-    # ⚠ O modo que desmancha o pior caso. `MKV + H.264 + AC3` parecia transcode de 180%; é
-    # embalagem errada (barata) mais áudio sem decodificador (barato), e o vídeo — que é onde estão
-    # os bytes — passa intacto.
+    # ⚠ `MKV + H.264 + AC3` não pede transcode do vídeo; é embalagem errada (barata) mais áudio sem
+    # decodificador (barato), e o vídeo — que é onde estão os bytes — passa intacto.
     return Decisao(modo="audio", video=acao_video, audio=acao_audio, faixa_audio=faixa,
                    codec_audio=codec_audio,
                    motivo=f"o vídeo passa direto; só o áudio {sonda.audios[0].codec} não toca aqui")
