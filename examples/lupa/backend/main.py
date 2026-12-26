@@ -28,6 +28,7 @@ em `/opt/vssh/sdk/python` e o `vssh-app-run` põe no `PYTHONPATH`. Fora do servi
 `python3 backend/main.py --tcp 127.0.0.1:0` sobe numa porta.
 """
 
+import errno
 import json
 import os
 import select
@@ -243,6 +244,11 @@ class Pedido(servidor.Pedido):
         except girar.NaoSabe as e:
             log("girar-recusado", {"nome": nome, "motivo": str(e)})
             return self._json(415, {"error": str(e), "codigo": "so-na-tela"})
+        except OSError as e:
+            log("girar-falhou", {"nome": nome, "erro": str(e)})
+            if e.errno in (errno.ENOSPC, errno.EDQUOT):
+                return self._json(507, {"error": f"não há espaço para gravar {nome}", "codigo": "sem-espaco"})
+            return self._json(500, {"error": f"não consegui gravar {nome}"})
         st = os.stat(caminho)
         log("girar", {"nome": nome, "graus": graus, **feito})
         return self._json(200, {**feito, "modificado": int(st.st_mtime * 1000), "tamanho": st.st_size})

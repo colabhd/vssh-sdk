@@ -69,26 +69,44 @@ def compor(orientacao, graus):
 def _gravar(caminho, dados):
     """Troca o conteúdo do arquivo, sem que quem o lê veja meio arquivo.
 
-    A troca é por renomeação, que é atômica. Um arquivo com mais de um nome (hard link) ou de outro
-    dono é reescrito no lugar, como o vim faz: renomear separaria os nomes ou passaria o arquivo
-    para o dono do processo.
+    A troca é por renomeação, que é atômica. O arquivo que outros também alcançam (um link, um
+    arquivo com mais de um nome, de outra conta, ou que o grupo grava, pelas permissões ou por uma
+    ACL) é reescrito no lugar: renomear trocaria o link por uma cópia, separaria os nomes ou tiraria
+    a escrita da colega. No lugar, o espaço a mais é reservado antes de a foto ser tocada, e um
+    disco cheio recusa a gravação com ela inteira.
     """
-    st = os.stat(caminho)
+    st = os.lstat(caminho)
     uid = getattr(os, "getuid", lambda: st.st_uid)()
-    if st.st_nlink > 1 or st.st_uid != uid:
-        with open(caminho, "r+b") as fh:
-            fh.write(dados)
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink > 1 or st.st_uid != uid or st.st_mode & 0o022:
+        with open(caminho, "r+b", buffering=0) as fh:
+            antes = fh.seek(0, os.SEEK_END)
+            try:
+                _tudo(fh, bytes(max(0, len(dados) - antes)))
+            except OSError:
+                fh.truncate(antes)
+                raise
+            fh.seek(0)
+            _tudo(fh, dados)
             fh.truncate()
+            os.fsync(fh.fileno())
         return
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(caminho), prefix=".lupa-")
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(dados)
+            fh.flush()
+            os.fsync(fh.fileno())
         os.chmod(tmp, stat.S_IMODE(st.st_mode))
         os.replace(tmp, caminho)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def _tudo(fh, dados):
+    resto = memoryview(dados)
+    while resto:
+        resto = resto[fh.write(resto):]
 
 
 def _no_lugar(caminho, trocas):
