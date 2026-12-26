@@ -91,10 +91,37 @@ function guardarAoLado(pronto, origem) {
   for (let n = 1; n <= MAX_NOMES; n++) {
     const destino = path.join(dir, n === 1 ? `${name}.pdf` : `${name} (${n}).pdf`);
     try { fs.copyFileSync(pronto, destino, fs.constants.COPYFILE_EXCL); return destino; } catch (err) {
-      if (err.code !== 'EEXIST') throw err;
+      if (err.code === 'EEXIST') continue;
+      // Com o disco cheio no meio da cópia, o nome é desta impressão e guarda meio PDF.
+      if (err.code === 'ENOSPC' || err.code === 'EDQUOT') fs.rmSync(destino, { force: true });
+      throw err;
     }
   }
   throw new Error(`todos os nomes de ${name}.pdf até (${MAX_NOMES}) estão ocupados`);
+}
+
+/**
+ * Põe o PDF em `destino`, que a pessoa escolheu e pode já existir. A cópia se completa ao lado e
+ * troca de nome no fim: com o disco cheio, o arquivo que estava lá continua inteiro. Um link segue
+ * apontando para o mesmo arquivo. Um arquivo de outra conta, um com mais de um nome e um numa pasta
+ * em que a pessoa não cria nada recebem a cópia por cima: outro arquivo no lugar dele tiraria a
+ * pessoa dona, ou o outro nome, do que foi gravado.
+ */
+function porNoDestino(pronto, destino) {
+  let alvo = destino;
+  let st = null;
+  try { alvo = fs.realpathSync(destino); st = fs.statSync(alvo); } catch { /* não existe ainda */ }
+  if (st && (st.uid !== process.getuid() || st.nlink > 1)) { fs.copyFileSync(pronto, alvo); return; }
+  const temporario = path.join(path.dirname(alvo), `.impressao-${process.pid}-${Date.now().toString(36)}.tmp`);
+  try {
+    fs.copyFileSync(pronto, temporario, fs.constants.COPYFILE_EXCL);
+    if (st) fs.chmodSync(temporario, st.mode & 0o777);
+    fs.renameSync(temporario, alvo);
+  } catch (err) {
+    fs.rmSync(temporario, { force: true });
+    if (err.code !== 'EACCES' && err.code !== 'EPERM') throw err;
+    fs.copyFileSync(pronto, alvo);
+  }
 }
 
 /** Roda o chromium e resolve com o que ele disse: `null` sem erro, ou a última linha do stderr. */
@@ -127,7 +154,7 @@ function imprimir(bin, origem, perfil, saida) {
 async function renderizar(origem, destino) {
   // Um PDF já é o que esta rota entrega. O chromium o imprimiria pela tela do visualizador dele.
   if (/\.pdf$/i.test(origem)) {
-    if (destino && path.resolve(destino) !== path.resolve(origem)) fs.copyFileSync(origem, destino);
+    if (destino && path.resolve(destino) !== path.resolve(origem)) porNoDestino(origem, destino);
     return { ok: true, caminho: destino || origem };
   }
 
@@ -146,7 +173,7 @@ async function renderizar(origem, destino) {
     // O chromium sai com 0 mesmo quando não escreveu nada.
     if (!fs.statSync(pronto, { throwIfNoEntry: false })?.size) return { ok: false, motivo: 'vazio' };
     if (!destino) return { ok: true, caminho: guardarAoLado(pronto, origem) };
-    fs.copyFileSync(pronto, destino);
+    porNoDestino(pronto, destino);
     return { ok: true, caminho: destino };
   } finally {
     fs.rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

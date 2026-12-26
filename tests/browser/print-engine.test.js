@@ -107,6 +107,15 @@ test('o PDF nasce ao lado do original com um nome livre, e nenhum arquivo da pes
       if (nome === 'falha') assert.equal(r.detalhe, 'o motivo do chromium');
     }
     assert.equal(fs.readFileSync(destino, 'utf8'), 'de ontem');
+    // Um destino que já existe é trocado inteiro, por dentro do link e com a permissão que ele tinha.
+    fs.chmodSync(destino, 0o640);
+    const link = path.join(casa, 'link.pdf');
+    fs.symlinkSync(destino, link);
+    assert.equal((await motor.pedir('/render', { origem: html, destino: link }))[1].ok, true);
+    assert.equal(fs.readFileSync(destino, 'utf8'), '%PDF-mentira');
+    assert.equal(fs.statSync(destino).mode & 0o777, 0o640);
+    assert.ok(fs.lstatSync(link).isSymbolicLink());
+    assert.deepEqual(fs.readdirSync(casa).filter((f) => f.startsWith('.')), []);
     // Nenhuma pasta de impressão sobra nos dados do app.
     assert.deepEqual(fs.readdirSync(motor.dados).filter((f) => f.startsWith('impressao-')), []);
 
