@@ -71,6 +71,11 @@ Ver é ler: o ponteiro parado por 600 ms sobre o aviso na tela marca a notifica�
 clique também. O que não marca é o aviso que some sozinho no tempo, porque esse é o caso inteiro
 que o histórico existe para atender: passou na tela enquanto ninguém olhava.
 
+Com a janela do seu app em foco e a página à vista, uma notificação `normal` sem `acoes` vai para o
+histórico e o badge sem aviso na tela, porque a pessoa já está olhando para o app. A de prioridade
+`alta` e a que tem `acoes` aparecem. Para confirmar algo a quem está na sua janela, use o
+[aviso efêmero](#aviso-efêmero) ou mostre o resultado nela.
+
 Se a pessoa estiver em "não perturbe", ou tiver silenciado o seu app pelo botão direito numa
 notificação dele, a tela não é interrompida; a entrada fica no histórico do mesmo jeito.
 
