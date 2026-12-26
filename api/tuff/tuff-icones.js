@@ -164,9 +164,9 @@
   'volume-on':
     '<symbol id="ico-volume-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.75 4.75 5.5h-2.5a.5.5 0 0 0-.5.5v4a.5.5 0 0 0 .5.5h2.5L8 13.25z"/><path d="M10.4 6a3 3 0 0 1 0 4"/><path d="M12.5 3.85a6 6 0 0 1 0 8.3"/></symbol>',
 
-  // O nível intermediário: só com dois ícones, o botão da barra dizia "tem som" ou "não tem", e a
-  // diferença entre 15% e 100% ficava invisível até abrir o painel. A segunda onda fica apagada em
-  // vez de sair, para o glifo ocupar a mesma caixa dos vizinhos em todo volume.
+  // O nível intermediário, para o botão da barra distinguir 15% de 100% sem abrir o painel. A
+  // segunda onda fica apagada em vez de sair, para o glifo ocupar a mesma caixa dos vizinhos em
+  // todo volume.
   'volume-low':
     '<symbol id="ico-volume-low" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.75 4.75 5.5h-2.5a.5.5 0 0 0-.5.5v4a.5.5 0 0 0 .5.5h2.5L8 13.25z"/><path d="M10.4 6a3 3 0 0 1 0 4"/><path d="M12.5 3.85a6 6 0 0 1 0 8.3" opacity=".35"/></symbol>',
 

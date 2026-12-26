@@ -4,10 +4,10 @@ que sobe o comando do app como filho.
 
     python3 <este arquivo> <diretório do trabalho>
 
-Ele existe porque só o pai de um processo recebe o código de saída dele. Com o comando como filho
-do backend, um reinício do app deixava o comando órfão, com a saída num pipe fechado e o código
-perdido. Com o executor no meio, o comando segue, e o que ele diz fica em arquivos que o backend
-lê de onde parou.
+Ele existe porque só o pai de um processo recebe o código de saída dele. Com o comando como filho do
+backend, um reinício do app deixaria o comando órfão, com a saída num pipe fechado e o código
+perdido. Com o executor no meio, o comando segue, e o que ele diz fica em arquivos que o backend lê
+de onde parou.
 
 ─── O diretório do trabalho ──────────────────────────────────────────────────────────────────
 

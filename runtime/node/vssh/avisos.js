@@ -276,10 +276,7 @@ function aoSair(adeus) {
   }
 }
 
-/**
- * O TTL cobre o `kill -9`; 60 s de "sincronizando" depois de um encerramento limpo é um minuto
- * de mentira que dava para não contar.
- */
+/** O TTL cobre o `kill -9`; num encerramento limpo, a atividade sai na hora. */
 function limparAtividadesAoSair(env = process.env) {
   aoSair(() => { for (const chave of [...vivas.keys()]) limparAtividade(chave, { env }); });
 }

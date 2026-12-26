@@ -10,11 +10,8 @@
 
    ─── De onde vem cada parte ─────────────────────────────────────────────────
 
-   Os valores nasceram no shell (`css/design-tokens.css`, hoje este arquivo). A
-   forma vem da biblioteca de componentes do toolkit de apps
-   (`vssh-app-toolkit/lib/web/tuff/`): o `@font-face` junto dos tokens, com URL
-   relativa, e a camada `@layer vssh`. Os dois lados se fundiram aqui, e a regra
-   da fusão é uma: o que o shell lê continua existindo com o mesmo valor.
+   O `@font-face` fica junto dos tokens, com URL relativa, dentro da camada `@layer
+   vssh`. O que o shell lê continua existindo com o mesmo valor.
 
    ─── Estrutura ──────────────────────────────────────────────────────────────
      1. Tokens brutos     (--tuff-*)   a base

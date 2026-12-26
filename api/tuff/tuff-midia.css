@@ -2,11 +2,9 @@
    Tuff: as peças de mídia.
 
    Opt-in: um app de formulário não deve pagar o download nem o parse disto. O
-   comportamento mora em `tuff-midia.js`, que também é opt-in. Nasceu na
-   biblioteca de componentes do toolkit de apps
-   (`vssh-app-toolkit/lib/web/tuff/`); a fonte é esta, e um app o recebe como
-   `_sdk/tuff/tuff-midia.css`. O shell não carrega esta folha: a central de
-   mídia dele tem as próprias peças.
+   comportamento mora em `tuff-midia.js`, que também é opt-in. Um app o recebe como
+   `_sdk/tuff/tuff-midia.css`. O shell não carrega esta folha: a central de mídia dele
+   tem as próprias peças.
 
    ─── Onde o Tuff acrescenta ─────────────────────────────────────────────────
 

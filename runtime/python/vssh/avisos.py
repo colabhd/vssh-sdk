@@ -335,8 +335,7 @@ def _ao_sair(adeus):
 
 
 def limpar_atividades_ao_sair(env=None):
-    """O TTL cobre o `kill -9`; 60 s de "sincronizando" depois de um encerramento limpo é um
-    minuto de mentira que dava para não contar."""
+    """O TTL cobre o `kill -9`; num encerramento limpo, a atividade sai na hora."""
     def adeus(*_):
         for chave in list(_vivas.keys()):
             limpar_atividade(chave, env=env)

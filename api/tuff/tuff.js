@@ -27,9 +27,7 @@
 // `.tuff-codigo-copiar` copia o texto do bloco de código onde mora, e o `data-tuff-dica` mostra o
 // tooltip.
 //
-// Nasceu na biblioteca de componentes do toolkit de apps (`vssh-app-toolkit/lib/web/tuff/`); a
-// fonte é esta. O shell carrega este arquivo junto de `tuff.css`, e um app o recebe como
-// `_sdk/tuff/tuff.js`.
+// O shell carrega este arquivo junto de `tuff.css`, e um app o recebe como `_sdk/tuff/tuff.js`.
 //
 // A maior parte da biblioteca é CSS puro de propósito: switch e controle segmentado são `<input>`
 // de verdade, o disclosure é `<details>`, e o que se ganha com isso (teclado, foco, estado

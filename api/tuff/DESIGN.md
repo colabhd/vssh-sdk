@@ -176,7 +176,7 @@ cores. As pastas da pessoa (Documentos, Downloads, Música, Imagens, Vídeos) le
 na frente, um tom abaixo dela.
 
 Um app declara no manifesto (`opens.proprios`) os tipos de arquivo que ele cria: a extensão, o nome,
-a cor e, se quiser, um ícone e um selo de até cinco letras (VSSH-380). A folha de um tipo desses é
+a cor e, se quiser, um ícone e um selo de até cinco letras. A folha de um tipo desses é
 feita do material do ícone do app: o fundo dele, o preto da família quando o app não declara outro,
 com o glifo no meio, abaixo da dobra, como `capitulo-3.prelo` com o P do Prelo. A dobra clareia o
 material, e um fio branco a 24% contorna a folha, porque o preto da família fica rente ao fundo de
@@ -271,8 +271,7 @@ azul da marca nas Boas-vindas.
 
 ## Diálogos e notificações
 
-As pranchetas Diálogos, Avisos, A central e Som do protótipo desenham estas regras (VSSH-377,
-VSSH-378, VSSH-381):
+As pranchetas Diálogos, Avisos, A central e Som do protótipo desenham estas regras:
 
 - Um diálogo tem a pergunta como título ("Excluir 3 itens para sempre?"), a consequência no texto,
   e cada botão diz o verbo ("Excluir", "Manter os dois"), nunca "Sim" e "Não". O tom (o círculo
@@ -304,7 +303,7 @@ VSSH-378, VSSH-381):
   com o transporte em cima, e o volume geral embaixo, que abre o volume por app. O som da sessão
   remota entra como uma das fontes.
 - Uma janela que não recebeu o que pediu mostra a falha no lugar do conteúdo, num desenho só
-  (`.tuff-vazio--falha`, VSSH-373): o ícone de aviso, o título com o que não abriu ("O comprimido
+  (`.tuff-vazio--falha`): o ícone de aviso, o título com o que não abriu ("O comprimido
   não abriu"), uma frase com o motivo e "Tentar de novo". O código da resposta é mecanismo, e fica
   num detalhe fechado. Uma recarga que falha deixa na tela o que já estava, e o motivo vai a um
   aviso, nunca à lista.
@@ -331,7 +330,7 @@ linha. Um texto que já está inteiro na tela não ganha tooltip.
   espaço da fonte.
 - No celular (ponteiro grosso e menos de 600 px) a letra pequena sobe um ponto: 12, 13 e 14 px no
   lugar de 11, 12 e 13. Os títulos ficam como estão.
-- Rótulos de seção e de lista ficam na caixa da frase, nunca em caixa alta espaçada (VSSH-270).
+- Rótulos de seção e de lista ficam na caixa da frase, nunca em caixa alta espaçada.
 - A monoespaçada é a pilha do sistema, e aparece só para código, caminho de arquivo e número que
   muda enquanto a pessoa olha (com `tabular-nums`).
 
@@ -348,8 +347,8 @@ linha. Um texto que já está inteiro na tela não ganha tooltip.
   cabeçalho e 23 px de largura, porque mais larga cobriria o botão de ordenar das colunas vizinhas.
 - O espaçamento segue a escala de 2, 4, 8, 12, 20 e 32 px (`--ds-gap-*`).
 - A tela cabe em 360 px sem rolagem horizontal. Abaixo de 600 px a forma é compacta, de 600 a 839
-  é média, e de 840 em diante é ampla, as classes de janela do Android (VSSH-368).
-- Abaixo de 600 px de tela o próprio ambiente é o do celular (VSSH-370): a janela ocupa a área
+  é média, e de 840 em diante é ampla, as classes de janela do Android.
+- Abaixo de 600 px de tela o próprio ambiente é o do celular: a janela ocupa a área
   acima da barra, a barra fica embaixo com a janela da frente e "Janelas abertas", e o menu
   iniciar ocupa a tela. O modo liga pela largura, e um tablet largo continua com janelas.
 - Um app de lista e detalhe usa a moldura (`.tuff-app`), com a barra, a lateral, o miolo, o painel
@@ -406,7 +405,7 @@ Parado, o ambiente não trabalha: sem gesto, o navegador não recalcula estilo n
 
 ## Escuro
 
-O ambiente é escuro por padrão e só escuro, por decisão (VSSH-358). Ele emoldura terminal, editor
+O ambiente é escuro por padrão e só escuro, por decisão. Ele emoldura terminal, editor
 de código e apps X11, que já são escuros, e é usado em sessões longas. Um documento branco (o
 Escritório, a prévia do Prelo) aparece como página sobre a mesa escura, que é como um editor de
 texto o mostra. A pergunta do modo claro volta com o cliente Android.
@@ -425,15 +424,15 @@ texto o mostra. A pergunta do modo claro volta com o cliente Android.
   ela é folha do documento. O app desenha a pergunta que leva conteúdo dele, como a escolha de um
   formato, e pede ao shell o que o ambiente faz por ele, como a senha que vai ao cofre.
 - A aba é encaixada: a ativa tem a cor da barra de baixo e se liga a ela, e as outras ficam soltas
-  sobre o cabeçalho, separadas por um fio (VSSH-360).
-- A página Descobrir da Loja sobe a ENERGY 2 (VSSH-667): o título do destaque tem 30 px (24 na
+  sobre o cabeçalho, separadas por um fio.
+- A página Descobrir da Loja sobe a ENERGY 2: o título do destaque tem 30 px (24 na
   forma compacta) e fica ao lado de um mosaico de ladrilhos dos apps. É a única página do ambiente
   em que a pessoa vem olhar o que existe, e não trabalhar num documento dela. A cor continua vindo
   dos ladrilhos dos apps e do botão primário, sem degradê, brilho ou selo. A ficha de um app, Meus
   apps, as categorias e a busca ficam em ENERGY 1, e o ritmo e o movimento da janela inteira
   continuam em 1.
 - A área de trabalho tem quatro fundos, e a pessoa escolhe um nas boas-vindas do primeiro uso ou
-  em Configurações (VSSH-383): estratos (as camadas da pedra, separadas por um fio, com um grão do
+  em Configurações: estratos (as camadas da pedra, separadas por um fio, com um grão do
   destaque que engrossa para baixo), curvas de nível (linhas finas de mapa gravadas, com a mestra a
   cada cinco), brilho (o brilho radial no destaque, sem o segundo brilho roxo, que o anti-slop
   lista como orbes e esquema roxo e preto) e a imagem do dia do Bing, que o portal busca uma vez

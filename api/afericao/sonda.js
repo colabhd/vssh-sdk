@@ -1,6 +1,6 @@
 'use strict';
 
-// ─── A sonda do aparelho (Aferição, VSSH-541) ───────────────────────────────────────────────
+// ─── A sonda do aparelho ────────────────────────────────────────────────────────────────────
 //
 // Uma medida curta do que este aparelho faz rápido e devagar, no molde do trabalho que o shell e os
 // apps pedem a ele: JavaScript na thread principal, o layout de uma lista comprida, três camadas

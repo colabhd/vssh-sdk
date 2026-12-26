@@ -2178,10 +2178,9 @@
   }
 
   /**
-   * A base dos dois handles. O Chrome já tem `FileSystemHandle`, e preservar a nativa fazia
-   * `h instanceof FileSystemHandle` responder não para todo handle nosso, enquanto a classe
-   * concreta respondia sim. A base é a nossa, e o `instanceof` aceita as duas procedências: os
-   * nossos handles e os nativos do OPFS.
+   * A base dos dois handles. O Chrome já tem `FileSystemHandle`, e com a nativa `h instanceof
+   * FileSystemHandle` responderia não para todo handle nosso. A base é a nossa, e o
+   * `instanceof` aceita as duas procedências: os nossos handles e os nativos do OPFS.
    */
   class VsshHandle {
     static [Symbol.hasInstance](x) { return !!marcaDe(x) || ehNativo(x, NATIVO.handle); }
@@ -2365,13 +2364,12 @@
 
   // ── Permissão: perguntar a quem decide ────────────────────────────────────────────────────
   //
-  // Um handle restaurado do IndexedDB pode já não ter permissão nenhuma; responder `granted`
-  // sem perguntar deixava o app ser negado na primeira operação, com um stack trace no lugar de
-  // uma explicação. `ask()` tem três respostas: `true`, `false` e `null` (não obtive resposta:
-  // um shell sem o verbo, um erro, o prazo). "Não" e "não sei" pedem ações opostas, e tratar
-  // `null` como `false` mandava o app reconceder uma permissão que ele já tinha. Sem a quem
-  // perguntar, os dois respondem `granted`, que é o único comportamento que não incomoda o
-  // usuário à toa.
+  // Um handle restaurado do IndexedDB pode já não ter permissão nenhuma; responder `granted` sem
+  // perguntar deixaria o app ser negado na primeira operação, com um stack trace no lugar de uma
+  // explicação. `ask()` tem três respostas: `true`, `false` e `null` (não obtive resposta: um
+  // shell sem o verbo, um erro, o prazo). "Não" e "não sei" pedem ações opostas, e tratar `null`
+  // como `false` mandaria o app reconceder uma permissão que ele já tem. Sem a quem perguntar, os
+  // dois respondem `granted`, que é o único comportamento que não incomoda o usuário à toa.
   async function ask(handle) {
     if (typeof arquivos.permissoes !== 'function') return null;
     const v = await arquivos.permissoes(handle._path).catch(() => null);

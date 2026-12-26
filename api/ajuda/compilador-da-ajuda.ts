@@ -24,8 +24,8 @@
 // lista das receitas com a linha de cada passo, para o palco apontar o arquivo e a linha quando um
 // rótulo não estiver na tela.
 //
-// O travessão e a seta unicode também são recusados (decisão do VSSH-465): a régua da prosa é a
-// revisão pelo deslop, e estes dois são os padrões que dá para recusar sem julgar o texto.
+// O travessão e a seta unicode também são recusados: a régua da prosa é a revisão pelo deslop, e
+// estes dois são os padrões que dá para recusar sem julgar o texto.
 //
 // ─── O pacote é árvore, e não HTML ───────────────────────────────────────────
 //

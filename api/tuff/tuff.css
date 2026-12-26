@@ -7,12 +7,8 @@
 
    ─── De onde vem, e quem lê ─────────────────────────────────────────────────
 
-   As peças nasceram na biblioteca de componentes do toolkit de apps
-   (`vssh-app-toolkit/lib/web/tuff/`), compiladas do que o shell já desenhava
-   (o botão, o switch, a lateral de Configurações, a pílula de estado). Hoje a
-   fonte é esta. O shell carrega este arquivo depois dos tokens e antes das
-   folhas dele; um app o recebe como `_sdk/tuff/tuff.css`. A mesma folha, nos
-   dois documentos.
+   O shell carrega este arquivo depois dos tokens e antes das folhas dele; um app o
+   recebe como `_sdk/tuff/tuff.css`. A mesma folha, nos dois documentos.
 
    ─── A régua: o que é do Tuff ───────────────────────────────────────────────
 

@@ -6,10 +6,8 @@
 
    ─── De onde vem ────────────────────────────────────────────────────────────
 
-   Este arquivo nasceu na biblioteca de componentes do toolkit de apps
-   (`vssh-app-toolkit/lib/web/tuff/`), como a página de um app a recebe: um
-   `<link>` injetado pelo backend, depois do CSS do próprio app. Ele é servido
-   daqui a um app como `_sdk/tuff/tuff-base.css`.
+   A página de um app recebe este arquivo como `_sdk/tuff/tuff-base.css`, num `<link>`
+   injetado pelo backend, depois do CSS do próprio app.
 
    O shell não o carrega. As folhas dele foram escritas contra os padrões do
    navegador (caixa `content-box`, margem de `<p>`, sem anel de foco global), e

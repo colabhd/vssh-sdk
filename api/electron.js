@@ -83,7 +83,7 @@
     writeImage: bespoke('clipboard.writeImage', 'Use vssh.arquivos.copiarImagem(blob).'),
   };
 
-  // Existe para dar um erro útil: o app que chega aqui está pedindo um handler que só existia no
+  // Existe para dar um erro útil: o app que chega aqui está pedindo um handler que só existe no
   // processo main dele, e a mensagem nomeia o canal.
   const ipcRenderer = {
     invoke(channel) {

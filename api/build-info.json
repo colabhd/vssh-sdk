@@ -11,19 +11,19 @@
       "sha256": "f8d6baef79b50af84783a305bdcdca95223c13f40835775531142b6b21710046"
     },
     "api/afericao/sonda.js": {
-      "sha256": "9015df0750b5d66e348c1f6289f6e4dd9c37a5ded6822dc29e25abf633c5af0f"
+      "sha256": "3dd682df056acfd2d6d6e90051b3071828022ecc98be233a047781803d31332d"
     },
     "api/ajuda/ambiente.json": {
       "sha256": "962bd33b6c392f6c74b25a04e7e9c766f4bd6f7fe7e4a88a5b5d5de9b7c9efc9"
     },
     "api/ajuda/compilador-da-ajuda.ts": {
-      "sha256": "2f81a6a0274d59dba259519ba8d99cffae3beeab0c3455e203c60eec9fe1f0b4"
+      "sha256": "5fc6828931e3aa0c48474978f3bf38db176a7c0579c4af3c19ef8f587d980f11"
     },
     "api/ajuda/package.json": {
       "sha256": "5a065fe7d8eab2a582f428e11c2ea63aaf70607a54f69cfd5c711b5c53d91b32"
     },
     "api/electron.js": {
-      "sha256": "802402efad47701fd6b50d90404fd04aae3b477820a720224ddd8ed3fa148269"
+      "sha256": "876f591aae104867fe457661f1f75643c30a3d71de770f090911e25b0d13463b"
     },
     "api/icone/composicao-de-icone.ts": {
       "sha256": "4a463b52399f7e5c2a07ba3773995dcb0cd9e90118e4d399a9f8858843d9b713"
@@ -41,7 +41,7 @@
       "sha256": "0bf07c92217fe6ef27c9653a262e2476ae97bcb40a519f31c574652e974ef593"
     },
     "api/tuff/DESIGN.md": {
-      "sha256": "a39946587a2911641f9668c0bf29674249efee8cf61d175f7d8a450803af6fed"
+      "sha256": "a0ac75c5324e67873507cee66d637a64dcd2ba2b47c57218de5d50791b2d96f1"
     },
     "api/tuff/contrato.json": {
       "sha256": "d354b3493b62cc844010d1334dac2b6811e93ca044044807cb409f1e16c1e9af"
@@ -59,28 +59,28 @@
       "sha256": "2ee17598a98d8a59e4df8152d015bec9ab8e4d5672cc0ab42bef806b568e3971"
     },
     "api/tuff/tuff-base.css": {
-      "sha256": "9024ff287cba3f11e6b10a27ee75d9fc5d3e51e14a464fde82e68c2fdbd80c20"
+      "sha256": "fafdfbab34927afb0004b4c87b709a63df9ace61b94300d7821515698f2f1663"
     },
     "api/tuff/tuff-icones.js": {
-      "sha256": "022c8f2ad78c72dd37651c0024103529fe20260e1930f1560195cf4e7a39eabd"
+      "sha256": "10903346867a6e7ee469a4358dcb0fda53f86e11845f759c0c32511ae1717283"
     },
     "api/tuff/tuff-imagem.js": {
       "sha256": "dc45fb8fa949ff1f182938e124a413f618ad7976288f812ce06b10325ed07148"
     },
     "api/tuff/tuff-midia.css": {
-      "sha256": "ce4cafb3c597a4860bd255bf466988b5f6f4c7284ce9bfe5ca6d5d139ea434da"
+      "sha256": "2e520cb1acd1fbed52fc066b8440d1b4d74dc5f891f4b52d2e6c8a0e3615c597"
     },
     "api/tuff/tuff-midia.js": {
-      "sha256": "8752b7ae86030ac6b52441d8ec522b964126f325deb7a3ef46cb5f72d9136099"
+      "sha256": "ff424ec1297d8b021a95730322b5a74b593c8b1f201245152a50d6303aab918e"
     },
     "api/tuff/tuff-tokens.css": {
-      "sha256": "59d0eac042e90ab7e027105b9d8f8aff2ba6ee37ce1e416c0c4e6cd4900abdae"
+      "sha256": "f0710113a51e0e056cd7ac44d4baf64d13469cee4d4a932f996d90893cc1f7f0"
     },
     "api/tuff/tuff.css": {
-      "sha256": "55a7f9260e3547af5981b2d3797557ccdfa0bc12e7346aca40de38dd691a9611"
+      "sha256": "d4e1632ebdfe9b96e1f76352942a3ae749bda378e2ff158be75d204cd208cdb7"
     },
     "api/tuff/tuff.js": {
-      "sha256": "1b70098fb715653eab2470ea01fe790a12ebd826cb80dede6e9d3d87eb0228f3"
+      "sha256": "388ff5aa6185be8ef352eca4fa7e83e82a20485c9d0423a68e09b26431906e19"
     },
     "api/tuff/vendor/geotiff-LICENCAS.txt": {
       "sha256": "48fe558bdf8ac64674a9104c2e679400368d529dd36de972419c9d0cfc9d4a40"
@@ -95,7 +95,7 @@
       "sha256": "18fc47e0ee77590e6be5c841e58a32a347aa94052ed23c0c3b37f3db320932d4"
     },
     "api/vssh.js": {
-      "sha256": "861a2ce33e87495136d1b3cd04305e8fc38351ba47aad4531d18b47e5268f444"
+      "sha256": "d43effb1ab48e5dabe3af459d3b06f064ef1268cef6657a828ec054be2b457fa"
     },
     "docs/referencia/README.md": {
       "sha256": "cd3e99b553e8a005f7246624b4bd5c5bc9ddb47f83a4fee96618b386fef54c7a"
@@ -170,7 +170,7 @@
       "sha256": "0fbee067a5f71bf3eb0f73f47c42d4cb51a9fcf4eaff348c10ea83a6603911ff"
     },
     "runtime/node/vssh/avisos.js": {
-      "sha256": "29ecb1479f34a36584d5caeca9ec28566e5913961635bf15d8febb8d2a067aea"
+      "sha256": "4d32b1054e752e3b18fe501968684ce73b74fc3e084d200b4f581cea32d173f4"
     },
     "runtime/node/vssh/banco.js": {
       "sha256": "0fff7ecd92d16d9fb915b448ba83ef96b6c46e3455edfdabfa95aba707f04972"
@@ -182,7 +182,7 @@
       "sha256": "b43e8365cf74855746b39004b85ab90632905fa372d4f880f27613f4d57f1d2e"
     },
     "runtime/node/vssh/executor.js": {
-      "sha256": "e3a31eac240b9037e2f0176f2327d3c7272ed4e20d1ffaeaf615b0b2d7174839"
+      "sha256": "57a0cd54906da81842c4ca72ffe5e75f045346ecde0bd311e1042fad174441ab"
     },
     "runtime/node/vssh/fila.js": {
       "sha256": "ba6e717ce6519b4f66704f9db5d11d8a28e8cb8613e3ef0f8b8f8069a10d5e7d"
@@ -224,7 +224,7 @@
       "sha256": "16d1c6dc6f0159b26eddb92fbdf023d8bb76a3c17c373fb147d35ae685405024"
     },
     "runtime/python/vssh/avisos.py": {
-      "sha256": "77a1d7d3620cd6b162c93952de2c0d935106d51ed0f3178d8b6025eed7af0bdc"
+      "sha256": "17d1cbc5b5fa44b6a427bf2de376a118f37d84f4f4babd98d8fb4f5b5bea5e61"
     },
     "runtime/python/vssh/banco.py": {
       "sha256": "6ecececd182a3495c466a31005e254c3f7b055f965f75835a33cf6ad883914b3"
@@ -236,7 +236,7 @@
       "sha256": "fad9e0ad8d20a0624926cb738f89b2cd86892f429c96b8ad70232682bec48e53"
     },
     "runtime/python/vssh/executor.py": {
-      "sha256": "892144f16f73e3de45fb6b70fbaa4a93e7ac932888704000dd56acc04760b574"
+      "sha256": "fda14a8c98e9ec4e38e2b77bd9399312bb0b0f0849a8581511d1e98a7f720512"
     },
     "runtime/python/vssh/fila.py": {
       "sha256": "1e3e752c784d49120c26ddadcfb65515599a8ef879e20addea973d395468855e"

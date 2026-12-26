@@ -12,10 +12,9 @@
 //     TuffMidia.imagem(url, opcoes)   a imagem pronta para o visor, com TIFF e HEIC decodificados
 //     TuffMidia.decodificador()       o `TuffImagem`, para páginas e miniaturas sem desenhar nada
 //
-// Nasceu na biblioteca de componentes do toolkit de apps (`vssh-app-toolkit/lib/web/tuff/`); a
-// fonte é esta, e um app o recebe como `_sdk/tuff/tuff-midia.js`. Sem build, e a única dependência
-// é o decodificador ao lado (`tuff-imagem.js`), buscado só por `imagem()`. Nada aqui fala com o
-// shell: são peças de navegador, e funcionam igual num app Node, num app Python e numa aba solta.
+// Um app o recebe como `_sdk/tuff/tuff-midia.js`. Sem build, e a única dependência é o
+// decodificador ao lado (`tuff-imagem.js`), buscado só por `imagem()`. Nada aqui fala com o shell:
+// são peças de navegador, e funcionam igual num app Node, num app Python e numa aba solta.
 //
 // ─── Por que estas peças ─────────────────────────────────────────────────────
 //
@@ -303,9 +302,9 @@
     if (elVolume) {
       const trilho = elVolume.querySelector('.tuff-volume-trilha') || elVolume;
       const nivel = elVolume.querySelector('.tuff-volume-nivel');
-      // O volume é um `slider`, como a posição: sem o papel e o foco ele só existia para o ponteiro,
-      // e o leitor de tela não dizia o nível. As setas andam 5%, PageUp e PageDown 10%, Home e End
-      // vão aos extremos.
+      // O volume é um `slider`, como a posição: sem o papel e o foco ele só existiria para o
+      // ponteiro, e o leitor de tela não diria o nível. As setas andam 5%, PageUp e PageDown 10%,
+      // Home e End vão aos extremos.
       trilho.setAttribute('role', 'slider');
       if (!trilho.hasAttribute('tabindex')) trilho.tabIndex = 0;
       if (!trilho.hasAttribute('aria-label')) trilho.setAttribute('aria-label', 'Volume');
