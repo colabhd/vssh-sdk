@@ -2383,4 +2383,27 @@
     to   { opacity: 1; transform: none; }
   }
   @media (prefers-reduced-motion: reduce) { .tuff-dialogo { animation: none; } }
+
+  /* ── Cores impostas pelo sistema ─────────────────────────────────────────────
+     Com as cores forçadas (o alto contraste do Windows), o navegador troca todo fundo pelo do
+     sistema, e o estado que um componente dizia só pelo fundo some. O selecionado ganha um
+     contorno na cor de seleção do sistema, a chave ligada se enche com ela, e o ícone segue a cor
+     do texto ao lado. */
+  @media (forced-colors: active) {
+    :where(.tuff-item, .tuff-tabela-linha, .tuff-guia, .tuff-aba)[aria-selected="true"],
+    .tuff-gaveta-item[aria-current="page"],
+    .tuff-seg-btn:has(input:checked),
+    .tuff-btn[aria-pressed="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+    .tuff-switch-trilho::after { forced-color-adjust: none; background: CanvasText; }
+    .tuff-switch input:checked + .tuff-switch-trilho {
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: CanvasText;
+    }
+    .tuff-switch input:checked + .tuff-switch-trilho::after { background: HighlightText; }
+    .ico { color: inherit !important; }
+  }
 }

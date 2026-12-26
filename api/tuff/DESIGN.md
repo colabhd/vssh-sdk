@@ -73,6 +73,15 @@ Contraste medido (WCAG):
   onde a janela de propriedades e as fichas põem campos. O campo se acha pelo contorno, e não só
   pelo degrau de fundo, que fica em 1,30.
 
+Com o contraste aumentado no sistema (`prefers-contrast: more`), os mesmos tokens trocam de valor: o
+fio vai a `#949494`, o contorno de campo a `#bdbdbd`, o texto a `#f0f0f0`, o forte a branco e o
+apagado a `#cccccc`, que passa de 7,6:1 sobre as quatro superfícies. Os fundos e a cor de destaque
+ficam. Um app que lê os tokens recebe a troca junto.
+
+Com as cores impostas pelo sistema (`forced-colors: active`), o fundo some, e um estado que só o
+fundo dizia precisa de outra marca. O selecionado ganha um contorno de 2 px em `Highlight`; uma peça
+nova com seleção própria entra na mesma regra, em `tuff.css` ou no fim de `client.css`.
+
 ### A cor de destaque
 
 A pessoa escolhe entre sete cores em Configurações, e o azul é o padrão de quem não escolheu. Cada

@@ -221,6 +221,21 @@
   }
 }
 
+/* Com o contraste aumentado no sistema, o fio e o contorno de campo clareiam, o texto sobe e o
+   apagado passa de 7:1 (AAA) sobre as quatro superfícies. Os fundos ficam, e a cor de destaque
+   também: a pessoa a escolheu. */
+@media (prefers-contrast: more) {
+  :root {
+    --tuff-border:       #949494;
+    --tuff-border-input: #bdbdbd;
+    --tuff-text:         #f0f0f0;
+    --tuff-text-dim:     #cccccc;
+    --tuff-text-bright:  #ffffff;
+    --tuff-sb-thumb:     #949494;
+    --tuff-sb-thumb-h:   #bdbdbd;
+  }
+}
+
 
 /* ── 2. Tokens semânticos (--ds-*) ───────────────────────────────────────────
    Componentes leem daqui, e só daqui.
