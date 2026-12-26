@@ -188,6 +188,17 @@ class TestBackendDePe(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(r["itens"][r["atual"]]["nome"], ".rascunho.png")
 
+    @unittest.skipUnless(sys.platform == "linux", "o disco daqui não guarda um nome fora do UTF-8")
+    def test_a_pasta_com_um_nome_em_latin_1_abre_e_o_arquivo_dele_tambem(self):
+        pasta = self.pasta("acervo", ["a.png", os.fsdecode(b"mem\xf3ria.png")])
+        # O byte 0xF3 ("ó" em Latin-1) como o agente do sistema o escreve para o ambiente.
+        nome = "mem" + chr(0x10FD80 + 0x73) + "ria.png"
+        status, r = self.json(f"/api/vizinhos?caminho={quote(os.path.join(pasta, 'a.png'))}")
+        self.assertEqual(status, 200)
+        self.assertEqual([i["nome"] for i in r["itens"]], ["a.png", nome])
+        status, r = self.json(f"/api/vizinhos?caminho={quote(r['itens'][1]['caminho'])}")
+        self.assertEqual((status, r["atual"]), (200, 1))
+
     def test_um_caminho_que_nao_e_arquivo_e_recusado(self):
         pasta = self.pasta("recusas", ["a.png"])
         for caminho in (os.path.join(pasta, "sumiu.png"), pasta, "a.png", ""):

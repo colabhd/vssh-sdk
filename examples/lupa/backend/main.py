@@ -52,6 +52,11 @@ from pasta import vizinhanca  # noqa: E402
 
 log = servidor.criar_log()
 
+# O app e o runtime da estação se atualizam em momentos diferentes. Sem estas duas no runtime, o
+# caminho passa como veio.
+caminho_para_dentro = getattr(app, "caminho_para_dentro", str)
+caminho_para_fora = getattr(app, "caminho_para_fora", str)
+
 # Duas rotações do mesmo arquivo ao mesmo tempo leriam os mesmos bytes, e a segunda a gravar
 # apagaria a primeira. Uma de cada vez basta: gravar uma rotação leva milissegundos num JPEG.
 _girando = threading.Lock()
@@ -93,7 +98,8 @@ def _seguro(caminho):
 class Pedido(servidor.Pedido):
 
     def _json(self, status, corpo):
-        dados = json.dumps(corpo, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        # Um nome que não é UTF-8, de um disco antigo, sai como o ambiente o escreve.
+        dados = caminho_para_fora(json.dumps(corpo, ensure_ascii=False, separators=(",", ":"))).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(dados)))
@@ -130,7 +136,7 @@ class Pedido(servidor.Pedido):
             self.close_connection = True
             return None
         try:
-            corpo = json.loads(self.rfile.read(tamanho).decode("utf-8") or "null")
+            corpo = json.loads(caminho_para_dentro(self.rfile.read(tamanho).decode("utf-8")) or "null")
         except (UnicodeDecodeError, ValueError):
             return None
         return corpo if isinstance(corpo, dict) else None
@@ -139,7 +145,7 @@ class Pedido(servidor.Pedido):
         partes = urlsplit(self.path)
         rota = partes.path
         q = parse_qs(partes.query)
-        um = lambda k: (q.get(k) or [None])[0]  # noqa: E731
+        um = lambda k: caminho_para_dentro((q.get(k) or [""])[0]) or None  # noqa: E731
         leitura = metodo in ("GET", "HEAD")
 
         try:

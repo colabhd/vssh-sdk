@@ -49,6 +49,12 @@ Devolvem o caminho absoluto no servidor, ou `null` se a pessoa cancelou, e conce
 Com o caminho na mão, `vssh.arquivos.ler(caminho)` e `vssh.arquivos.escrever(caminho, texto)`
 passam pelo mesmo portão.
 
+Se o seu backend em Python abre esse caminho direto no disco, passe-o antes por
+`app.caminho_para_dentro(caminho)`. Um disco antigo tem nomes em Latin-1, e o ambiente escreve cada
+byte que não é UTF-8 como um caractere de uso privado, que o `open` não acha. Na resposta à página,
+`app.caminho_para_fora(texto)` faz a volta; sem ela, um nome desses numa listagem derruba o JSON
+inteiro.
+
 No seletor de abrir arquivo, a pessoa também traz um arquivo do computador ou do celular dela
 ("Arquivo local" no seletor de janela, "Neste aparelho" no do celular). O ambiente sobe esse
 arquivo para uma pasta temporária da conta, `~/.cache/vssh/locais/<id>/`, e o caminho que o app

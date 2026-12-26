@@ -87,7 +87,7 @@ class TestBackendDePe(unittest.TestCase):
         cabecalhos = {"X-Vssh-App-Token": token} if token else {}
         dados = None
         if corpo is not None:
-            dados = json.dumps(corpo).encode("utf-8")
+            dados = json.dumps(corpo, ensure_ascii=False).encode("utf-8")   # como o navegador manda
             cabecalhos["Content-Type"] = "application/json"
         con.request(metodo, rota, body=dados, headers=cabecalhos)
         r = con.getresponse()
@@ -266,6 +266,25 @@ class TestBackendDePe(unittest.TestCase):
         self.json("POST", "/api/marca", {"caminho": depois, "seg": 5390, "dur": 5400})
         _, aberto = self.json("POST", "/api/abrir", {"caminho": depois})
         self.assertIsNone(aberto["retomarEm"])
+
+    @unittest.skipUnless(sys.platform == "linux", "o disco daqui não guarda um nome fora do UTF-8")
+    def test_um_video_com_o_nome_em_latin_1_tem_vizinhos_e_marca(self):
+        pasta = os.path.join(self.tmp, "acervo")
+        os.makedirs(pasta)
+        for n in (b"a.mkv", b"sess\xe3o.mkv"):
+            with open(os.path.join(os.fsencode(pasta), n), "wb") as fh:
+                fh.write(b"x")
+        # O byte 0xE3 ("ã" em Latin-1) como o agente do sistema o escreve para o ambiente.
+        filme = os.path.join(pasta, "sess" + chr(0x10FD80 + 0x63) + "o.mkv")
+        status, r = self.json("GET", f"/api/vizinhos?caminho={quote(os.path.join(pasta, 'a.mkv'))}")
+        self.assertEqual(status, 200)
+        self.assertEqual(r["itens"][1]["caminho"], filme)
+        self.assertEqual(self.json("POST", "/api/marca", {"caminho": filme, "seg": 1800, "dur": 5400})[0], 200)
+        _, r = self.json("GET", "/api/recentes")
+        self.assertIn(filme, [i["caminho"] for i in r["itens"]])
+        self.json("DELETE", f"/api/marca?caminho={quote(filme)}")
+        _, r = self.json("GET", "/api/recentes")
+        self.assertNotIn(filme, [i["caminho"] for i in r["itens"]])
 
     def test_a_marca_aparece_em_recentes_e_esquecer_a_tira(self):
         filme = os.path.join(self.tmp, "filme longo.mkv")
