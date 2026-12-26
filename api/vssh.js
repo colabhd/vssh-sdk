@@ -1266,7 +1266,7 @@
   //
   // O shell mede as teclas, os cliques e os quadros longos do documento dele, e a janela de um app
   // é um quadro que esses ouvintes não alcançam: uma tecla presa um segundo atrás da prévia de um
-  // editor não aparecia em medida nenhuma. O SDK mede três coisas aqui dentro, sem o app declarar
+  // editor não apareceria em medida nenhuma. O SDK mede três coisas aqui dentro, sem o app declarar
   // nada, e as manda pela ponte com os nomes da plataforma, que o portal aceita de todo app
   // instalado e que um manifesto não pode usar (começam por `_`):
   //
