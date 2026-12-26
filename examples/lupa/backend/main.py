@@ -265,7 +265,11 @@ class Pedido(servidor.Pedido):
         nome = os.path.basename(caminho)
         try:
             arquivo, tipo, etag = miniaturas.miniatura(
-                caminho, lado, ao_gerar=lambda ms: log("miniatura", {"nome": nome, "ms": ms}))
+                caminho, lado, ao_gerar=lambda ms: log("miniatura", {"nome": nome, "ms": ms}),
+                desistiu=self._foi_embora)
+        except miniaturas.Desistiu:
+            self.close_connection = True
+            return
         except miniaturas.SemFerramenta as e:
             log("miniatura-sem-ferramenta", {"falta": str(e)})
             return self._json(503, {"error": f"falta {e} na estação"})

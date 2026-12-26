@@ -24,6 +24,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 
 #: O que o servidor reduz. O resto (SVG, AVIF, TIFF, HEIC) a página mostra por conta própria.
 IMAGENS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".ico"}
@@ -34,12 +35,35 @@ DO_SERVIDOR = IMAGENS | PDF
 #: reduz o resto sem perda visível.
 LADOS = (128, 256, 512)
 
+#: Quantas miniaturas a estação faz ao mesmo tempo para esta pessoa. Um PNG de 24 MP abre em perto
+#: de 170 MB, e a grade de uma pasta de fotos pede dezenas de uma vez.
+JUNTAS = 3
+_vagas = threading.BoundedSemaphore(JUNTAS)
+
 PASTA = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"),
                      "vssh", "lupa")
 
 
 class SemFerramenta(Exception):
     """O programa ou a biblioteca que gera esta miniatura não está no servidor."""
+
+
+class Desistiu(Exception):
+    """Quem pediu ."""
+
+
+@contextmanager
+def vaga(vagas, desistiu):
+    """Espera uma das `vagas`, perguntando `desistiu()` enquanto espera. Lança `Desistiu`."""
+    while not vagas.acquire(timeout=0.05):
+        if desistiu():
+            raise Desistiu()
+    try:
+        if desistiu():
+            raise Desistiu()
+        yield
+    finally:
+        vagas.release()
 
 
 def extensao(caminho):
@@ -104,6 +128,8 @@ def _do_pdf(origem, lado, destino):
                 capture_output=True, timeout=30)
         except FileNotFoundError as e:
             raise SemFerramenta("poppler-utils") from e
+        except subprocess.TimeoutExpired as e:
+            raise ValueError("pdftoppm passou de 30 s") from e
         if r.returncode != 0 or not os.path.exists(base + ".jpg"):
             raise ValueError(r.stderr.decode("utf-8", "replace")[-300:] or "pdftoppm falhou")
         os.replace(base + ".jpg", tmp)
@@ -117,12 +143,14 @@ _em_andamento = {}
 _tranca = threading.Lock()
 
 
-def miniatura(caminho, pedido, ao_gerar=None):
+def miniatura(caminho, pedido, ao_gerar=None, desistiu=lambda: False):
     """`(arquivo_do_cache, tipo, chave)` da miniatura de `caminho`, gerando se preciso.
 
     Lança `SemFerramenta` quando falta o programa, `ValueError` quando o arquivo não se deixa
     reduzir (corrompido, grande demais para o Pillow), e `OSError` do disco. `ao_gerar(ms)` é
-    chamado só quando a miniatura foi gerada, e não lida do cache.
+    chamado só quando a miniatura foi gerada, e não lida do cache. `desistiu()` é perguntado
+    enquanto o pedido espera a vez: quem rola depressa por uma pasta deixa miniaturas para trás, e
+    elas não seguram a vaga das que estão na tela. Aí sai `Desistiu`.
     """
     ext = extensao(caminho)
     lado = lado_de(pedido)
@@ -144,23 +172,30 @@ def miniatura(caminho, pedido, ao_gerar=None):
             if dono:
                 evento = _em_andamento[k] = threading.Event()
         if not dono:
-            evento.wait(timeout=60)
-            if os.path.exists(destino):
+            while not evento.wait(timeout=0.25):
+                if desistiu():
+                    raise Desistiu()
+            if os.path.exists(destino) or evento.desistiu:
                 continue
             raise ValueError("a miniatura não foi gerada")
+        evento.desistiu = False
         try:
-            inicio = time.monotonic()
-            if ext in PDF:
-                _do_pdf(caminho, lado, destino)
-            else:
-                try:
-                    _da_imagem(caminho, lado, destino)
-                except SemFerramenta:
-                    raise
-                except Exception as e:   # noqa: BLE001  o Pillow lança de tudo num arquivo torto
-                    raise ValueError(str(e)[:300]) from e
-            if ao_gerar:
-                ao_gerar(int((time.monotonic() - inicio) * 1000))
+            with vaga(_vagas, desistiu):
+                inicio = time.monotonic()
+                if ext in PDF:
+                    _do_pdf(caminho, lado, destino)
+                else:
+                    try:
+                        _da_imagem(caminho, lado, destino)
+                    except SemFerramenta:
+                        raise
+                    except Exception as e:   # noqa: BLE001  o Pillow lança de tudo num arquivo torto
+                        raise ValueError(str(e)[:300]) from e
+                if ao_gerar:
+                    ao_gerar(int((time.monotonic() - inicio) * 1000))
+        except Desistiu:
+            evento.desistiu = True   # quem esperava por este pedido faz a miniatura ele mesmo
+            raise
         finally:
             with _tranca:
                 _em_andamento.pop(k, None)
