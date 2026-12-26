@@ -1918,8 +1918,9 @@
 
   // ── As teclas do ambiente, repassadas sem o app pedir ──────────────────────────────────────
   //
-  // O Alt+Tab, o Alt+F4, o F11 e as combinações com Super valem para o ambiente inteiro, e com o
-  // foco no quadro nascem no documento do app. O SDK as entrega ao shell, que decide o que cada uma
+  // O Alt+Tab, o Alt+F4, o F11, o F6 (que leva o teclado da janela à barra de tarefas) e as
+  // combinações com Super valem para o ambiente inteiro, e com o foco no quadro nascem no documento
+  // do app. O SDK as entrega ao shell, que decide o que cada uma
   // faz. Um app que já tratou a tecla com `preventDefault` fica com ela. Alt+[ e os vizinhos dele
   // ficam com o app enquanto a pessoa escreve num campo, e num Mac, onde a Option com um símbolo
   // escreve um caractere, ficam sempre.
@@ -1928,6 +1929,7 @@
     const escrevendo = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || ''));
     const doAmbiente = (e) => {
       const { key, altKey: alt, ctrlKey: ctrl, metaKey: meta, shiftKey: shift } = e;
+      if (key === 'F6') return !alt && !ctrl && !meta;
       if (key === 'F11') return !alt && !ctrl && !meta && !shift;
       if (alt && !ctrl && !meta) return key === 'Tab' || (!shift && (key === 'F4' || (!noMac && '[]=-'.includes(key) && !escrevendo(e.target))));
       if (ctrl && shift && !alt && !meta) return key === 'Escape';

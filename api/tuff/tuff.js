@@ -1494,6 +1494,8 @@
       alca.setAttribute('aria-label', typeof VsshI18n !== 'undefined'
         ? VsshI18n.t('tuff.largura_coluna', 'Largura da coluna {coluna}', { coluna: colNome })
         : `Largura da coluna ${colNome}`);
+      // A alça mora dentro do cabeçalho, e o nome dele sairia com a largura junto ("64 CPU").
+      if (!th.hasAttribute('aria-label') && colNome) th.setAttribute('aria-label', colNome);
       th.prepend(alca);
 
       const largura = (l) => {
