@@ -249,6 +249,24 @@ class TestBackendDePe(unittest.TestCase):
             self.assertEqual(aberto["retomarEm"], 600, filme)
             self.json("DELETE", f"/api/marca?caminho={quote(filme)}")
 
+    def test_o_filme_renomeado_continua_de_onde_parou_e_a_copia_dele_comeca_do_zero(self):
+        antes, depois, copia = (os.path.join(self.tmp, n) for n in ("s01e01.mkv", "Piloto.mkv", "copia.mkv"))
+        with open(antes, "wb") as fh:
+            fh.write(b"x" * 777)
+        self.json("POST", "/api/marca", {"caminho": antes, "seg": 1200, "dur": 5400})
+        shutil.copy2(antes, copia)
+        _, aberto = self.json("POST", "/api/abrir", {"caminho": copia})
+        self.assertIsNone(aberto["retomarEm"])
+        os.unlink(copia)
+
+        os.rename(antes, depois)
+        _, aberto = self.json("POST", "/api/abrir", {"caminho": depois})
+        self.assertEqual(aberto["retomarEm"], 1200)
+        # Terminar com o nome novo leva a marca do antigo junto.
+        self.json("POST", "/api/marca", {"caminho": depois, "seg": 5390, "dur": 5400})
+        _, aberto = self.json("POST", "/api/abrir", {"caminho": depois})
+        self.assertIsNone(aberto["retomarEm"])
+
     def test_a_marca_aparece_em_recentes_e_esquecer_a_tira(self):
         filme = os.path.join(self.tmp, "filme longo.mkv")
         with open(filme, "wb") as fh:
