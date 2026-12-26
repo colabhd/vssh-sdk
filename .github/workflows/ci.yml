@@ -54,11 +54,11 @@ jobs:
           { echo "VSSH_SDK=${VSSH_SDK}"; echo "NODE_PATH=${NODE_PATH}"; echo "PYTHONPATH=${PYTHONPATH}"; } >> "${GITHUB_ENV}"
 
       # A bancada do PDF da Lupa pede o `pdftoppm` e o Pillow, que num servidor chegam com o app, e o
-      # Tesseract, que o provisionamento da estação instala.
-      - name: Os pacotes que a Lupa usa
+      # Tesseract, que o provisionamento da estação instala. A do Palco pede o ffmpeg.
+      - name: Os pacotes que a Lupa e o Palco usam
         if: matrix.parte == 'navegador'
         shell: bash
-        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils python3-pil tesseract-ocr tesseract-ocr-por
+        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils python3-pil tesseract-ocr tesseract-ocr-por ffmpeg
 
       - name: Testes Node
         shell: bash

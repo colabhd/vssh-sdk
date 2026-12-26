@@ -149,6 +149,7 @@ function montarPalco() {
   function buscar(t) {
     if (!atual) return;
     const alvo = Math.max(0, Math.min(t, (duracaoReal() || 0)));
+    if (retomada) { retomada.onde = alvo; return; }
     if (!noCano()) { video.currentTime = alvo; return; }
     carregarCano(alvo, undefined, !video.paused, alvo > agoraReal());
   }
@@ -191,6 +192,88 @@ function montarPalco() {
     video.src = urlDoCano(pedido);
     video.load();
     if (tocar) video.play().catch(() => {});
+  }
+
+  // ── A conexão que cai no meio ───────────────────────────────────────────
+  //
+  // Numa queda da rede ou do portal, o Chrome toca o que tinha na mão, repete o pedido por meio
+  // minuto sem dizer nada e para com um erro. No cano ele nem se recupera: o pedido repetido traz
+  // `Range`, e o cano recomeça do zero. O Palco pergunta à estação de tempos em tempos e continua do
+  // mesmo ponto quando ela responde. Se ela responde de primeira e a mídia para outra vez no mesmo
+  // lugar, o defeito é do arquivo ou da conversão, e aí fica o aviso.
+
+  const ESPERAS_S = [1, 2, 4, 8, 15];
+  const SEM_CONEXAO = 'Sem conexão com a estação. O Palco continua quando ela voltar.';
+  let retomada = null;   // `{ onde }` enquanto espera a estação para continuar a mídia
+  let retomadoEm = null; // o ponto da última retomada sem queda à vista
+
+  // Com prazo: numa rede que some sem fechar a conexão, o pedido não falha nunca.
+  const perguntar = () => api('api/recentes', { signal: AbortSignal.timeout(8000) });
+  const semResposta = (e) => !e.status || e.status >= 500 || e.status === 409;
+
+  /**
+   * Espera a estação responder. `vale` diz se quem espera ainda quer a resposta. Resolve
+   * `'respondeu'` quando ela já respondia, `'voltou'` depois de uma queda, e `null` quando ninguém
+   * mais espera ou quando ela recusa o pedido, que esperar não conserta.
+   */
+  async function esperarEstacao(vale) {
+    for (let i = 0; ; i++) {
+      try {
+        await perguntar();
+        return vale() ? (i ? 'voltou' : 'respondeu') : null;
+      } catch (e) {
+        if (!vale() || !semResposta(e)) return null;
+      }
+      preparando(false);
+      avisar(SEM_CONEXAO);
+      await new Promise((ok) => {
+        const seguir = () => { clearTimeout(relogio); window.removeEventListener('online', seguir); ok(); };
+        const relogio = setTimeout(seguir, ESPERAS_S[Math.min(i, ESPERAS_S.length - 1)] * 1000);
+        window.addEventListener('online', seguir);
+      });
+      if (!vale()) return null;
+    }
+  }
+
+  /** Continua a mídia de onde ela parou, e mostra `motivo` se a parada não foi da conexão. */
+  async function continuarDeOnde(onde, motivo) {
+    if (retomada) return;
+    const esta = { onde };
+    const deste = geracao;
+    retomada = esta;
+    const estado = await esperarEstacao(() => deste === geracao && retomada === esta);
+    if (retomada !== esta) return;
+    retomada = null;
+    if (deste !== geracao) return;
+    const parouAqui = estado === 'respondeu' && retomadoEm !== null && Math.abs(retomadoEm - onde) < 1;
+    if (!estado || parouAqui) { preparando(false); avisar(motivo); return; }
+    retomadoEm = estado === 'respondeu' ? onde : null;
+    avisar('');
+    // A pausa que a pessoa pediu durante a espera vale: `paused` atravessa o erro.
+    if (noCano()) carregarCano(esta.onde, 'Retomando…', !video.paused);
+    else carregarDireto(esta.onde, !video.paused);
+  }
+
+  // Parada há 4 s sem bytes: se a estação também não responde, a pessoa fica sabendo agora.
+  let parada = 0;
+  video.addEventListener('waiting', () => {
+    clearTimeout(parada);
+    const deste = geracao;
+    parada = setTimeout(() => {
+      if (deste !== geracao || retomada || video.readyState >= 3) return;
+      perguntar().catch((e) => {
+        if (deste === geracao && video.readyState < 3 && semResposta(e)) continuarDeOnde(agoraReal(), 'A reprodução parou. Abra o arquivo de novo.');
+      });
+    }, 4000);
+  });
+  // O navegador se recuperou sozinho antes da próxima pergunta.
+  video.addEventListener('playing', () => { if (retomada) { retomada = null; avisar(''); } });
+
+  function carregarDireto(de, tocar) {
+    video.src = vssh.arquivos.urlFor(atual.caminho);
+    if (de) video.addEventListener('loadedmetadata', () => { video.currentTime = de; }, { once: true });
+    video.load();
+    if (tocar) video.play().catch(() => { /* autoplay recusado: o botão está ali */ });
   }
 
   // ── O que aparece sobre o palco ─────────────────────────────────────────
@@ -278,6 +361,8 @@ function montarPalco() {
   async function abrir(caminho, opcoes) {
     const o = opcoes || {};
     const minha = ++geracao;
+    retomada = null;
+    retomadoEm = null;
     avisar('');
     // A fila some antes do `await`: até `api/vizinhos` responder ela é a do arquivo anterior, e
     // um `ended` nesse intervalo avançaria pela pasta errada.
@@ -294,6 +379,10 @@ function montarPalco() {
         body: JSON.stringify({ caminho, perfil: PERFIL }),
       });
     } catch (e) {
+      if (minha !== geracao) return;
+      // Sem status, ou com o 5xx de um portal que reinicia, o pedido nem chegou ao app.
+      if (!e.corpo?.error && (!e.status || e.status >= 500)
+          && await esperarEstacao(() => minha === geracao) === 'voltou') { abrir(caminho, opcoes); return; }
       if (minha !== geracao) return;
       preparando(false);
       const nome = String(caminho || '').split('/').pop();
@@ -328,10 +417,7 @@ function montarPalco() {
       cortes++;   // um cano que ainda esperava o ponto de corte do arquivo anterior não assume
       video.preload = 'metadata';
       preparando(false);
-      video.src = vssh.arquivos.urlFor(r.caminho);
-      if (de) video.addEventListener('loadedmetadata', () => { video.currentTime = de; }, { once: true });
-      video.load();
-      if (tocar) video.play().catch(() => { /* autoplay recusado: o botão está ali */ });
+      carregarDireto(de, tocar);
       mostrarRetomar(de);
     }
 
@@ -440,7 +526,7 @@ function montarPalco() {
   video.addEventListener('error', () => {
     preparando(false);
     if (!atual) return;
-    avisar(noCano()
+    continuarDeOnde(agoraReal(), noCano()
       ? 'A conversão na estação falhou. O log do app diz o motivo.'
       : 'A reprodução falhou. Abra o arquivo de novo.');
   });
@@ -487,7 +573,7 @@ function montarPalco() {
 
   video.addEventListener('ended', () => {
     if (!chegouAoFim()) {
-      avisar(`A transmissão parou em ${tempo(agoraReal())}, antes do fim. O log do app diz o motivo.`);
+      continuarDeOnde(agoraReal(), `A transmissão parou em ${tempo(agoraReal())}, antes do fim. O log do app diz o motivo.`);
       return;
     }
     if (repetir === 'um') { buscar(0); video.play().catch(() => {}); return; }
@@ -599,12 +685,15 @@ function montarPalco() {
     if (lerPref('fila', null) === null) mostrarFila(!atual.temVideo && fila.length > 1, false);
   }
 
+  // "musica" acha "Música", como em toda busca do ambiente.
+  const semAcento = (s) => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
   function desenharFila() {
     const lista = $('fila-lista');
     lista.textContent = '';
-    const busca = filtro.trim().toLowerCase();
+    const busca = semAcento(filtro.trim());
     fila.forEach((it, i) => {
-      if (busca && !it.nome.toLowerCase().includes(busca)) return;
+      if (busca && !semAcento(it.nome).includes(busca)) return;
       const li = document.createElement('li');
       li.className = 'fila-item' + (i === indice ? ' fila-item--tocando' : '');
       li.setAttribute('role', 'option');
