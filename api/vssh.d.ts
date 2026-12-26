@@ -232,8 +232,11 @@ declare namespace vssh {
      * `Uint8Array`.
      */
     function lerBytes(caminho: string): Promise<Uint8Array>;
-    /** Grava texto num arquivo, criando ou substituindo. */
-    function escrever(caminho: string, conteudo: string): Promise<{ ok: true }>;
+    /**
+     * Grava texto num arquivo, criando ou substituindo. Com `seNovo`, só cria: um arquivo que já
+     * existe fica como está, e a promessa falha com 409.
+     */
+    function escrever(caminho: string, conteudo: string, seNovo?: boolean): Promise<{ ok: true }>;
     /**
      * Grava bytes num arquivo, criando ou substituindo. É a rota de um binário: um PNG passado por
      * `escrever` sairia corrompido sem aviso, porque aquela rota é de texto. O SDK codifica os

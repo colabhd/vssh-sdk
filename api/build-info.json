@@ -2,7 +2,7 @@
   "shellVersion": "5.0.0-rc0",
   "artifacts": {
     "api/abi.json": {
-      "sha256": "cc471406e2d176b3918e19dbb7e54116fab04ad7bdf7e91b7cecf5a34d317798"
+      "sha256": "cb236aa6f4dae6e9c64788bdd1c069213f6ec18d4bd4bfd2b5eac736e36d1300"
     },
     "api/afericao/ancora.json": {
       "sha256": "b1ad85acb8a1bc75ae2022539be87ab960d8290ea5a56166068d7d0c64b56b3e"
@@ -92,10 +92,10 @@
       "sha256": "f9dfa4fcc405ff038bb40d86c9b0f7fb3c83384d7cae085beee3ca4a6c167dbf"
     },
     "api/vssh.d.ts": {
-      "sha256": "18fc47e0ee77590e6be5c841e58a32a347aa94052ed23c0c3b37f3db320932d4"
+      "sha256": "77df17ea68cb93f2464e75740bdde61c5505b54e2da2c8aca1b125fe924bb8a9"
     },
     "api/vssh.js": {
-      "sha256": "f09868484d6eb4c61df14fc187d0b5038d8ab193da42ada167714d4c63a3aa20"
+      "sha256": "277f3d416d440f4362f10ffb5ac2467d87043296419dc5886f91ac3ad1df12a2"
     },
     "docs/referencia/README.md": {
       "sha256": "cd3e99b553e8a005f7246624b4bd5c5bc9ddb47f83a4fee96618b386fef54c7a"
@@ -116,7 +116,7 @@
       "sha256": "506810a2974dadfaf6ad3ee5028f864ecad0cdca81084ab5c81fc268172d2b2e"
     },
     "docs/referencia/arquivos.md": {
-      "sha256": "55e5c05d16ddbaaf0c07abd300541991dbeaf80c5284b5a16c62237ad0cb98fa"
+      "sha256": "9b1a9b2be40e7b86e2acf78ec4a7030f1e5fccbde34074e04dba0f438f77abe9"
     },
     "docs/referencia/avisos.md": {
       "sha256": "cdd1d953571b4309d1752c05c3819be7e3093326226a8254b5ee8358eb778e1e"
@@ -185,7 +185,7 @@
       "sha256": "c17d16b8ca4dade22172f05fcea7753bf108f3ec81b315cad780fc0a25037d68"
     },
     "runtime/node/vssh/fila.js": {
-      "sha256": "ba6e717ce6519b4f66704f9db5d11d8a28e8cb8613e3ef0f8b8f8069a10d5e7d"
+      "sha256": "e4671038c617948f6bd11693b788d678d35eaf49a4d3d5cc36a20f7e2eb785ef"
     },
     "runtime/node/vssh/gpu.js": {
       "sha256": "6643de6528771774c3bef5dbc4a08f30701a1d4db6db7951af565c24b8cded29"
@@ -239,7 +239,7 @@
       "sha256": "9c2dd4b486f8590b0b8d567d2c6712c3ad2d2bd28d7b69e4389bd3fa00987480"
     },
     "runtime/python/vssh/fila.py": {
-      "sha256": "1e3e752c784d49120c26ddadcfb65515599a8ef879e20addea973d395468855e"
+      "sha256": "5a2da7e436f1dcf79bc0f9213ffd23a9036e983061184a4308ec4e995066c9ab"
     },
     "runtime/python/vssh/gpu.py": {
       "sha256": "cac9d2600fe1b505847c5ff0b080cf10436b301a9cafc910e011d654789cc076"

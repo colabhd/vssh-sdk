@@ -479,8 +479,8 @@
     ler: (caminho) => ponte.chamar('arquivos.ler', { type: 'fs', op: 'read', path: caminho }, 5000),
     // O conteúdo de um arquivo, em bytes. No fio ele viaja em base64, porque um `ArrayBuffer` não atravessa o `postMessage` entre os dois documentos sem cópia; o SDK o devolve como `Uint8Array`.
     lerBytes: (caminho) => ponte.chamar('arquivos.lerBytes', { type: 'fs', op: 'readBytes', path: caminho }, 600000),
-    // Grava texto num arquivo, criando ou substituindo.
-    escrever: (caminho, conteudo) => ponte.chamar('arquivos.escrever', { type: 'fs', op: 'write', path: caminho, content: conteudo }, 5000),
+    // Grava texto num arquivo, criando ou substituindo. Com `seNovo`, só cria: um arquivo que já existe fica como está, e a promessa falha com 409.
+    escrever: (caminho, conteudo, seNovo) => ponte.chamar('arquivos.escrever', { type: 'fs', op: 'write', path: caminho, content: conteudo, seNovo: seNovo }, 5000),
     // Grava bytes num arquivo, criando ou substituindo. É a rota de um binário: um PNG passado por `escrever` sairia corrompido sem aviso, porque aquela rota é de texto. O SDK codifica os bytes em base64 para o fio; uma string já é base64 e passa como veio.
     escreverBytes: (caminho, bytes) => ponte.chamar('arquivos.escreverBytes', { type: 'fs', op: 'writeBytes', path: caminho, base64: bytes }, 600000),
     // Cria uma pasta.
@@ -2471,7 +2471,9 @@
       const p = filho(this._path, name);
       if (!await existe(p)) {
         if (!opts.create) throw notFound(name);
-        await arquivos.escrever(p, '');
+        // Outra janela pode ter criado e escrito o arquivo depois da pergunta: `seNovo` nunca o
+        // esvazia, e o arquivo dela é o que o app recebe.
+        await arquivos.escrever(p, '', true).catch(async (err) => { if (!await existe(p)) throw err; });
       }
       return new VsshFileHandle(p);
     }

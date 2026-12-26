@@ -629,6 +629,12 @@
               "nome": "conteudo",
               "fio": "content",
               "tipo": "string"
+            },
+            {
+              "nome": "seNovo",
+              "fio": "seNovo",
+              "tipo": "boolean",
+              "opcional": true
             }
           ],
           "responde": true,
@@ -637,7 +643,7 @@
           "caminhos": [
             "path"
           ],
-          "descricao": "Grava texto num arquivo, criando ou substituindo."
+          "descricao": "Grava texto num arquivo, criando ou substituindo. Com `seNovo`, só cria: um arquivo que já existe fica como está, e a promessa falha com 409."
         },
         "escreverBytes": {
           "fio": {

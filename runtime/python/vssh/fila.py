@@ -353,6 +353,9 @@ def acompanhar(ident, ao_evento=None, env=None):
             continue
         if atual.get('estado') in ('concluido', 'falhou', 'cancelado'):
             return atual
+        # O SSE fechou com o job em curso. A pausa vale aqui também: um portal que fecha cada conexão
+        # assim que a abre receberia um laço de pedidos.
+        time.sleep(_PAUSA_DE_RECONEXAO_S)
 
 
 def log(ident, env=None):

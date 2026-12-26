@@ -257,6 +257,9 @@ async function acompanhar(id, aoEvento, env = process.env) {
       continue;
     }
     if (FINAIS.has(atual.estado)) return atual;
+    // O SSE fechou com o job em curso. A pausa vale aqui também: um portal que fecha cada conexão
+    // assim que a abre receberia um laço de pedidos.
+    await new Promise((r) => setTimeout(r, TEMPOS.pausa));
   }
 }
 

@@ -14,7 +14,7 @@ Ler e escrever com o consentimento do usuário, escolher, vigiar, abrir, abrir c
 | [`vssh.arquivos.consultar(caminho)`](#consultar) | sim, em até 5 s |
 | [`vssh.arquivos.ler(caminho)`](#ler) | sim, em até 5 s |
 | [`vssh.arquivos.lerBytes(caminho)`](#lerbytes) | sim, em até 10 min |
-| [`vssh.arquivos.escrever(caminho, conteudo)`](#escrever) | sim, em até 5 s |
+| [`vssh.arquivos.escrever(caminho, conteudo, seNovo)`](#escrever) | sim, em até 5 s |
 | [`vssh.arquivos.escreverBytes(caminho, bytes)`](#escreverbytes) | sim, em até 10 min |
 | [`vssh.arquivos.criarPasta(caminho)`](#criarpasta) | sim, em até 5 s |
 | [`vssh.arquivos.apagar(caminho)`](#apagar) | sim, em até 5 s |
@@ -112,9 +112,10 @@ No fio: `type: "fs", op: "readBytes"`.
 
 ### `escrever`
 
-`vssh.arquivos.escrever(caminho, conteudo)`
+`vssh.arquivos.escrever(caminho, conteudo, seNovo)`
 
-Grava texto num arquivo, criando ou substituindo.
+Grava texto num arquivo, criando ou substituindo. Com `seNovo`, só cria: um arquivo que já existe
+fica como está, e a promessa falha com 409.
 
 Responde: uma promessa, com prazo de 5 s (ritmo `rapido`, a resposta não depende de uma pessoa).
 Resposta: `{ ok: true }`.
@@ -126,6 +127,7 @@ No fio: `type: "fs", op: "write"`.
 |---|---|---|---|
 | `caminho` | `string` | não | `path` |
 | `conteudo` | `string` | não | `content` |
+| `seNovo` | `boolean` | sim | `seNovo` |
 
 ### `escreverBytes`
 
