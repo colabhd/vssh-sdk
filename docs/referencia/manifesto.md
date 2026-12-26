@@ -597,6 +597,16 @@ Aceita '2G', '70%' (do total físico) ou 'none' para não ter.
 Teto duro (systemd MemoryMax): passar daqui é OOM kill do app — e é justamente o que impede que o
 OOM killer escolha a sessão inteira do usuário no lugar. Aceita '4G', '85%' ou 'none'.
 
+### `resources.memoryLow`
+
+`string`, opcional.
+
+A memória que o kernel não tira do app enquanto a conta da pessoa disputa a dela (systemd
+MemoryLow). Serve ao app que precisa responder com a conta cheia, e pede o que ele usa parado, sem
+folga. Só vale numa estação em que o administrador reservou memória para cada conta
+(`/etc/vssh/memoria-por-conta`), e dentro do que ele reservou. Aceita '128M'. Sem o campo, o app
+disputa como os outros.
+
 ### `resources.cpuQuota`
 
 `string`, opcional.
