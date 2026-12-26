@@ -47,10 +47,11 @@ function comChromium(nome, de) {
   return dir;
 }
 
-async function subir(nome, binarios) {
+/** `blocos` é o maior arquivo que o motor grava, no papel do disco cheio. */
+async function subir(nome, binarios, { blocos = 'unlimited' } = {}) {
   const dados = path.join(raiz, `dados-${nome}`);
   fs.mkdirSync(dados);
-  const filho = spawn(process.execPath, [MOTOR, '--tcp', '127.0.0.1:0'], {
+  const filho = spawn('/bin/sh', ['-c', `ulimit -f ${blocos}; exec "$0" "$@"`, process.execPath, MOTOR, '--tcp', '127.0.0.1:0'], {
     env: { PATH: `${binarios}${path.delimiter}/usr/bin${path.delimiter}/bin`, HOME: raiz, VSSH_APP_ID: 'print-engine', VSSH_APP_DATA_DIR: dados, VSSH_APP_TOKEN: TOKEN, NODE_PATH },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -115,6 +116,33 @@ test('o PDF nasce ao lado do original com um nome livre, e nenhum arquivo da pes
     assert.deepEqual(await motor.pedir('/render', null), [400, { ok: false, motivo: 'json' }]);
     assert.deepEqual((await motor.pedir('/render', { origem: path.join(casa, 'x.docx') }))[1].motivo, 'tipo-nao-suportado');
     assert.equal((await motor.pedir('/saude'))[1].ok, true);
+  } finally { await motor.derrubar(); }
+});
+
+test('sem espaço, o PDF que já estava no destino continua inteiro, e nenhuma metade sobra na pasta', async () => {
+  const motor = await subir('cheio', comChromium('mentira'), { blocos: 64 });
+  try {
+    const casa = path.join(raiz, 'cheio');
+    fs.mkdirSync(casa);
+    const grande = path.join(casa, 'grande.pdf');
+    fs.writeFileSync(grande, Buffer.alloc(300_000, 'g'));
+    const destino = path.join(casa, 'antigo.pdf');
+    fs.writeFileSync(destino, 'de ontem', { mode: 0o600 });
+    const [, cheio] = await motor.pedir('/render', { origem: grande, destino });
+    assert.equal(cheio.ok, false, JSON.stringify(cheio));
+    assert.equal(cheio.motivo, 'falhou');
+    assert.equal(fs.readFileSync(destino, 'utf8'), 'de ontem');
+    assert.deepEqual(fs.readdirSync(casa).sort(), ['antigo.pdf', 'grande.pdf']);
+
+    // Um PDF que cabe toma o lugar pelo link, e o arquivo guarda as permissões dele.
+    const pequeno = path.join(casa, 'pequeno.pdf');
+    fs.writeFileSync(pequeno, 'o novo');
+    const link = path.join(casa, 'link.pdf');
+    fs.symlinkSync(destino, link);
+    assert.deepEqual(await motor.pedir('/render', { origem: pequeno, destino: link }), [200, { ok: true, caminho: link }]);
+    assert.equal(fs.readFileSync(destino, 'utf8'), 'o novo');
+    assert.equal(fs.lstatSync(link).isSymbolicLink(), true);
+    assert.equal(fs.statSync(destino).mode & 0o777, 0o600);
   } finally { await motor.derrubar(); }
 });
 
