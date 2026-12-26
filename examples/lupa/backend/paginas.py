@@ -13,9 +13,8 @@ recorte é desenhado. A resposta não vai para o disco, porque o navegador já a
 import subprocess
 import threading
 import time
-from contextlib import contextmanager
 
-from miniaturas import SemFerramenta
+from miniaturas import Desistiu, SemFerramenta, vaga
 
 #: O maior recorte que um pedido desenha, em pixels. Um canvas do pdf.js fica abaixo disto.
 PIXELS = 40_000_000
@@ -28,10 +27,6 @@ PRAZO_S = 60
 _vagas = threading.BoundedSemaphore(JUNTAS)
 
 
-class Desistiu(Exception):
-    """Quem pediu a página fechou a conexão antes de ela ficar pronta."""
-
-
 def medidas(n, largura, altura, recorte):
     """`(n, largura, altura, (x, y, w, h))` em inteiros, ou `ValueError` quando não formam um pedido."""
     n, largura, altura = int(n), int(largura), int(altura)
@@ -41,20 +36,6 @@ def medidas(n, largura, altura, recorte):
     if x < 0 or y < 0 or w < 1 or h < 1 or w * h > PIXELS:
         raise ValueError("recorte fora do limite")
     return n, largura, altura, (x, y, w, h)
-
-
-@contextmanager
-def vaga(vagas, desistiu):
-    """Espera uma das `vagas`, perguntando `desistiu()` enquanto espera. Lança `Desistiu`."""
-    while not vagas.acquire(timeout=0.05):
-        if desistiu():
-            raise Desistiu()
-    try:
-        if desistiu():
-            raise Desistiu()
-        yield
-    finally:
-        vagas.release()
 
 
 def executar(args, pacote, desistiu, entrada=None, env=None):

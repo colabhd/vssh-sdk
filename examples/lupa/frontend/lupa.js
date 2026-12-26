@@ -1165,12 +1165,16 @@ function montarLupa() {
    * item errado.
    */
   function pintarMiniatura(no, item, lado = 128, vale = () => true) {
+    // A grade reaproveita os nós na rolagem. O pedido da foto que saiu da tela é largado, e a
+    // estação passa a vez à que entrou.
+    if (no.__pedida) { no.__pedida.onload = no.__pedida.onerror = null; no.__pedida.removeAttribute('src'); }
     const img = new Image();
+    no.__pedida = img;
     img.alt = '';
     img.decoding = 'async';
     // O ícone do tipo fica até a miniatura chegar.
-    img.onload = () => { if (vale()) no.replaceChildren(img); };
-    img.onerror = () => { if (vale()) miniaturaNoNavegador(no, item, vale); };
+    img.onload = () => { no.__pedida = null; if (vale()) no.replaceChildren(img); };
+    img.onerror = () => { no.__pedida = null; if (vale()) miniaturaNoNavegador(no, item, vale); };
     img.src = `api/miniatura?caminho=${encodeURIComponent(item.caminho)}&lado=${lado}&v=${item.modificado || ''}`;
   }
 
