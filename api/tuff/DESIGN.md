@@ -317,6 +317,9 @@ linha. Um texto que já está inteiro na tela não ganha tooltip.
 - A escala vai de 10 a 20 px (`--tuff-size-2xs` a `--tuff-size-2xl`), em três pesos: 400 para o
   texto, 500 para o rótulo de controle, 600 para título e valor que importa. Rótulo e valor nunca
   têm o mesmo peso.
+- No shell, a letra ganha 0,15 px entre letras e 0,6 px entre palavras, porque em 11 a 13 px a
+  Instrument Sans junta as palavras. O título de janela inteira (`h1`, `h2`) e a monoespaçada ficam no
+  espaço da fonte.
 - No celular (ponteiro grosso e menos de 600 px) a letra pequena sobe um ponto: 12, 13 e 14 px no
   lugar de 11, 12 e 13. Os títulos ficam como estão.
 - Rótulos de seção e de lista ficam na caixa da frase, nunca em caixa alta espaçada (VSSH-270).
