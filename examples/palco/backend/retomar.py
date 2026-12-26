@@ -2,7 +2,7 @@
 
     lembrar(dir, caminho, segundos, duracao, assinatura=None)
     retomada(dir, caminho, assinatura=None) -> segundos ou None
-    esquecer(dir, caminho)
+    esquecer(dir, caminho, assinatura=None)
     todas(dir) -> {caminho: {…}}
     recentes(dir, limite) -> [{caminho, seg, dur}], do mais recente ao mais antigo
 
@@ -85,6 +85,16 @@ def _gravar(dir_dados, dados):
             pass
 
 
+def _de_antes_do_nome(dados, caminho, assinatura):
+    """As chaves das marcas deste arquivo feitas antes de ele mudar de nome ou de lugar: a mesma
+    assinatura, num caminho que não existe mais. Renomear não mexe no tamanho nem no mtime, e uma
+    cópia do arquivo tem o original ainda no lugar."""
+    if assinatura is None:
+        return []
+    return [c for c, m in dados.items()
+            if c != caminho and isinstance(m, dict) and m.get("sig") == assinatura and not os.path.lexists(c)]
+
+
 def _terminou(segundos, duracao):
     if not duracao or duracao <= 0:
         return False
@@ -100,6 +110,10 @@ def lembrar(dir_dados, caminho, segundos, duracao=None, assinatura=None):
 def _lembrar(dir_dados, caminho, segundos, duracao, assinatura):
     segundos = max(0, int(segundos or 0))
     dados = todas(dir_dados)
+    # A marca do nome antigo sai junto: deixada ali, terminar o filme com o nome novo o faria voltar
+    # ao meio na próxima abertura.
+    for antiga in _de_antes_do_nome(dados, caminho, assinatura):
+        dados.pop(antiga)
 
     # ⚠ Terminar APAGA, e não apenas deixa de gravar: a marca do meio da sessão faria a pessoa
     # reabrir nos créditos semanas depois.
@@ -122,7 +136,10 @@ def _lembrar(dir_dados, caminho, segundos, duracao, assinatura):
 
 def retomada(dir_dados, caminho, assinatura=None):
     """Onde retomar este arquivo, ou `None`."""
-    marca = todas(dir_dados).get(caminho)
+    dados = todas(dir_dados)
+    if caminho not in dados:
+        caminho = next(iter(_de_antes_do_nome(dados, caminho, assinatura)), caminho)
+    marca = dados.get(caminho)
     if not isinstance(marca, dict):
         return None
 
@@ -141,10 +158,13 @@ def retomada(dir_dados, caminho, assinatura=None):
         return None
 
 
-def esquecer(dir_dados, caminho):
+def esquecer(dir_dados, caminho, assinatura=None):
     with _tranca:
         dados = todas(dir_dados)
-        if dados.pop(caminho, None) is not None:
+        saem = [c for c in (caminho, *_de_antes_do_nome(dados, caminho, assinatura)) if c in dados]
+        for c in saem:
+            dados.pop(c)
+        if saem:
             _gravar(dir_dados, dados)
 
 

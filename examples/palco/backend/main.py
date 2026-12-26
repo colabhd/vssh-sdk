@@ -323,7 +323,8 @@ class Pedido(servidor.Pedido):
             if rota == "/api/marca" and metodo == "DELETE":
                 alvo = um("caminho")
                 if alvo:
-                    esquecer(DADOS, os.path.abspath(alvo))
+                    alvo = os.path.abspath(alvo)
+                    esquecer(DADOS, alvo, assinatura=assinatura_de(alvo))
                 return self._json(200, {"ok": True})
 
             if spa(self):
