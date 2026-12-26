@@ -1566,9 +1566,21 @@ function montarPainel() {
   };
 
   // O mesmo stream da janela grande. É ele que faz o número mudar aqui quando o clique foi lá.
-  const src = new EventSource('api/events');
-  src.addEventListener('estado', (m) => pintar(JSON.parse(m.data)));
-  src.onerror = () => { nota.textContent = 'conexão SSE caiu'; };
+  // O `EventSource` se reconecta sozinho quando a rede cai, e desiste de vez (`CLOSED`) quando a
+  // volta recebe outra coisa que o fluxo, como o 502 do portal enquanto o backend reinicia. Este
+  // painel não tem botão para ligar de novo, e por isso abre outra conexão, com espera crescente.
+  let espera = 1000;
+  (function ouvir() {
+    const src = new EventSource('api/events');
+    src.addEventListener('open', () => { espera = 1000; });
+    src.addEventListener('estado', (m) => pintar(JSON.parse(m.data)));
+    src.onerror = () => {
+      nota.textContent = 'conexão SSE caiu; reconectando…';
+      if (src.readyState !== EventSource.CLOSED) return;
+      setTimeout(ouvir, espera);
+      espera = Math.min(espera * 2, 30000);
+    };
+  })();
 
   document.getElementById('p-somar').addEventListener('click', async () => {
     try { pintar(await (await fetch('api/estado/incrementar', { method: 'POST' })).json()); }
