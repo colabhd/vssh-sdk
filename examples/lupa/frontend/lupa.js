@@ -99,6 +99,41 @@ function montarLupa() {
     $('aviso').hidden = !texto;
   }
 
+  // ── A conexão que cai ───────────────────────────────────────────────────
+  //
+  // Numa queda da rede ou do portal, o que a pessoa pediu fica esperando a estação e acontece na
+  // volta: a imagem abre, a pasta lista, a rotação é gravada.
+
+  const ESPERAS_S = [1, 2, 4, 8, 15];
+  const SEM_CONEXAO = 'Sem conexão com a estação. A Lupa continua quando ela voltar.';
+  // Com prazo: numa rede que some sem fechar a conexão, o pedido não falha nunca. O 409 é o do
+  // portal, enquanto o app sobe.
+  const estacaoResponde = () => fetch('lupa.css', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    .then((r) => r.status < 500 && r.status !== 409, () => false);
+
+  let volta = null;   // a Promise de quem espera, uma só para todos os pedidos
+  function esperarEstacao() {
+    volta ||= (async () => {
+      for (let i = 0; !(await estacaoResponde()); i++) {
+        await new Promise((ok) => {
+          const seguir = () => { clearTimeout(relogio); removeEventListener('online', seguir); ok(); };
+          const relogio = setTimeout(seguir, ESPERAS_S[Math.min(i, ESPERAS_S.length - 1)] * 1000);
+          addEventListener('online', seguir);
+        });
+      }
+    })().finally(() => { volta = null; });
+    return volta;
+  }
+
+  /** Se a falha foi da conexão, avisa, espera a volta e chama `denovo`. Diz se foi. */
+  async function naVolta(vale, denovo) {
+    if (await estacaoResponde() || !vale()) return false;
+    carregando(false);
+    avisar(SEM_CONEXAO);
+    esperarEstacao().then(() => { if (vale()) { avisar(''); denovo(); } });
+    return true;
+  }
+
   // O spinner só aparece depois de 200 ms: uma foto que decodifica em 50 ms não pisca um spinner.
   let esperaDoSpinner = null;
   function carregando(sim) {
@@ -241,8 +276,24 @@ function montarLupa() {
 
   async function gravarGiro(item, graus) {
     let r;
+    // Uma resposta perdida no caminho não diz se o arquivo girou. A segunda tentativa leva a data
+    // que ele tinha (`se`), e o backend recusa se ela mudou, para não girar duas vezes.
+    const se = item.modificado;
+    let esperou = false;
     try {
-      r = await api('api/girar', { caminho: item.caminho, graus });
+      for (;;) {
+        try {
+          r = await api('api/girar', { caminho: item.caminho, graus, ...(esperou ? { se } : {}) });
+          break;
+        } catch (e) {
+          if (e.corpo?.codigo === 'mudou') { r = e.corpo; break; }
+          if (e.corpo?.error || !se || await estacaoResponde()) throw e;
+          esperou = true;
+          avisar(`Sem conexão com a estação. A rotação de ${item.nome} é gravada quando ela voltar.`);
+          await esperarEstacao();
+        }
+      }
+      if (esperou) avisar('');
     } catch (e) {
       avisar(e.status === 403 ? `${item.nome} é só de leitura, e a rotação não foi gravada.`
         : e.status === 415 ? `A rotação de ${item.nome} não foi gravada: este arquivo não gira sem perda.`
@@ -773,6 +824,8 @@ function montarLupa() {
       } catch (e) {
         if (minha !== vista) return;
         $('pdf').hidden = true;
+        if (!e?.senha && !item.sumiu && await naVolta(() => minha === vista, () => mostrar(item))) return;
+        if (minha !== vista) return;
         avisar(e && e.senha ? `${item.nome} está protegido por senha.`
           : item.sumiu ? `${item.nome} não existe mais.`
           : `A Lupa não conseguiu abrir ${item.nome}.`);
@@ -797,6 +850,8 @@ function montarLupa() {
     } catch (e) {
       if (minha !== vista) return;
       $('visor').hidden = true;
+      if (e?.codigo !== 'sem-hevc' && !item.sumiu && await naVolta(() => minha === vista, () => mostrar(item))) return;
+      if (minha !== vista) return;
       avisar(e && e.codigo === 'sem-hevc' ? 'O navegador desta máquina não decodifica HEIC.'
         : item.sumiu ? `${item.nome} não existe mais.`
         : `A Lupa não conseguiu mostrar ${item.nome}.`);
@@ -836,8 +891,12 @@ function montarLupa() {
         item.sumiu = true;
         avisar(`${item.nome} não existe mais.`);
       }
-      // Qualquer outra falha deixa a Lupa com o arquivo sozinho na lista, e ele continua na tela.
-      return;
+      // Qualquer outra falha deixa a Lupa com o arquivo sozinho na lista, e ele continua na tela;
+      // numa queda, os vizinhos chegam na volta.
+      if (e.status === 404 || e.corpo?.error || await estacaoResponde()) return;
+      await esperarEstacao();
+      if (minha !== geracao) return;
+      try { r = await api(`api/vizinhos?caminho=${encodeURIComponent(caminho)}`); } catch { return; }
     }
     if (minha !== geracao || !(r.itens || [])[r.atual]) return;
     fila = r.itens;
@@ -1010,6 +1069,8 @@ function montarLupa() {
     } catch (e) {
       if (minha !== geracao) return;
       telaDoInicio();
+      if (!e.corpo?.error && await naVolta(() => minha === geracao, () => abrirPasta(caminho))) return;
+      if (minha !== geracao) return;
       avisar(e.status === 404 ? `${nomeDe(caminho)} não existe mais.` : `A Lupa não conseguiu listar ${nomeDe(caminho)}.`);
       return;
     }

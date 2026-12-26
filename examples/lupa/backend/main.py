@@ -20,7 +20,7 @@ lista. As miniaturas são o outro, porque reduzir uma foto de 12 MB no navegador
                                              uma página de um PDF pesado, desenhada aqui (`paginas.py`)
     GET  /api/texto      ?caminho=&n=&v=         o texto de uma página escaneada, ou de uma foto sem `n` (`texto.py`)
     GET  /api/info       ?caminho=               a ficha: tamanho, data, dimensões e o EXIF (`informacoes.py`)
-    POST /api/girar      {caminho, graus}        gira um JPEG ou um PNG e grava, sem perda (`girar.py`)
+    POST /api/girar      {caminho, graus, se?}   gira um JPEG ou um PNG e grava, sem perda (`girar.py`)
 
 O endereço, o portão do `X-Vssh-App-Token` e o `/saude` são do runtime `vssh`, que o servidor tem
 em `/opt/vssh/sdk/python` e o `vssh-app-run` põe no `PYTHONPATH`. Fora do servidor,
@@ -218,6 +218,10 @@ class Pedido(servidor.Pedido):
 
         A miniatura em cache não precisa de quem a apague: a chave dela leva a data do arquivo, e
         a próxima pedida gera outra.
+
+        `se` é a data que a página conhecia, e vem quando ela repete um pedido que ficou sem
+        resposta. Com outra data no disco, o arquivo já girou, ou outro programa o gravou: a
+        resposta é um 409 com a data e o tamanho de agora, e nada muda.
         """
         corpo = corpo or {}
         caminho = _seguro(corpo.get("caminho"))
@@ -229,6 +233,10 @@ class Pedido(servidor.Pedido):
         nome = os.path.basename(caminho)
         try:
             with _girando:
+                st = os.stat(caminho)
+                if corpo.get("se") and corpo["se"] != int(st.st_mtime * 1000):
+                    return self._json(409, {"error": f"{nome} mudou", "codigo": "mudou",
+                                            "modificado": int(st.st_mtime * 1000), "tamanho": st.st_size})
                 feito = girar.girar(caminho, graus)
         except PermissionError:
             return self._json(403, {"error": f"{nome} é só de leitura", "codigo": "so-leitura"})
