@@ -57,6 +57,11 @@ from retomar import assinatura_de, esquecer, lembrar, recentes, retomada  # noqa
 DADOS = app.dados()
 log = servidor.criar_log()
 
+# O app e o runtime da estação se atualizam em momentos diferentes. Sem estas duas no runtime, o
+# caminho passa como veio.
+caminho_para_dentro = getattr(app, "caminho_para_dentro", str)
+caminho_para_fora = getattr(app, "caminho_para_fora", str)
+
 # O SDK web (`_sdk/vssh.js`) o `web.spa` injeta sozinho; a lista abaixo é o Tuff que o Palco usa,
 # em ordem: as folhas antes das dele, e os scripts antes do `palco.js`. `tuff.js` traz a moldura
 # (`TuffApp`). `tuff-midia` traz a `TuffMidia` (trilha, timecode, volume) e fica fora do padrão de
@@ -133,7 +138,9 @@ class Pedido(servidor.Pedido):
     # ── plumbing ─────────────────────────────────────────────────────────────
 
     def _json(self, status, corpo):
-        dados = json.dumps(corpo, ensure_ascii=False, default=str, separators=(",", ":")).encode("utf-8")
+        # Um nome que não é UTF-8, de um disco antigo, sai como o ambiente o escreve.
+        texto = json.dumps(corpo, ensure_ascii=False, default=str, separators=(",", ":"))
+        dados = caminho_para_fora(texto).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(dados)))
@@ -164,7 +171,7 @@ class Pedido(servidor.Pedido):
     @staticmethod
     def _json_de(bruto):
         try:
-            corpo = json.loads(bruto.decode("utf-8")) if bruto else {}
+            corpo = json.loads(caminho_para_dentro(bruto.decode("utf-8"))) if bruto else {}
         except (ValueError, UnicodeDecodeError):
             return {}
         return corpo if isinstance(corpo, dict) else {}
@@ -299,7 +306,7 @@ class Pedido(servidor.Pedido):
         partes = urlsplit(self.path)
         rota = partes.path
         q = parse_qs(partes.query)
-        um = lambda k: (q.get(k) or [None])[0]  # noqa: E731
+        um = lambda k: caminho_para_dentro((q.get(k) or [""])[0]) or None  # noqa: E731
         leitura = metodo in ("GET", "HEAD")
 
         try:

@@ -76,7 +76,7 @@ def _gravar(dir_dados, dados):
     fd, temporario = tempfile.mkstemp(dir=dir_dados, prefix=".retomadas-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(dados, fh, ensure_ascii=False)
+            json.dump(dados, fh)   # em ASCII, que aceita um nome fora do UTF-8
         os.replace(temporario, _caminho(dir_dados))
     except OSError:
         try:
