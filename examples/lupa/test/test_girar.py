@@ -9,9 +9,11 @@ Os casos da etiqueta desligam o `jpegtran`, e medem aquele caminho em qualquer m
 `jpegtran` se pulam sem ele; o CI o instala, como a instalação do app.
 """
 
+import errno
 import importlib.util
 import os
 import shutil
+import stat
 import struct
 import sys
 import tempfile
@@ -495,6 +497,24 @@ class TestGirar(Bancada):
         with Image.open(outro) as im:
             self.assertEqual(im.size, (20, 30))
         self.assertEqual(os.stat(png).st_ino, os.stat(outro).st_ino)
+
+    def test_a_foto_que_o_grupo_grava_continua_no_mesmo_arquivo(self):
+        # Uma ACL ou o grupo que dão a escrita à colega ficam no inode, e a renomeação os perderia.
+        foto = self.jpeg("da-turma.jpg")
+        os.chmod(foto, 0o664)
+        antes = os.stat(foto).st_ino
+        girar.girar(foto, 90)
+        self.assertEqual(os.stat(foto).st_ino, antes)
+        self.assertEqual(stat.S_IMODE(os.stat(foto).st_mode), 0o664)
+
+    def test_o_disco_cheio_recusa_com_a_foto_inteira(self):
+        foto = self.jpeg("cheia.jpg")
+        antes = ler(foto)
+        os.link(foto, os.path.join(self.tmp, "outra.jpg"))
+        with mock.patch.object(girar, "_tudo", side_effect=OSError(errno.ENOSPC, "sem espaço")):
+            with self.assertRaises(OSError):
+                girar._gravar(foto, antes + b"mais")
+        self.assertEqual(ler(foto), antes)
 
     def test_o_angulo_e_um_quarto_de_volta(self):
         foto = self.jpeg("angulo.jpg")
