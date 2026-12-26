@@ -1480,10 +1480,14 @@
   // e o CRDT junta sem conflito.
   //
   // A cópia no IndexedDB guarda o que foi escrito longe do portal para além de um recarregar da
-  // página. A chave leva a pessoa (`<usuario>|<sala>/<canal>`), e a cópia só é procurada depois
+  // página. A chave leva a pessoa (`<usuario>|<sala>/<canal>|<conexão>`), e a cópia só é procurada depois
   // que um bilhete diz quem está na página: na web todo app divide a origem do portal, e num
   // computador de laboratório a próxima pessoa na mesma sala abriria o rascunho da anterior. Com
   // a pessoa na chave, cada uma acha só a sua, e a da outra espera intacta a volta da dona.
+  //
+  // Cada conexão grava uma cópia só dela, porque a mesma pessoa pode ter a sala em duas janelas: com
+  // uma cópia para as duas, a última a gravar apagaria o que a outra escreveu longe do portal. Quem
+  // abre a sala junta as cópias que acha numa só, dentro de uma transação.
   const SALA_SYNC = 0;
   const SALA_PRESENCA = 1;
   const PASSO_1 = 0;
@@ -1549,15 +1553,15 @@
     }
     return _bancoDasSalas;
   }
-  async function naCopia(modo, operar) {
+  async function naCopia(operar) {
     const banco = await bancoDasSalas();
-    if (!banco) return null;
-    return new Promise((resolve) => {
+    if (!banco) return;
+    await new Promise((resolve) => {
       try {
-        const pedido = operar(banco.transaction('copias', modo).objectStore('copias'));
-        pedido.onsuccess = () => resolve(pedido.result ?? null);
-        pedido.onerror = () => resolve(null);
-      } catch { resolve(null); }
+        const transacao = banco.transaction('copias', 'readwrite');
+        transacao.oncomplete = transacao.onabort = resolve;
+        operar(transacao.objectStore('copias'));
+      } catch { resolve(); }
     });
   }
 
@@ -1594,7 +1598,11 @@
 
     let ws = null;
     let dono = null;
-    const chave = () => `${dono}|${id}/${canal}`;
+    const copias = () => `${dono}|${id}/${canal}`;
+    const minha = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const chave = () => `${copias()}|${minha}`;
+    // A cópia sem conexão no nome é a de uma página com um SDK de antes.
+    const todas = () => [copias(), IDBKeyRange.bound(`${copias()}|`, `${copias()}|\uffff`)];
     let timerVolta = null;
     let timerCopia = null;
     let tentativas = 0;
@@ -1634,7 +1642,33 @@
       timerCopia = null;
       if (semCopia()) return Promise.resolve();
       const copia = { estado: Y.encodeStateAsUpdate(doc) };
-      return naCopia('readwrite', (loja) => loja.put(copia, chave()));
+      return naCopia((loja) => loja.put(copia, chave()));
+    }
+
+    // Junta ao documento as cópias desta sala e deixa uma só, a desta conexão. A janela que ainda
+    // está aberta em outra parte grava a dela de novo na edição seguinte.
+    function juntarCopias() {
+      return naCopia((loja) => {
+        const [antiga, faixa] = todas();
+        const lidas = [];
+        const ler = (pedido) => {
+          pedido.onsuccess = () => {
+            const cursor = pedido.result;
+            if (cursor) { lidas.push([cursor.primaryKey, cursor.value]); cursor.continue(); return; }
+            if (pedido !== porUltimo) return;
+            const juntas = [];
+            for (const [k, copia] of lidas) {
+              try { Y.applyUpdate(doc, copia.estado, DA_SALA); juntas.push(k); } catch (err) { console.warn(`[vssh] cópia local da sala ${id}:`, err); }
+            }
+            if (!juntas.length) return;
+            loja.put({ estado: Y.encodeStateAsUpdate(doc) }, chave());
+            for (const k of juntas) loja.delete(k);
+          };
+        };
+        ler(loja.openCursor(antiga));
+        const porUltimo = loja.openCursor(faixa);
+        ler(porUltimo);
+      });
     }
 
     // A última edição antes de a página fechar ainda não foi gravada: o prazo de 400 ms é para
@@ -1698,7 +1732,7 @@
       esquecerOutros();
       if (estado !== 'saiu') escreve = [];
       mudar(estado, estado === 'saiu' ? conexao.papel : null);
-      if (estado !== 'saiu' && guardarLocal && dono) await naCopia('readwrite', (loja) => loja.delete(chave()));
+      if (estado !== 'saiu' && guardarLocal && dono) await naCopia((loja) => { for (const k of todas()) loja.delete(k); });
     }
 
     function agendarVolta() {
@@ -1730,8 +1764,7 @@
       if (!b || !b.bilhete) { await encerrar('sem-acesso'); return; }
       if (dono === null && b.usuario) {
         dono = String(b.usuario);
-        const copia = guardarLocal ? await naCopia('readonly', (loja) => loja.get(chave())) : null;
-        if (copia && copia.estado) Y.applyUpdate(doc, copia.estado, DA_SALA);
+        if (guardarLocal) await juntarCopias();
       }
       escreve = Array.isArray(b.escreve) ? b.escreve : [];
       conexao.canais = Array.isArray(b.canais) ? b.canais : [];

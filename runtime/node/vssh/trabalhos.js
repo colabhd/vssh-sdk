@@ -144,15 +144,16 @@ class Trabalho {
   }
 
   // Grava o fim, faz o que precisa estar feito antes de alguém saber dele (a notificação e a
-  // atividade), e só então avisa o app e solta quem espera. Na ordem inversa, um backend que
-  // encerra logo depois de `esperar()` perderia a notificação.
+  // atividade), e só então solta a chave, avisa o app e solta quem espera. Na ordem inversa, um
+  // backend que encerra logo depois de `esperar()` perderia a notificação, e um trabalho que a
+  // função da notificação subisse com a mesma chave perderia o registro e a atividade.
   _terminar(estadoFinal, motivo = null, codigo = null, antesDeAnunciar = null) {
-    if (emCurso.get(this.chave) === this) emCurso.delete(this.chave);
     this._terminado = true;
     const registro = this._mudar(null, { estado: estadoFinal, motivo, codigo, terminadoEm: Date.now() });
     if (antesDeAnunciar) {
       try { antesDeAnunciar(registro); } catch (e) { console.warn(`[vssh.trabalhos] o fim de ${this.chave} não foi registrado: ${e.message}`); }
     }
+    if (emCurso.get(this.chave) === this) emCurso.delete(this.chave);
     if (this._aoEvento) {
       try { this._aoEvento('fim', { ...registro }); } catch (e) { console.warn(`[vssh.trabalhos] aoEvento(fim) de ${this.chave} falhou: ${e.message}`); }
     }
@@ -165,8 +166,7 @@ function registrar(chave, onde, titulo, extra) {
   if (typeof chave !== 'string' || !CHAVE.test(chave)) {
     throw new Error(`chave de trabalho inválida (use letras, números, ":", "." e "-", até 64): ${chave}`);
   }
-  const vivo = emCurso.get(chave);
-  if (vivo && !vivo._terminado) throw new Error(`já há um trabalho em curso com a chave ${chave}`);
+  if (emCurso.has(chave)) throw new Error(`já há um trabalho em curso com a chave ${chave}`);
   const agora = Date.now();
   return {
     chave, titulo: titulo || chave, onde, estado: onde === 'fila' ? 'enviando' : 'rodando',
@@ -355,12 +355,19 @@ function disparar(comando, opcoes = {}) {
     // O executor roda com o ambiente de quem dispara (é dele a atividade na bandeja), e recebe o do
     // comando pelo stdin. Sessão própria: ele não morre com quem o disparou.
     processo = spawn(process.execPath, [EXECUTOR, d], { env, stdio: ['pipe', 'ignore', 'ignore'], detached: true });
+    const nasceu = processo.pid ? nascimento(processo.pid) : null;
+    fs.writeFileSync(path.join(d, 'pid'), nasceu ? `${processo.pid} ${nasceu}` : String(processo.pid ?? ''));
   } catch (e) {
+    // Sem o `pid`, ninguém acharia o trabalho para encerrá-lo. O comando ainda não subiu: o executor
+    // espera o ambiente, que não vai.
+    if (processo) {
+      processo.on('error', () => {});
+      processo.stdin?.on('error', () => {});
+      processo.kill('SIGKILL');
+    }
     fs.rmSync(d, { recursive: true, force: true });
     throw e;
   }
-  const nasceu = processo.pid ? nascimento(processo.pid) : null;
-  fs.writeFileSync(path.join(d, 'pid'), nasceu ? `${processo.pid} ${nasceu}` : String(processo.pid ?? ''));
   processo.stdin.on('error', () => { /* o executor morreu antes de ler: quem acompanha vê o trabalho parado, sem fim */ });
   processo.stdin.end(JSON.stringify({ ambiente: opcoes.ambiente ?? null }));
   processo.unref();

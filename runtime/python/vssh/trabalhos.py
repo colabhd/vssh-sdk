@@ -139,6 +139,9 @@ class Trabalho:
         self._env = env
         self._tranca = threading.Lock()
         self._fim = threading.Event()
+        # A chave voltou a ficar livre, e a thread que está escrevendo o fim enquanto isso.
+        self._solta = threading.Event()
+        self._encerrando = None
         self._cancelado = False
         if registro['estado'] in ESTADOS_FINAIS:
             self._fim.set()
@@ -202,17 +205,17 @@ class Trabalho:
 
     def _terminar(self, estado_final, motivo=None, codigo=None, antes_de_anunciar=None):
         """Grava o fim, faz o que precisa estar feito antes de alguém saber dele (a notificação e a
-        atividade), e só então avisa o app e solta quem espera. Na ordem inversa, um backend que
-        encerra logo depois de `esperar()` perderia a notificação."""
-        with _tranca:
-            if _em_curso.get(self.chave) is self:
-                del _em_curso[self.chave]
+        atividade), e só então solta a chave, avisa o app e solta quem espera. Na ordem inversa, um
+        backend que encerra logo depois de `esperar()` perderia a notificação, e o fim deste trabalho
+        cairia sobre o registro e a atividade do próximo com a mesma chave."""
+        self._encerrando = threading.get_ident()
         registro = self._mudar(None, estado=estado_final, motivo=motivo, codigo=codigo, terminadoEm=_agora_ms())
         if antes_de_anunciar:
             try:
                 antes_de_anunciar(registro)
             except Exception as e:
                 print('[vssh.trabalhos] o fim de %s não foi registrado: %s' % (self.chave, e))
+        self._soltar()
         if self._ao_evento:
             try:
                 self._ao_evento('fim', dict(registro))
@@ -220,6 +223,12 @@ class Trabalho:
                 print('[vssh.trabalhos] ao_evento(fim) de %s falhou: %s' % (self.chave, e))
         self._fim.set()
         return registro
+
+    def _soltar(self):
+        with _tranca:
+            if _em_curso.get(self.chave) is self:
+                del _em_curso[self.chave]
+        self._solta.set()
 
 
 def _gravar(registro, env):
@@ -241,17 +250,24 @@ def _sinalizar_grupo(pid, sinal):
         pass
 
 
-def _registrar(chave, onde, titulo, env, **extra):
+def _registrar(chave, onde, titulo, ao_evento, env, **extra):
+    """O `Trabalho` novo, já dono da chave: dois pedidos ao mesmo tempo com a mesma chave sobem um
+    comando só. Um trabalho que está escrevendo o fim solta a chave em seguida, e o pedido espera."""
     if not isinstance(chave, str) or not _CHAVE.match(chave):
         raise ValueError('chave de trabalho inválida (use letras, números, ":", "." e "-", até 64): %r' % (chave,))
     with _tranca:
         vivo = _em_curso.get(chave)
-        if vivo is not None and not vivo._fim.is_set():
-            raise ValueError('já há um trabalho em curso com a chave %s' % chave)
+    if vivo is not None and vivo._encerrando not in (None, threading.get_ident()):
+        vivo._solta.wait(10)
     agora = _agora_ms()
-    return dict({'chave': chave, 'titulo': titulo or chave, 'onde': onde, 'estado': 'enviando' if onde == 'fila' else 'rodando',
+    t = Trabalho(dict({'chave': chave, 'titulo': titulo or chave, 'onde': onde, 'estado': 'enviando' if onde == 'fila' else 'rodando',
                  'progresso': None, 'motivo': None, 'codigo': None, 'criadoEm': agora, 'estadoDesde': agora,
-                 'terminadoEm': None}, **extra)
+                 'terminadoEm': None}, **extra), ao_evento, env)
+    with _tranca:
+        if chave in _em_curso:
+            raise ValueError('já há um trabalho em curso com a chave %s' % chave)
+        _em_curso[chave] = t
+    return t
 
 
 # ── Na estação ────────────────────────────────────────────────────────────────
@@ -464,12 +480,20 @@ def disparar(comando, base=None, cwd=None, ambiente=None, pedido=None, arquivos=
         # do comando pelo stdin. Sessão própria: ele não morre com quem o disparou.
         processo = subprocess.Popen([sys.executable or 'python3', _EXECUTOR, d], env=dict(env), stdin=subprocess.PIPE,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            nasceu = _nascimento(processo.pid)
+            with open(os.path.join(d, 'pid'), 'w') as f:
+                f.write('%d %s' % (processo.pid, nasceu) if nasceu else str(processo.pid))
+        except OSError:
+            # Sem o `pid`, ninguém acharia o trabalho para encerrá-lo. O comando ainda não subiu: o
+            # executor espera o ambiente, que não vai.
+            processo.kill()
+            processo.stdin.close()
+            processo.wait()
+            raise
     except OSError:
         shutil.rmtree(d, ignore_errors=True)
         raise
-    nasceu = _nascimento(processo.pid)
-    with open(os.path.join(d, 'pid'), 'w') as f:
-        f.write('%d %s' % (processo.pid, nasceu) if nasceu else str(processo.pid))
     try:
         processo.stdin.write(json.dumps({'ambiente': dict(ambiente) if ambiente is not None else None}).encode('utf-8'))
         processo.stdin.close()
@@ -520,15 +544,16 @@ def rodar(chave, comando, titulo=None, ao_evento=None, cwd=None, ambiente=None, 
     trabalhos numa atividade dele, como uma playlist que conta os vídeos.
     """
     env = os.environ if env is None else env
-    reg = _registrar(chave, 'estacao', titulo, env, pid=None, executor=None, dir=None, retomavel=bool(retomavel))
+    t = _registrar(chave, 'estacao', titulo, ao_evento, env, pid=None, executor=None, dir=None, retomavel=bool(retomavel))
     notificacao = {'registrar': 'funcao' if callable(registrar) else bool(registrar), 'acoes': acoes, 'rota': rota, 'abrir': abrir}
-    d, processo = disparar(comando, cwd=cwd, ambiente=ambiente, env=env, pedido={
-        'chave': chave, 'titulo': reg['titulo'], 'notificacao': notificacao, 'criadoEm': reg['criadoEm'],
-        'atividade': bool(atividade)})
-    t = Trabalho(dict(reg, dir=d), ao_evento, env)
-    with _tranca:
-        _em_curso[chave] = t
-    t._mudar(None, executor=processo.pid)
+    try:
+        d, processo = disparar(comando, cwd=cwd, ambiente=ambiente, env=env, pedido={
+            'chave': chave, 'titulo': t._reg['titulo'], 'notificacao': notificacao, 'criadoEm': t._reg['criadoEm'],
+            'atividade': bool(atividade)})
+    except BaseException:
+        t._soltar()
+        raise
+    t._mudar(None, dir=d, executor=processo.pid)
     seguir = {'registrar': registrar, 'acoes': acoes, 'rota': rota, 'abrir': abrir}
     threading.Thread(target=_seguir_na_estacao, args=(t, processo, seguir, env), name='vssh-trabalho-%s' % chave,
                      daemon=True).start()
@@ -555,10 +580,7 @@ def _notificar_fim(reg, registrar, acoes, rota, abrir, env):
 def na_fila(chave, pedido, titulo=None, ao_evento=None, linhas=False, env=None):
     """Submete `pedido` à fila (o formato de `fila.submeter`) e o acompanha. Devolve o `Trabalho`."""
     env = os.environ if env is None else env
-    reg = _registrar(chave, 'fila', titulo, env, job=None)
-    t = Trabalho(reg, ao_evento, env)
-    with _tranca:
-        _em_curso[chave] = t
+    t = _registrar(chave, 'fila', titulo, ao_evento, env, job=None)
     t._mudar('estado')
 
     # As duas threads terminam o trabalho em qualquer erro. Uma exceção que escapasse mataria a

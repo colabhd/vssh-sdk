@@ -94,10 +94,9 @@ def _como_saiu(codigo):
 def executar(d):
     with open(os.path.join(d, 'pedido.json'), encoding='utf-8') as f:
         pedido = json.load(f)
-    try:
-        ambiente = (json.load(sys.stdin) or {}).get('ambiente')
-    except ValueError:
-        ambiente = None
+    # Quem dispara manda o ambiente depois de gravar o `pid`. O pipe que fecha sem ele é o de quem
+    # caiu ou desistiu antes disso, e o comando não sobe.
+    ambiente = json.load(sys.stdin).get('ambiente')
     chave = pedido.get('chave') if pedido.get('atividade') is not False else None
     titulo = pedido.get('titulo') or chave
     ambiente = dict(os.environ if ambiente is None else ambiente, VSSH_TRABALHO_DIR=d)
@@ -109,6 +108,9 @@ def executar(d):
         _escrever(os.path.join(d, 'exit'), str(codigo if isinstance(codigo, int) else 1))
 
     comando = [str(x) for x in pedido['comando']]
+    # Abertos antes de o comando subir: sem espaço para criá-los, ninguém leria os pipes dele.
+    arquivo_da_saida = open(os.path.join(d, 'saida'), 'ab', buffering=0)
+    arquivo_dos_erros = open(os.path.join(d, 'erros'), 'ab', buffering=0)
     try:
         filho = subprocess.Popen(comando, cwd=pedido.get('cwd') or None, env=ambiente, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -116,7 +118,10 @@ def executar(d):
         terminar('falhou', None, 'não consegui rodar %s: %s' % (comando[0] if comando else '', e.strerror or e))
         return
     nasceu = _nascimento(filho.pid)
-    _escrever(os.path.join(d, 'grupo'), '%d %s' % (filho.pid, nasceu) if nasceu else str(filho.pid))
+    try:
+        _escrever(os.path.join(d, 'grupo'), '%d %s' % (filho.pid, nasceu) if nasceu else str(filho.pid))
+    except OSError:
+        pass   # disco cheio: o comando segue com este executor, que é quem o cancela
 
     parar_renovacao = avisos.manter_atividades_vivas() if chave else (lambda: None)
     if chave:
@@ -133,7 +138,7 @@ def executar(d):
 
     def copiar_saida():
         ultima = 0.0
-        with open(os.path.join(d, 'saida'), 'ab', buffering=0) as arquivo:
+        with arquivo_da_saida as arquivo:
             for linha in filho.stdout:
                 copiar(arquivo, linha)
                 p = progresso.ler(linha) if chave else None
@@ -145,7 +150,7 @@ def executar(d):
                     avisos.atividade(chave, item_da_atividade(titulo, p))
 
     def copiar_erros():
-        with open(os.path.join(d, 'erros'), 'ab', buffering=0) as arquivo:
+        with arquivo_dos_erros as arquivo:
             for linha in filho.stderr:
                 copiar(arquivo, linha)
                 texto = linha.decode('utf-8', 'replace').rstrip('\r\n')

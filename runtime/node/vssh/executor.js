@@ -96,12 +96,11 @@ function copiar(fd, pedaco) {
 
 async function executar(d) {
   const pedido = JSON.parse(fs.readFileSync(path.join(d, 'pedido.json'), 'utf8'));
-  let ambiente;
-  try {
-    const pedacos = [];
-    for await (const pedaco of process.stdin) pedacos.push(pedaco);
-    ambiente = (JSON.parse(Buffer.concat(pedacos).toString('utf8') || '{}') || {}).ambiente || undefined;
-  } catch { ambiente = undefined; }
+  // Quem dispara manda o ambiente depois de gravar o `pid`. O pipe que fecha sem ele é o de quem caiu
+  // ou desistiu antes disso, e o comando não sobe.
+  const pedacos = [];
+  for await (const pedaco of process.stdin) pedacos.push(pedaco);
+  let ambiente = JSON.parse(Buffer.concat(pedacos).toString('utf8')).ambiente;
   const chave = pedido.atividade === false ? null : (pedido.chave || null);
   const titulo = pedido.titulo || chave;
   ambiente = { ...(ambiente || process.env), VSSH_TRABALHO_DIR: d };
@@ -124,7 +123,9 @@ async function executar(d) {
   });
   if (filho.pid) {
     const nasceu = nascimento(filho.pid);
-    escrever(path.join(d, 'grupo'), nasceu ? `${filho.pid} ${nasceu}` : String(filho.pid));
+    try {
+      escrever(path.join(d, 'grupo'), nasceu ? `${filho.pid} ${nasceu}` : String(filho.pid));
+    } catch { /* disco cheio: o comando segue com este executor, que é quem o cancela */ }
   }
 
   const pararRenovacao = chave ? avisos.manterAtividadesVivas() : () => {};
