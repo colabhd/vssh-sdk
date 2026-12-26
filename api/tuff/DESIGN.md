@@ -121,6 +121,10 @@ fazer, e mais nada:
 - o indicador do lugar onde a pessoa está: a aba ativa, o item ativo da lateral;
 - a posição que anda: o playhead e a trilha tocada da mídia, a barra de progresso.
 
+O destaque da seleção é da janela em foco. Numa janela sem foco a seleção fica cinza (branco a 9%), o
+texto do cabeçalho desce ao apagado, os botões da janela ao tom do contorno de campo, e a sombra
+encurta. A pessoa vê onde vai cair o que ela digitar antes de digitar.
+
 Ele não aparece na barra de status, nos títulos, nos fios, nos ícones da interface em repouso, no
 fundo de seção nem num fio colorido à esquerda. Um botão de barra ligado se marca pelo fundo
 `--ds-bg3` e pelo texto forte, e não pela cor de destaque; sob o ponteiro, um botão se marca pelo
