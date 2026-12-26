@@ -273,6 +273,24 @@ function lugarNaLixeira(dir, rel) {
 }
 
 /**
+ * Grava o conteúdo novo ao lado e troca de nome no fim: com o disco cheio ou o processo morto no
+ * meio, `destino` continua com o que tinha, e quem lê nunca o vê pela metade. `gravar` recebe o
+ * caminho provisório. As permissões do arquivo que já existe ficam.
+ */
+async function trocar(destino, gravar) {
+  const provisorio = path.join(path.dirname(destino), `.${crypto.randomUUID()}.gravando`);
+  try {
+    await gravar(provisorio);
+    const antes = await fsp.stat(destino).catch(() => null);
+    if (antes) await fsp.chmod(provisorio, antes.mode & 0o7777);
+    await fsp.rename(provisorio, destino);
+  } catch (err) {
+    await fsp.unlink(provisorio).catch(() => {});
+    throw err;
+  }
+}
+
+/**
  * As operações sobre `raiz`: o diretório de dados do app por padrão, ou um caminho relativo a
  * ele (`abrir('privado')`), ou um absoluto. O diretório é criado se faltar, e resolvido uma vez,
  * no setup: toda comparação depois é contra o caminho real, senão um symlink no meio da raiz
@@ -401,7 +419,8 @@ function abrir(raiz, opcoes = {}) {
         throw new ErroDeDados(EINVAL, `conteúdo deve ser texto ou bytes, veio ${typeof conteudo}`);
       }
       await fsp.mkdir(path.dirname(abs), { recursive: true });
-      await fsp.writeFile(abs, typeof conteudo === 'string' ? conteudo : Buffer.from(conteudo));
+      const bytes = typeof conteudo === 'string' ? conteudo : Buffer.from(conteudo.buffer, conteudo.byteOffset, conteudo.byteLength);
+      await trocar(abs, (provisorio) => fsp.writeFile(provisorio, bytes));
       const info = infoDe(await fsp.stat(abs));
       return { path: abs, size: info.size, mtime: info.mtime };
     },
@@ -477,8 +496,10 @@ function abrir(raiz, opcoes = {}) {
       const { abs: deAbs } = resolver(de);
       const { abs: paraAbs } = resolver(para);
       await fsp.mkdir(path.dirname(paraAbs), { recursive: true });
+      const existente = await fsp.stat(paraAbs).catch(() => null);
+      if (existente?.isDirectory()) throw new ErroDeDados(EINVAL, `destino da cópia é um diretório: ${paraAbs}`);
       try {
-        await fsp.copyFile(deAbs, paraAbs);
+        await trocar(paraAbs, (provisorio) => fsp.copyFile(deAbs, provisorio));
       } catch (err) {
         if (err.code === 'ENOENT') throw naoEncontrado(de);
         throw err;

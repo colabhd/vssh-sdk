@@ -2082,6 +2082,15 @@
   const arquivos = window.vssh.arquivos;
   const basename = (p) => p.replace(/\/+$/, '').split('/').pop() || p;
   const join = (dir, name) => `${dir.replace(/\/+$/, '')}/${name}`;
+  // O caminho de um item da pasta. Como no navegador, um nome vazio, `.`, `..` ou com barra é um
+  // `TypeError`: `removeEntry('', { recursive: true })` apagaria a própria pasta.
+  function filho(dir, name) {
+    const nome = String(name);
+    if (!nome || nome === '.' || nome === '..' || nome.includes('/')) {
+      throw new TypeError(`'${nome}' não é um nome de arquivo ou de pasta`);
+    }
+    return join(dir, nome);
+  }
 
   // As classes nativas, guardadas antes da troca dos globais. O OPFS continua nativo (ver o fim
   // do arquivo), então `navigator.storage.getDirectory()` devolve handles nativos, e o
@@ -2233,7 +2242,7 @@
       const pasta = destino && destino.__vsshHandle && destino.__vsshHandle.kind === 'directory' ? destino : null;
       const nome = pasta ? String(novoNome ?? this.name) : String(destino ?? this.name);
       const paiAtual = this._path.slice(0, this._path.lastIndexOf('/')) || '';
-      const novo = join(pasta ? pasta._path : paiAtual, nome);
+      const novo = filho(pasta ? pasta._path : paiAtual, nome);
       await arquivos.renomear(this._path, novo);
       this.__vsshHandle.path = novo;
       this.name = nome;
@@ -2248,13 +2257,16 @@
   /**
    * O `apagar` do shell é incondicional, e a especificação da FSA não é: apagar um diretório com
    * conteúdo sem `{ recursive: true }` lança `InvalidModificationError`. A conferência é um
-   * `listar`, e não um `consultar` seguido de `listar`: uma guarda que dependesse do formato da
-   * resposta do stat falharia aberta se o campo faltasse. Arquivo não lista, e diretório vazio
-   * lista vazio.
+   * `listar`: arquivo não lista, e diretório vazio lista vazio. Uma listagem que falhou só deixa
+   * apagar quando o stat diz, com todas as letras, que ali não há um diretório.
    */
   async function apagar(caminho, recursive) {
     if (!recursive) {
-      const { items = [] } = await arquivos.listar(caminho).catch(() => ({ items: [] }));
+      const { items = [] } = await arquivos.listar(caminho).catch(async (err) => {
+        const meta = await consultarOuFalhar(caminho);
+        if (meta.isDirectory !== false) throw err;
+        return { items: [] };
+      });
       if (items.length) {
         const err = new Error(`'${basename(caminho)}' não está vazio: passe { recursive: true } para apagar o conteúdo.`);
         err.name = 'InvalidModificationError';
@@ -2276,52 +2288,151 @@
       this.__vsshHandle = { v: 1, kind: 'file', path };
     }
 
+    // A listagem que criou o handle já trouxe tamanho e data, e a primeira leitura os usa. Da
+    // segunda em diante o arquivo pode ter mudado, e o tamanho antigo cortaria a leitura no meio.
     async getFile() {
-      const meta = this._meta || await arquivos.consultar(this._path).catch(() => ({}));
+      const meta = this._meta || await consultarOuFalhar(this._path);
+      this._meta = null;
       return new LazyFile(this._path, this.name, meta);
     }
 
     // Um `WritableStream` de verdade, porque apps fazem `contents.pipeTo(writable)`, e isso exige
     // a classe real. `write`, `seek` e `truncate` entram como propriedades próprias, que é o que
-    // a especificação de `FileSystemWritableFileStream` faz por cima de `WritableStream`.
+    // a especificação de `FileSystemWritableFileStream` faz por cima de `WritableStream`. O
+    // conteúdo se junta na página, e o arquivo só muda no `close()`.
     async createWritable(opts = {}) {
       const path = this._path;
-      const chunks = [];
-      const keep = opts.keepExistingData ? await arquivos.ler(path).catch(() => '') : null;
-      if (keep) chunks.push(keep);
-
-      // Texto puro segue pela rota de texto; qualquer byte real vai pela rota binária, porque
-      // texto-codificar um PNG o corrompe sem aviso.
-      const commit = async () => {
-        if (chunks.every((c) => typeof c === 'string')) return arquivos.escrever(path, chunks.join(''));
-        const buf = await new Blob(chunks).arrayBuffer();
-        return arquivos.escreverBytes(path, new Uint8Array(buf));
-      };
-
-      let writer = null;
+      const handle = this;
+      const escrita = new EscritaEmMemoria(opts.keepExistingData ? await conteudoOuNada(path) : null);
       const stream = new WritableStream({
-        write(chunk) { chunks.push(chunk); },
-        close: commit,
+        write: (pedaco) => escrita.receber(pedaco),
+        async close() {
+          handle._meta = null;
+          // Texto puro segue pela rota de texto; qualquer byte real vai pela rota binária, porque
+          // texto-codificar um PNG o corrompe sem aviso.
+          const texto = escrita.texto();
+          if (texto !== null) return arquivos.escrever(path, texto);
+          return arquivos.escreverBytes(path, await escrita.bytes());
+        },
       });
-
-      stream.write = async (data) => {
-        // A especificação aceita o dado cru ou `{ type: 'write', data }`.
-        if (data && typeof data === 'object' && !ArrayBuffer.isView(data)
-            && !(data instanceof Blob) && !(data instanceof ArrayBuffer) && 'data' in data) {
-          data = data.data;
-        }
-        writer = writer || stream.getWriter();
-        return writer.write(data);
+      // O writer é solto na hora: com ele preso, o `abort()` e o `close()` do app lançariam.
+      const mandar = (pedaco) => {
+        const writer = stream.getWriter();
+        try { return writer.write(pedaco); } finally { writer.releaseLock(); }
       };
-      stream.truncate = async () => { chunks.length = 0; };
-      stream.seek = async () => { throw new Error('[vssh] seek() não é suportado: a escrita é sequencial.'); };
-      const origClose = stream.close ? stream.close.bind(stream) : null;
-      stream.close = async () => {
-        if (writer) return writer.close();
-        if (origClose) return origClose();
-        return commit();
-      };
+      stream.write = async (dado) => mandar(dado);
+      stream.seek = async (position) => mandar({ type: 'seek', position });
+      stream.truncate = async (size) => mandar({ type: 'truncate', size });
       return stream;
+    }
+  }
+
+  /**
+   * O que um `createWritable()` recebeu até o `close()`, com o cursor da especificação: `write` na
+   * posição, `seek` e `truncate`. A escrita em sequência, que é quase toda, guarda os pedaços como
+   * vieram; a primeira que sai da sequência os junta num buffer só.
+   */
+  class EscritaEmMemoria {
+    /** `inicial` são os bytes de `keepExistingData`, com o cursor no começo deles. */
+    constructor(inicial) {
+      this._pedacos = [];
+      this._buf = inicial;
+      this._tamanho = inicial ? inicial.length : 0;
+      this._cursor = 0;
+    }
+
+    async receber(dado) {
+      if (ehComando(dado)) {
+        const { type, position, size, data } = dado;
+        if (type === 'seek') { await this._irPara(position); return; }
+        if (type === 'truncate') { await this._cortar(size); return; }
+        if (position !== undefined && position !== null) await this._irPara(position);
+        dado = data;
+      }
+      // Um `File` nosso tem os bytes no servidor, e é aqui, onde cabe um `await`, que eles vêm.
+      if (dado instanceof Blob) dado = new Uint8Array(await dado.arrayBuffer());
+      else if (dado instanceof ArrayBuffer) dado = new Uint8Array(dado.slice(0));
+      else if (ArrayBuffer.isView(dado)) dado = new Uint8Array(dado.buffer, dado.byteOffset, dado.byteLength).slice();
+      else dado = String(dado);
+      if (!this._buf) { this._pedacos.push(dado); return; }
+      const bytes = typeof dado === 'string' ? new TextEncoder().encode(dado) : dado;
+      this._caber(this._cursor + bytes.length);
+      this._buf.set(bytes, this._cursor);
+      this._cursor += bytes.length;
+      this._tamanho = Math.max(this._tamanho, this._cursor);
+    }
+
+    /** O texto inteiro, quando só chegou texto e em sequência; senão, `null`. */
+    texto() {
+      return !this._buf && this._pedacos.every((p) => typeof p === 'string') ? this._pedacos.join('') : null;
+    }
+
+    async bytes() {
+      if (!this._buf) await this._juntar();
+      return this._buf.subarray(0, this._tamanho);
+    }
+
+    async _juntar() {
+      if (this._buf) return;
+      this._buf = new Uint8Array(await new Blob(this._pedacos).arrayBuffer());
+      this._pedacos = [];
+      this._tamanho = this._cursor = this._buf.length;
+    }
+
+    async _irPara(posicao) {
+      await this._juntar();
+      this._cursor = inteiro(posicao);
+    }
+
+    async _cortar(tamanho) {
+      await this._juntar();
+      tamanho = inteiro(tamanho);
+      this._caber(tamanho);
+      this._buf.fill(0, Math.min(tamanho, this._tamanho));
+      this._tamanho = tamanho;
+      this._cursor = Math.min(this._cursor, tamanho);
+    }
+
+    // Dobra em vez de crescer no tamanho exato: um app que grava em blocos pequenos copiaria tudo a cada um.
+    _caber(tamanho) {
+      if (tamanho <= this._buf.length) return;
+      const maior = new Uint8Array(Math.max(tamanho, this._buf.length * 2));
+      maior.set(this._buf.subarray(0, this._tamanho));
+      this._buf = maior;
+    }
+  }
+
+  /** Um `{ type: 'write' | 'seek' | 'truncate', … }`, ou o `{ data }` que alguns apps mandam sem o tipo. */
+  function ehComando(x) {
+    return !!x && typeof x === 'object' && !ArrayBuffer.isView(x) && !(x instanceof Blob)
+      && !(x instanceof ArrayBuffer) && ('type' in x || 'data' in x);
+  }
+
+  function inteiro(v) {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0) throw new TypeError(`[vssh] posição ou tamanho inválido: ${v}`);
+    return n;
+  }
+
+  // "Não consegui perguntar" e "não existe" pedem ações opostas. Só o 404 do servidor vira
+  // `NotFoundError` ou autoriza criar; uma queda da rede sobe como erro. Trocadas, um
+  // `getFileHandle(nome, { create: true })` no meio de uma piscada zeraria o arquivo da pessoa.
+
+  async function existe(caminho) { return (await arquivos.existe(caminho)).exists; }
+
+  /** O stat de um caminho: `NotFoundError` quando ele não existe, e o erro original no resto. */
+  async function consultarOuFalhar(caminho) {
+    try { return await arquivos.consultar(caminho); } catch (err) {
+      if (await existe(caminho)) throw err;
+      throw notFound(basename(caminho));
+    }
+  }
+
+  /** Os bytes do arquivo, ou `null` quando ele não existe. */
+  async function conteudoOuNada(caminho) {
+    try { return await arquivos.lerBytes(caminho); } catch (err) {
+      if (await existe(caminho)) throw err;
+      return null;
     }
   }
 
@@ -2351,9 +2462,8 @@
     [Symbol.asyncIterator]() { return this.entries(); }
 
     async getFileHandle(name, opts = {}) {
-      const p = join(this._path, name);
-      const meta = await arquivos.consultar(p).catch(() => null);
-      if (!meta) {
+      const p = filho(this._path, name);
+      if (!await existe(p)) {
         if (!opts.create) throw notFound(name);
         await arquivos.escrever(p, '');
       }
@@ -2361,9 +2471,8 @@
     }
 
     async getDirectoryHandle(name, opts = {}) {
-      const p = join(this._path, name);
-      const meta = await arquivos.consultar(p).catch(() => null);
-      if (!meta) {
+      const p = filho(this._path, name);
+      if (!await existe(p)) {
         if (!opts.create) throw notFound(name);
         await arquivos.criarPasta(p);
       }
@@ -2371,7 +2480,7 @@
     }
 
     async removeEntry(name, opts = {}) {
-      await apagar(join(this._path, name), !!opts.recursive);
+      await apagar(filho(this._path, name), !!opts.recursive);
     }
 
     async resolve(possible) {

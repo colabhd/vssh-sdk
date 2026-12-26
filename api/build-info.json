@@ -95,7 +95,7 @@
       "sha256": "18fc47e0ee77590e6be5c841e58a32a347aa94052ed23c0c3b37f3db320932d4"
     },
     "api/vssh.js": {
-      "sha256": "619862172188ad3fe447e47701e4daebbdc177d06f6f03978462885330fd1378"
+      "sha256": "8e22dca433a1514d6144fa5c3eeb63ee6a17c1c09c7397544e6152c530ec5f36"
     },
     "docs/referencia/README.md": {
       "sha256": "cd3e99b553e8a005f7246624b4bd5c5bc9ddb47f83a4fee96618b386fef54c7a"
@@ -176,7 +176,7 @@
       "sha256": "0fff7ecd92d16d9fb915b448ba83ef96b6c46e3455edfdabfa95aba707f04972"
     },
     "runtime/node/vssh/dados.js": {
-      "sha256": "44864afec32a947417870ab5b9a696c723db7d9a8dce344fa4eadb9a2c6bdb41"
+      "sha256": "aede1ce882d1f3dfa0a87b4dcda05b6e783108004e3e983427b7442021c073cd"
     },
     "runtime/node/vssh/eventos.js": {
       "sha256": "b43e8365cf74855746b39004b85ab90632905fa372d4f880f27613f4d57f1d2e"
@@ -209,7 +209,7 @@
       "sha256": "cd094f48e6f3f01bb926fe69082ec6693a30a289a3cd17296cdf1644424dcccd"
     },
     "runtime/node/vssh/trabalhos.js": {
-      "sha256": "414df9bdebe790313bcbaa0f83908be58b5cc8aab0234abc493143c6417641aa"
+      "sha256": "e94d8af415efc897f7bba78cfb45962f08d25477f3db48f6ee33cff61789a780"
     },
     "runtime/node/vssh/web.js": {
       "sha256": "31a010596e5779b99c116a564636751bd8cb84ad6818be29b96cde756d311427"
@@ -230,7 +230,7 @@
       "sha256": "6ecececd182a3495c466a31005e254c3f7b055f965f75835a33cf6ad883914b3"
     },
     "runtime/python/vssh/dados.py": {
-      "sha256": "ba7c4e9b3bd138375da411a76556fa555e11f659a578b20e2b8fcbcf095f0e86"
+      "sha256": "20c9089532be37e6c1b912a9d343c98d670ca37e369ea7ccb786890484da0160"
     },
     "runtime/python/vssh/eventos.py": {
       "sha256": "fad9e0ad8d20a0624926cb738f89b2cd86892f429c96b8ad70232682bec48e53"
@@ -251,13 +251,13 @@
       "sha256": "1b1f264b42321f1b0c1755033e1aecd62ca37f6e2e6a9c546e6ddffec09a000b"
     },
     "runtime/python/vssh/progresso.py": {
-      "sha256": "cbcceab47a69695b8228372e0f069ad1481ada6c004a2404056bdab432d4d959"
+      "sha256": "53795b6b31832444c54eca44d7c859827b3ee062e5e4b1cf8c0edb91a5cf7d20"
     },
     "runtime/python/vssh/servidor.py": {
       "sha256": "3b2556b86dd17e0d784d996d16bc65ba98f94a20dd8fa0519f16e541e6429e63"
     },
     "runtime/python/vssh/trabalhos.py": {
-      "sha256": "e7916e51bea2af040164ad70331fdcb2c824c2f8ccbf9d697599dbe72c027fc0"
+      "sha256": "beb6dfefc3ef3fb36723cc5555bf585e7e9ca270b053a5e442a4b7399df8efd2"
     },
     "runtime/python/vssh/web.py": {
       "sha256": "718906508efb407e83cf703d457c29c6086b5ee780feedb6d68131b3b31a6c75"

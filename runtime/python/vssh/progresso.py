@@ -32,7 +32,8 @@ def informar(feito, total=None, etapa=None, saida=None):
     if total is not None:
         obj['total'] = total
     if etapa:
-        obj['etapa'] = str(etapa)[:_TETO_DA_ETAPA]
+        # O nome de um arquivo pode não ser UTF-8, e a linha que o cita não derruba o trabalho.
+        obj['etapa'] = str(etapa).encode('utf-8', 'replace').decode('utf-8')[:_TETO_DA_ETAPA]
     f = saida or sys.stdout
     f.write(PREFIXO + json.dumps(obj, separators=(',', ':'), ensure_ascii=False) + '\n')
     f.flush()

@@ -76,6 +76,7 @@ import json
 import os
 import re
 import shutil
+import uuid
 from email.utils import formatdate
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -271,6 +272,26 @@ def _lugar_na_lixeira(diretorio, rel):
         n += 1
 
 
+def _trocar(destino, gravar):
+    """Grava o conteúdo novo ao lado e troca de nome no fim: com o disco cheio ou o processo morto
+    no meio, `destino` continua com o que tinha, e quem lê nunca o vê pela metade. `gravar` recebe o
+    caminho provisório. As permissões do arquivo que já existe ficam."""
+    provisorio = os.path.join(os.path.dirname(destino), '.%s.gravando' % uuid.uuid4().hex)
+    try:
+        gravar(provisorio)
+        try:
+            shutil.copymode(destino, provisorio)
+        except FileNotFoundError:
+            pass
+        os.replace(provisorio, destino)
+    except BaseException:
+        try:
+            os.unlink(provisorio)
+        except OSError:
+            pass
+        raise
+
+
 # ── As operações ──────────────────────────────────────────────────────────────────────────────
 
 class Dados:
@@ -374,12 +395,14 @@ class Dados:
             raise ErroDeDados(EINVAL, 'destino de escrita é um diretório: %s' % absoluto)
         if not isinstance(conteudo, (str, bytes, bytearray, memoryview)):
             raise ErroDeDados(EINVAL, 'conteúdo deve ser texto ou bytes, veio %s' % type(conteudo).__name__)
-        # Os bytes ficam prontos antes de o arquivo abrir: abrir para escrita já o esvazia, e um erro
-        # na conversão deixaria a pessoa sem o que estava lá.
         crus = _app._utf8(conteudo) if isinstance(conteudo, str) else bytes(conteudo)
         os.makedirs(os.path.dirname(absoluto), exist_ok=True)
-        with open(absoluto, 'wb') as fh:
-            fh.write(crus)
+
+        def gravar(provisorio):
+            with open(provisorio, 'wb') as fh:
+                fh.write(crus)
+
+        _trocar(absoluto, gravar)
         info = _info(os.stat(absoluto), absoluto)
         return {'path': absoluto, 'size': info['size'], 'mtime': info['mtime']}
 
@@ -446,8 +469,10 @@ class Dados:
         de_abs, _ = self._resolver(de)
         para_abs, _ = self._resolver(para)
         os.makedirs(os.path.dirname(para_abs), exist_ok=True)
+        if os.path.isdir(para_abs):
+            raise ErroDeDados(EINVAL, 'destino da cópia é um diretório: %s' % para_abs)
         try:
-            shutil.copyfile(de_abs, para_abs)
+            _trocar(para_abs, lambda provisorio: shutil.copyfile(de_abs, provisorio))
         except FileNotFoundError:
             raise _nao_encontrado(de) from None
         return {}

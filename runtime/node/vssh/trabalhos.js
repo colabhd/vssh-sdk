@@ -214,7 +214,10 @@ function executorVivo(d) {
     const [pid, nasceu] = fs.readFileSync(path.join(d, 'pid'), 'utf8').trim().split(/\s+/);
     process.kill(Number(pid), 0);
     return !nasceu || nascimento(Number(pid)) === nasceu;
-  } catch { return false; }
+  } catch (err) {
+    // Faltou descritor ou memória para perguntar: um trabalho de pé não se encerra por isso.
+    return ['EMFILE', 'ENFILE', 'ENOMEM', 'EIO'].includes(err.code);
+  }
 }
 
 // O grupo de processos do comando do trabalho em `d`, se ele ainda é o que nasceu ali: o

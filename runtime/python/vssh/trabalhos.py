@@ -237,7 +237,7 @@ def _gravar(registro, env):
         os.makedirs(os.path.dirname(arquivo), exist_ok=True)
         tmp = arquivo + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(registro, f, ensure_ascii=False, separators=(',', ':'))
+            json.dump(registro, f, separators=(',', ':'))   # em ASCII, como o `pedido.json`
         os.replace(tmp, arquivo)
     except OSError as e:
         print('[vssh.trabalhos] não foi possível gravar %s: %s' % (arquivo, e))
@@ -310,8 +310,10 @@ def _executor_vivo(d):
             return False   # no Windows, `os.kill(pid, 0)` mata o processo
         os.kill(pid, 0)
         return len(partes) < 2 or _nascimento(pid) == partes[1]
-    except (OSError, ValueError, IndexError):
+    except (FileNotFoundError, ProcessLookupError, PermissionError, ValueError, IndexError):
         return False
+    except OSError:
+        return True   # faltou descritor ou memória para perguntar: um trabalho de pé não se encerra por isso
 
 
 def _grupo_do_comando(d):
@@ -474,8 +476,10 @@ def disparar(comando, base=None, cwd=None, ambiente=None, pedido=None, arquivos=
         for nome, texto in (arquivos or {}).items():
             with open(os.path.join(d, os.path.basename(nome)), 'w', encoding='utf-8') as f:
                 f.write(texto)
+        # Em ASCII: um nome de arquivo que não é UTF-8 chega com substitutos soltos, que o arquivo
+        # recusaria, e o escape os devolve inteiros a quem abre o arquivo pelo nome.
         with open(os.path.join(d, 'pedido.json'), 'w', encoding='utf-8') as f:
-            json.dump(dict(pedido or {}, app=env.get('VSSH_APP_ID'), comando=list(comando), cwd=cwd), f, ensure_ascii=False)
+            json.dump(dict(pedido or {}, app=env.get('VSSH_APP_ID'), comando=list(comando), cwd=cwd), f)
         # O executor roda com o ambiente de quem dispara (é dele a atividade na bandeja), e recebe o
         # do comando pelo stdin. Sessão própria: ele não morre com quem o disparou.
         processo = subprocess.Popen([sys.executable or 'python3', _EXECUTOR, d], env=dict(env), stdin=subprocess.PIPE,
