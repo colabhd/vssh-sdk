@@ -690,6 +690,7 @@ function montarPalco() {
 
   function desenharFila() {
     const lista = $('fila-lista');
+    const comTeclado = lista.contains(document.activeElement);
     lista.textContent = '';
     const busca = semAcento(filtro.trim());
     fila.forEach((it, i) => {
@@ -716,6 +717,11 @@ function montarPalco() {
     });
     const tocando = lista.querySelector('.fila-item--tocando');
     if (tocando && filaVisivel()) tocando.scrollIntoView({ block: 'nearest' });
+    // O Tab sempre acha a lista, mesmo com o filtro escondendo a selecionada, e quem andava por ela
+    // segue nela quando a faixa muda sozinha.
+    const parada = lista.querySelector('[tabindex="0"]') || lista.firstElementChild;
+    if (parada) parada.tabIndex = 0;
+    if (comTeclado) parada?.focus({ preventScroll: true });
   }
 
   function selecionar(i, focar) {
