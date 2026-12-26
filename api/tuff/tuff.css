@@ -1787,6 +1787,7 @@
     min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
+    scroll-padding-inline-end: calc(max(28px, var(--ds-alvo)) + 4px);
     scrollbar-width: none;
   }
   .tuff-abas::-webkit-scrollbar { display: none; }
@@ -1901,6 +1902,8 @@
     align-items: stretch;
     padding: 6px;
     overflow: hidden auto;
+    /* O "+" preso cobre a última linha: a aba trazida à vista para acima dele. */
+    scroll-padding: 6px 0 calc(max(34px, var(--ds-alvo)) + 4px);
   }
   .tuff-abas--coluna > .tuff-abas-lista { display: flex; flex-flow: row wrap; gap: 2px; flex: none; }
   .tuff-abas--coluna .tuff-aba {
