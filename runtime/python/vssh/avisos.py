@@ -29,6 +29,7 @@ aviso não coube no disco; fora do VSSH (sem `HOME`, sem dados do app) tudo devo
 
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -160,7 +161,7 @@ def notificar(corpo, titulo=None, nivel=None, chave=None, acoes=None, persistent
         'id': ident,
         'appId': app_id,
         'body': str(corpo if corpo is not None else '')[:500],
-        'at': int(quando) if isinstance(quando, (int, float)) else int(time.time() * 1000),
+        'at': int(quando) if isinstance(quando, (int, float)) and math.isfinite(quando) else int(time.time() * 1000),
     }
     if titulo:
         entrada['title'] = str(titulo)[:120]

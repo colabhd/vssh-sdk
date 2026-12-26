@@ -96,6 +96,24 @@ def _arquivo_env(env):
     return None
 
 
+# Um disco antigo tem nomes em Latin-1. O Python guarda cada byte deles que não é UTF-8 como um
+# substituto solto (U+DC80 a U+DCFF), que não cabe em JSON nem em URL. O agente do sistema os manda
+# ao shell como caracteres de uso privado (`ops/comum.py`), e é assim que o caminho chega a um app.
+_PRIVADO = 0x10FD80
+_PARA_FORA = {0xDC80 + i: chr(_PRIVADO + i) for i in range(128)}
+_PARA_DENTRO = {_PRIVADO + i: chr(0xDC80 + i) for i in range(128)}
+
+
+def caminho_para_fora(texto):
+    """Um caminho do disco como o ambiente o escreve: em JSON, numa URL ou na tela."""
+    return texto if texto.isascii() else texto.translate(_PARA_FORA)
+
+
+def caminho_para_dentro(texto):
+    """Um caminho que veio do ambiente, pronto para o `open` e o `os.stat`."""
+    return texto if texto.isascii() else texto.translate(_PARA_DENTRO)
+
+
 def _utf8(texto):
     """Os bytes UTF-8 de `texto`. Um nome de arquivo que não é UTF-8 chega do `os.listdir` com
     substitutos soltos (`\\udcff`), que o `encode` recusa; eles saem como U+FFFD, que é o que o Node

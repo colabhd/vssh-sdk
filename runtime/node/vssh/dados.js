@@ -55,9 +55,9 @@
 // `path` pode ser relativo à raiz ou absoluto dentro dela; `mtime` é epoch em milissegundos.
 // Erro é `{"ok": false, "error": {code, message, op}}`, com o status pelo código: `ENOENT` 404,
 // `EACCES` e `EPERM` 403, `EINVAL` e os errnos de caminho impossível (`EISDIR`, `ENOTDIR`,
-// `ENAMETOOLONG`, `ELOOP`) 400, `EEXIST` 409, método errado 405. 500 fica para o que é defeito do
-// servidor (`ENOSPC`, `EIO`, `EMFILE`, erro de programação), e essa fronteira é deliberada: um
-// caminho apagado respondido como 500 faria o monitoramento acordar alguém por um clique.
+// `ENAMETOOLONG`, `ELOOP`) 400, `EEXIST` e `ENOTEMPTY` 409, método errado 405. 500 fica para o que é
+// defeito do servidor (`ENOSPC`, `EIO`, `EMFILE`, erro de programação), e essa fronteira é deliberada:
+// um caminho apagado respondido como 500 faria o monitoramento acordar alguém por um clique.
 //
 // `exists` e `stat` respondem sobre um caminho ausente de propósito de jeitos diferentes: `stat`
 // pede metadados, e sem o arquivo não há resposta (404); `exists` pergunta, e a ausência é a
@@ -93,6 +93,7 @@ const STATUS = {
   ENAMETOOLONG: 400,
   ELOOP: 400,
   [EEXIST]: 409,
+  ENOTEMPTY: 409,
   EMETHOD: 405,
 };
 
@@ -204,6 +205,8 @@ function realDoAncestralExistente(alvo) {
 function resolverNaRaiz(raizReal, entrada) {
   if (typeof entrada !== 'string' || entrada.length === 0) throw new ErroDeDados(EINVAL, 'caminho ausente');
   if (entrada.includes('\0')) throw new ErroDeDados(EINVAL, 'caminho com byte nulo');
+  // Meio par substituto não tem UTF-8: o disco o guardaria como outro nome.
+  if (!entrada.isWellFormed()) throw new ErroDeDados(EINVAL, 'caminho que não é texto válido');
   const junto = path.isAbsolute(entrada) ? path.normalize(entrada) : path.join(raizReal, entrada);
   // A recusa lexical vem antes de tocar o disco.
   if (!dentroDe(raizReal, path.normalize(junto))) throw foraDaRaiz(entrada);
@@ -425,13 +428,15 @@ function abrir(raiz, opcoes = {}) {
       return { path: abs, size: info.size, mtime: info.mtime };
     },
 
-    /** Cria a pasta; já existir é o estado pedido, e não erro. */
+    /** Cria a pasta; já existir é o estado pedido. Um arquivo com esse nome é `EEXIST`. */
     async criarPasta(entrada, { recursiva = false } = {}) {
       const { abs } = resolver(entrada);
       try {
         await fsp.mkdir(abs, { recursive: recursiva });
       } catch (err) {
-        if (err.code !== 'EEXIST') throw err;
+        if (err.code !== EEXIST) throw err;
+        const existente = await fsp.stat(abs).catch(() => null);
+        if (!existente?.isDirectory()) throw new ErroDeDados(EEXIST, `já existe, e não é uma pasta: ${abs}`);
       }
       return {};
     },

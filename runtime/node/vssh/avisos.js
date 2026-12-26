@@ -94,6 +94,11 @@ function caminhoDoJournal(env = process.env) {
   return h ? path.join(h, DIR, JOURNAL) : null;
 }
 
+/** O começo de um texto, sem deixar no fim metade de um emoji: a metade sozinha não é UTF-8. */
+function cortar(texto, teto) {
+  return String(texto).slice(0, teto).replace(/[\ud800-\udbff]$/, '');
+}
+
 /** A `chave` vira id legível quando dá, e hash quando não dá: um journal é lido por gente. */
 function idDe(appId, chave) {
   const limpa = String(chave).replace(/[^\w.:-]+/g, '-').slice(0, 80);
@@ -130,10 +135,10 @@ function notificar(corpo, opcoes = {}) {
   const entrada = {
     id,
     appId,
-    body: String(corpo ?? '').slice(0, 500),
+    body: cortar(corpo ?? '', 500),
     at: Number.isFinite(opcoes.quando) ? Math.trunc(opcoes.quando) : Date.now(),
   };
-  if (opcoes.titulo) entrada.title = String(opcoes.titulo).slice(0, 120);
+  if (opcoes.titulo) entrada.title = cortar(opcoes.titulo, 120);
   if (NIVEIS.includes(opcoes.nivel)) entrada.level = opcoes.nivel;
   if (opcoes.persistente) entrada.persistent = true;
   if (Array.isArray(opcoes.acoes) && opcoes.acoes.length) {
@@ -143,7 +148,7 @@ function notificar(corpo, opcoes = {}) {
       .map((a) => ({ id: a.id, label: a.label }));
   }
   if (opcoes.rota) entrada.onAction = { path: String(opcoes.rota) };
-  if (opcoes.abrir) entrada.rota = String(opcoes.abrir).slice(0, 512);
+  if (opcoes.abrir) entrada.rota = cortar(opcoes.abrir, 512);
 
   try {
     pastaFechada(path.dirname(arquivo));

@@ -55,9 +55,9 @@ este backend em Python ou em Node sem tocar numa linha.
 `path` pode ser relativo à raiz ou absoluto dentro dela; `mtime` é epoch em milissegundos.
 Erro é `{"ok": false, "error": {code, message, op}}`, com o status pelo código: `ENOENT` 404,
 `EACCES` e `EPERM` 403, `EINVAL` e os errnos de caminho impossível (`EISDIR`, `ENOTDIR`,
-`ENAMETOOLONG`, `ELOOP`) 400, `EEXIST` 409, método errado 405. 500 fica para o que é defeito do
-servidor (`ENOSPC`, `EIO`, `EMFILE`, erro de programação), e essa fronteira é deliberada: um
-caminho apagado respondido como 500 faria o monitoramento acordar alguém por um clique.
+`ENAMETOOLONG`, `ELOOP`) 400, `EEXIST` e `ENOTEMPTY` 409, método errado 405. 500 fica para o que é
+defeito do servidor (`ENOSPC`, `EIO`, `EMFILE`, erro de programação), e essa fronteira é deliberada:
+um caminho apagado respondido como 500 faria o monitoramento acordar alguém por um clique.
 
 `exists` e `stat` respondem sobre um caminho ausente de propósito de jeitos diferentes: `stat`
 pede metadados, e sem o arquivo não há resposta (404); `exists` pergunta, e a ausência é a
@@ -101,7 +101,7 @@ _STATUS = {
     ENOENT: 404,
     EACCES: 403, 'EPERM': 403,
     EINVAL: 400, 'EISDIR': 400, 'ENOTDIR': 400, 'ENAMETOOLONG': 400, 'ELOOP': 400,
-    EEXIST: 409,
+    EEXIST: 409, 'ENOTEMPTY': 409,
     'EMETHOD': 405,
 }
 
@@ -196,6 +196,12 @@ def _resolver(raiz_real, entrada):
         raise ErroDeDados(EINVAL, 'caminho ausente')
     if '\0' in entrada:
         raise ErroDeDados(EINVAL, 'caminho com byte nulo')
+    # Meio par substituto não tem UTF-8, e a primeira chamada ao disco lançaria. Os que o Python põe
+    # no lugar de um byte solto do nome (`surrogateescape`) voltam a ser o byte, e passam.
+    try:
+        os.fsencode(entrada)
+    except UnicodeEncodeError:
+        raise ErroDeDados(EINVAL, 'caminho que não é texto válido') from None
     junto = os.path.normpath(entrada) if os.path.isabs(entrada) else os.path.join(raiz_real, entrada)
     # A recusa lexical vem antes de tocar o disco.
     if not _dentro_de(raiz_real, os.path.normpath(junto)):
@@ -407,15 +413,13 @@ class Dados:
         return {'path': absoluto, 'size': info['size'], 'mtime': info['mtime']}
 
     def criar_pasta(self, caminho, recursiva=False):
-        """Cria a pasta; já existir é o estado pedido, e não erro."""
+        """Cria a pasta; já existir é o estado pedido. Um arquivo com esse nome é `EEXIST`."""
         absoluto, _ = self._resolver(caminho)
-        if recursiva:
-            os.makedirs(absoluto, exist_ok=True)
-        else:
-            try:
-                os.mkdir(absoluto)
-            except FileExistsError:
-                pass
+        try:
+            os.makedirs(absoluto) if recursiva else os.mkdir(absoluto)
+        except FileExistsError:
+            if not os.path.isdir(absoluto):
+                raise ErroDeDados(EEXIST, 'já existe, e não é uma pasta: %s' % absoluto) from None
         return {}
 
     def listar(self, caminho=None, aplicar_ignorados=False):

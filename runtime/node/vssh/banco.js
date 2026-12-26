@@ -42,6 +42,12 @@
 // numa transação com a mudança de versão: a que falha não deixa nada pela metade, o banco fica na
 // versão anterior, e `abrir` lança.
 //
+// As chaves estrangeiras ficam desligadas durante uma migração. O SQLite refaz uma tabela copiando
+// as linhas para outra, apagando a antiga e renomeando a nova, e com as chaves ligadas o apagar leva
+// junto as linhas que apontam para ela com `ON DELETE CASCADE`. Antes de confirmar, a migração confere
+// as chaves, e a que deixa mais linhas órfãs do que encontrou falha. Uma migração que apaga linhas
+// apaga também as que dependem delas.
+//
 // Uma migração que já foi publicada não se edita: o banco de quem a aplicou já passou dela, e a
 // correção é a migração seguinte. Um banco mais novo que a lista (o app voltou a uma versão
 // anterior) não abre: `abrir` lança `BancoMaisNovo`, em vez de escrever num esquema que não
@@ -216,6 +222,22 @@ class Banco {
     if (atual > migracoes.length) {
       throw new BancoMaisNovo(`o banco está na versão ${atual}, e este app conhece até a ${migracoes.length}`);
     }
+    if (atual === migracoes.length) return;
+    // Dentro de uma transação o SQLite ignora este PRAGMA, e por isso ele fica fora delas.
+    this._con.exec('PRAGMA foreign_keys = OFF');
+    try {
+      this._aplicar(migracoes, atual);
+    } finally {
+      this._con.exec('PRAGMA foreign_keys = ON');
+    }
+  }
+
+  /** Quantas linhas apontam para uma que não existe. */
+  _orfas() {
+    return this._con.prepare('PRAGMA foreign_key_check').all().length;
+  }
+
+  _aplicar(migracoes, atual) {
     for (let numero = atual + 1; numero <= migracoes.length; numero++) {
       const passo = migracoes[numero - 1];
       this._con.exec('BEGIN IMMEDIATE');
@@ -227,8 +249,10 @@ class Banco {
           this._con.exec('ROLLBACK');
           continue;
         }
+        const orfas = this._orfas();
         if (typeof passo === 'function') passo(this);
         else this._con.exec(String(passo));
+        if (this._orfas() > orfas) throw new Error(`a migração ${numero} deixa linhas que apontam para outras que não existem`);
         this._con.exec(`PRAGMA user_version = ${numero}`);
         this._con.exec('COMMIT');
       } catch (erro) {

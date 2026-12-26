@@ -34,6 +34,12 @@ em que está (`PRAGMA user_version`), e `abrir` aplica o que falta, em ordem. Ca
 numa transação com a mudança de versão: a que falha não deixa nada pela metade, o banco fica na
 versão anterior, e `abrir` lança.
 
+As chaves estrangeiras ficam desligadas durante uma migração. O SQLite refaz uma tabela copiando
+as linhas para outra, apagando a antiga e renomeando a nova, e com as chaves ligadas o apagar leva
+junto as linhas que apontam para ela com `ON DELETE CASCADE`. Antes de confirmar, a migração confere
+as chaves, e a que deixa mais linhas órfãs do que encontrou falha. Uma migração que apaga linhas
+apaga também as que dependem delas.
+
 Uma migração que já foi publicada não se edita: o banco de quem a aplicou já passou dela, e a
 correção é a migração seguinte. Um banco mais novo que a lista (o app voltou a uma versão
 anterior) não abre: `abrir` lança `BancoMaisNovo`, em vez de escrever num esquema que não conhece.
@@ -178,6 +184,21 @@ class Banco:
         atual = self.versao
         if atual > len(migracoes):
             raise BancoMaisNovo('o banco está na versão %d, e este app conhece até a %d' % (atual, len(migracoes)))
+        if atual == len(migracoes):
+            return
+        with self._tranca:
+            # Dentro de uma transação o SQLite ignora este PRAGMA, e por isso ele fica fora delas.
+            self._con.execute('PRAGMA foreign_keys = OFF')
+            try:
+                self._aplicar(migracoes, atual)
+            finally:
+                self._con.execute('PRAGMA foreign_keys = ON')
+
+    def _orfas(self):
+        """Quantas linhas apontam para uma que não existe."""
+        return len(self._con.execute('PRAGMA foreign_key_check').fetchall())
+
+    def _aplicar(self, migracoes, atual):
         for numero in range(atual + 1, len(migracoes) + 1):
             passo = migracoes[numero - 1]
             with self._tranca:
@@ -189,11 +210,14 @@ class Banco:
                     if self.versao >= numero:
                         self._con.execute('ROLLBACK')
                         continue
+                    orfas = self._orfas()
                     if callable(passo):
                         passo(self)
                     else:
                         for comando in _comandos(passo):
                             self._con.execute(comando)
+                    if self._orfas() > orfas:
+                        raise sqlite3.IntegrityError('a migração %d deixa linhas que apontam para outras que não existem' % numero)
                     self._con.execute('PRAGMA user_version = %d' % numero)
                     self._con.execute('COMMIT')
                 except BaseException:
