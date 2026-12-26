@@ -1,12 +1,8 @@
-// Link relativo e ÂNCORA da documentação — os dois, e a âncora é a que faltava.
+// Link relativo e âncora da documentação.
 //
-// O que este arquivo existe para impedir: a documentação se referencia por SEÇÃO, e renomear um
+// A documentação se referencia por SEÇÃO, e renomear um
 // cabeçalho não quebra nada visível — o link continua abrindo o arquivo certo e para no topo, e
 // quem clicou nem percebe que deveria ter caído noutro lugar.
-//
-// Já aconteceu: um cabeçalho perdeu a segunda metade do título quando a coisa que ele descrevia
-// ficou pronta, e três arquivos continuaram apontando para a âncora antiga. O verificador de links
-// usado então validava só a PARTE DO ARQUIVO, e passou verde.
 //
 // ── A regra de slug do GitHub, que é onde quase toda checagem caseira erra ──
 //

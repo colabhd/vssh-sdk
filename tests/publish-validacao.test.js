@@ -167,9 +167,8 @@ test('requiredPackages tem de ser lista', seNaoTem, () => {
 
 // ─── Uma exigência não é um pacote ────────────────────────────────────────────
 //
-// O caso real que fez esta sintaxe existir: um motor de impressão declarava `"chromium"` e foi
-// RECUSADO num servidor que tinha Chrome e Edge — dois programas que fazem exatamente o que ele
-// precisa. O app exige uma FERRAMENTA; o nome do pacote que a entrega muda com a distro e com o
+// Um motor de impressão que declara `"chromium"` não pode ser recusado num servidor com Chrome
+// ou Edge. O app exige uma FERRAMENTA; o nome do pacote que a entrega muda com a distro e com o
 // repositório de onde ela vem. `|` é o idioma do `Depends: a | b` do Debian, e é o único
 // metacaractere que este campo admite.
 
@@ -293,15 +292,10 @@ test('as recusas que já existiam continuam recusando', seNaoTem, () => {
 
 // ─── O campo que ninguém escreveu: o typo ─────────────────────────────────────
 //
-// Medido antes de consertar, e o resultado foi mais preciso do que a suposição. Os objetos
-// que já declaravam `additionalProperties: false` — `resources`, `engine`, `opens`, `secrets[]` —
-// recusavam o campo desconhecido. Os que declaravam `true` — a RAIZ, `backend` e `window` — deixavam
-// passar limpo, e o campo era descartado em silêncio pelo lado que lê.
-//
-// A raiz era a pior das três porque é onde moram os campos que MUDAM comportamento: um
-// `requiredPackage` sem o `s` publica, instala e não verifica pacote nenhum. E `window` era a mais
-// barata de errar: o portal repassa o objeto inteiro, o cliente lê quatro chaves, e `widht: 900`
-// deixa a janela no tamanho padrão sem uma linha de log em lugar nenhum.
+// Todo objeto do manifesto declara `additionalProperties: false`. Na raiz, um `requiredPackage` sem
+// o `s` publicaria, instalaria e não verificaria pacote nenhum. Em `window`, o portal repassa o
+// objeto inteiro, o cliente lê quatro chaves, e `widht: 900` deixaria a janela no tamanho padrão
+// sem uma linha de log.
 
 // ─── `opens.urls`: o campo cujo VALOR vira regra de casamento ────────────────
 //
@@ -433,9 +427,8 @@ test('e não inventa um vizinho quando não há', seNaoTem, () => {
 });
 
 test('todo objeto do schema fecha a porta', seNaoTem, () => {
-  // A rede que impede o apodrecimento, e é ela que importa mais que os casos acima: fechar as três
-  // portas de hoje não impede a quarta de nascer aberta. Um objeto novo sem
-  // `additionalProperties: false` reabre o buraco exatamente onde ninguém vai procurar.
+  // Um objeto novo sem `additionalProperties: false` reabre o buraco exatamente onde ninguém vai
+  // procurar.
   const schema = JSON.parse(fs.readFileSync(SCHEMA, 'utf8'));
   const abertos = [];
   (function anda(no, caminho) {

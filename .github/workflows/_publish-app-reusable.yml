@@ -39,9 +39,9 @@ name: Publish App (reusable)
 #
 #   Um chamador da organização colabhd sem a variável usa a lista que o passo `Sítios` traz
 #   escrita. A variável some sem erro quando a visibilidade dela não alcança o repositório (uma
-#   variável de "Private repositories" não chega a um repositório público), e cada app novo da
-#   casa caía na publicação de um repositório só. Fora da colabhd a lista escrita não vale: os
-#   runners dela não existem para outro dono, e o job `enviar` ficaria na fila esperando por eles.
+#   variável de "Private repositories" não chega a um repositório público), e o app cairia na
+#   publicação de um repositório só. Fora da colabhd a lista escrita não vale: os runners dela não
+#   existem para outro dono, e o job `enviar` ficaria na fila esperando por eles.
 #
 # POR QUE `main`:
 #   O que o publish valida é o `api/vssh-app.schema.json`, e esse arquivo é gerado pelo sistema a

@@ -151,10 +151,10 @@ class TestComArquivoDeVerdade(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertIn("moof", caixas_de(nosso), "a saída não está fragmentada")
 
-        # ⚠ A refutação tira `-frag_duration` TAMBÉM, e a correção veio de o teste falhar: ele
-        # sozinho já é um gatilho de fragmentação, então com ele no argv o ffmpeg não recusa mais
-        # nada e a medição não mediria o que diz medir. Quem pede um cano tem de pedir explicitamente
-        # — por qualquer um dos dois caminhos —, e é essa a propriedade sob teste.
+        # ⚠ A refutação tira `-frag_duration` também: ele sozinho já é um gatilho de fragmentação,
+        # então com ele no argv o ffmpeg não recusa mais nada e a medição não mediria o que diz
+        # medir. Quem pede um cano tem de pedir explicitamente — por qualquer um dos dois caminhos
+        # —, e é essa a propriedade sob teste.
         argv = argv_de_fluxo(d, self.arquivo)
         i = argv.index("-frag_duration")
         sem_flags = [a for k, a in enumerate(argv)
@@ -211,17 +211,14 @@ class TestComArquivoDeVerdade(unittest.TestCase):
         self.assertEqual(corte_para_frente(self.arquivo, 2.2)[0], 2.2)
 
     def test_o_AAC_em_ADTS_so_entra_no_MP4_com_o_FILTRO(self):
-        """O defeito de verdade, com um arquivo de verdade — e a refutação junto.
+        """Com um arquivo de verdade, e a refutação junto.
 
-        Um `.avi` real derrubou o cano e o log do servidor nomeou a causa: *"Malformed AAC bitstream
-        detected: use the audio bitstream filter 'aac_adtstoasc'"*, status 255, **depois de já ter
-        escrito 24 KB**. Era o suficiente para o navegador desenhar um quadro.
+        Sem o filtro, o ffmpeg derruba o cano de um `.avi` com *"Malformed AAC bitstream detected:
+        use the audio bitstream filter 'aac_adtstoasc'"*, status 255, depois de já ter escrito o
+        bastante para o navegador desenhar um quadro.
 
-        ⚠ **O `.ts` aqui não é substituto arbitrário do `.avi`: é o caso que ainda falha.** As
-        versões novas do ffmpeg inserem o filtro sozinhas em alguns containers, e no meu AVI local
-        (8.1.1) a linha SEM o filtro passa. É exatamente a armadilha que fez o defeito chegar
-        publicado: funciona na máquina de quem escreve e falha na de quem instala. O MPEG-TS ainda
-        recusa nas duas, então é ele que consegue medir a diferença.
+        O arquivo é um `.ts` porque o MPEG-TS recusa o AAC sem o filtro em toda versão do ffmpeg. As
+        versões novas inserem o filtro sozinhas em alguns containers, o AVI entre eles.
         """
         origem = os.path.join(self.dir, "adts.ts")
         subprocess.run([
@@ -252,8 +249,8 @@ class TestComArquivoDeVerdade(unittest.TestCase):
                            "e escrever bytes antes de recusar — é por isso que o vídeo 'quase' toca")
 
     def test_o_filtro_e_INOCUO_onde_o_AAC_ja_esta_certo(self):
-        # ⚠ A outra metade da regra. Se o filtro estragasse o AAC que já vem de um MKV, o conserto
-        # teria trocado um container quebrado por todos os outros. Medido: a saída é a mesma.
+        # ⚠ A outra metade da regra. Se o filtro estragasse o AAC que já vem de um MKV, ele
+        # quebraria todos os outros containers. A saída é a mesma.
         origem = os.path.join(self.dir, "aac.mkv")
         subprocess.run([
             "ffmpeg", "-hide_banner", "-loglevel", "error",
@@ -282,8 +279,7 @@ class TestComArquivoDeVerdade(unittest.TestCase):
         ], check=True, capture_output=True)
 
         # ⚠ Um perfil que TOCA mp3, e não o `MAGRO`: com o magro a decisão recodifica o áudio, e o
-        # caso sob medida — *copiar* um codec que não é AAC — nem chegaria a acontecer. Foi assim
-        # que a primeira versão deste teste passou medindo outra coisa.
+        # caso sob medida — *copiar* um codec que não é AAC — nem chegaria a acontecer.
         toca_mp3 = Perfil(containers={"mp4"}, video={"h264"}, audio={"aac", "mp3"})
         d = decidir(sondar_arquivo(origem), toca_mp3)
         self.assertEqual((d.audio, d.codec_audio), ("copiar", "mp3"))
@@ -338,8 +334,7 @@ class TestComArquivoDeVerdade(unittest.TestCase):
 
     def test_fragmentar_mais_NAO_estraga_os_timestamps(self):
         # ⚠ A outra metade: cortar fragmento fora de keyframe é legítimo, mas se produzisse tempo
-        # torto o conserto teria trocado travamento por dessincronia — que é pior, porque a pessoa
-        # não sabe dizer o que está errado.
+        # torto o travamento viraria dessincronia.
         d = decidir(sondar_arquivo(self.arquivo), MAGRO)
         dados, erro, codigo = self._canalizar(argv_de_fluxo(d, self.arquivo))
         self.assertEqual(codigo, 0, erro)
@@ -386,14 +381,9 @@ class TestComArquivoDeVerdade(unittest.TestCase):
         quem está usando não teria como desfazer isso a não ser fechando o app. Um `ffprobe` que
         estourou o prazo porque o disco estava ocupado é temporário; o efeito não pode ser.
 
-        ⚠ **Duas versões deste teste não mediam nada**, e as duas razões valem mais que o teste:
-
-        1. A primeira usava um arquivo INEXISTENTE. Sem arquivo não há `stat`, sem `stat` não há
-           chave, e sem chave nada seria guardado de qualquer maneira — passava com a memória certa
-           e com a errada. O caso que separa as duas é o arquivo que existe e cuja sonda falhou.
-        2. A segunda conferia `container`, que **vem da extensão do nome** e não do `ffprobe`: uma
-           sonda vazia de um `.mkv` continua respondendo `matroska`. O que só uma sonda bem-sucedida
-           produz é `duracao` — e é nela que a diferença aparece.
+        O arquivo existe, e é a sonda dele que falha: sem arquivo não há `stat`, sem `stat` não há
+        chave, e nada seria guardado de qualquer maneira. A pergunta vai à `duracao`, que só uma
+        sonda bem-sucedida produz; o `container` vem da extensão do nome.
         """
         copia = os.path.join(self.dir, "prazo.mkv")
         shutil.copyfile(self.arquivo, copia)

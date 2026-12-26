@@ -101,9 +101,8 @@ def _lembrar(dir_dados, caminho, segundos, duracao, assinatura):
     segundos = max(0, int(segundos or 0))
     dados = todas(dir_dados)
 
-    # ⚠ Terminar APAGA, e não apenas deixa de gravar: havia uma marca do meio da sessão, e mantê-la
-    # faria a pessoa reabrir nos créditos semanas depois. É o defeito clássico de "continuar
-    # assistindo", e o mais irritante deles.
+    # ⚠ Terminar APAGA, e não apenas deixa de gravar: a marca do meio da sessão faria a pessoa
+    # reabrir nos créditos semanas depois.
     if segundos < _MINIMO or _terminou(segundos, duracao):
         dados.pop(caminho, None)
         _gravar(dir_dados, dados)

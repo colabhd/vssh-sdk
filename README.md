@@ -146,5 +146,5 @@ do backend, numa porta de bancada, e se pula sem Chrome ou sem o artefato.
 ## Vindo do `vssh-app-toolkit`
 
 Este repositório absorve o toolkit. Os templates, os exemplos, o script de publicação e o workflow
-reutilizável estão aqui com o mesmo comportamento; o schema deixou de ser autorado e passou a ser
-gerado em `api/`. O que muda para um app existente está no [`MIGRATION.md`](MIGRATION.md).
+reutilizável estão aqui com o mesmo comportamento; o sistema gera o
+schema em `api/`. O que muda para um app existente está no [`MIGRATION.md`](MIGRATION.md).
