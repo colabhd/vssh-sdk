@@ -439,6 +439,8 @@
     abrir: (rota, titulo, largura, altura) => ponte.chamar('janela.abrir', { type: 'window', op: 'open', rota: rota, title: titulo, width: largura, height: altura }, 5000),
     // Recolhe a janela para a barra de tarefas. Uma janela já minimizada fica como está.
     minimizar: () => ponte.disparar('janela.minimizar', { type: 'window', op: 'minimize' }),
+    // O SDK chama este verbo sozinho com as teclas que são do ambiente inteiro (Alt+Tab, Alt+F4, F11, Ctrl+Shift+Esc, as combinações com Super e, fora de um campo de texto, Alt+[, Alt+], Alt+= e Alt+-). O shell só as aceita da janela em foco. Um app que trata a tecla por conta própria (`preventDefault` no `keydown`) fica com ela.
+    tecla: (key, code, alt, ctrl, shift, meta, solta) => ponte.disparar('janela.tecla', { type: 'window', op: 'tecla', key: key, code: code, alt: alt, ctrl: ctrl, shift: shift, meta: meta, solta: solta }),
     // Ocupa a área de trabalho inteira. Uma janela já maximizada fica como está.
     maximizar: () => ponte.disparar('janela.maximizar', { type: 'window', op: 'maximize' }),
     // Devolve a janela ao tamanho normal: tira da barra de tarefas a que está minimizada, e desmaximiza a que está maximizada.
@@ -1911,6 +1913,44 @@
       if (e.key !== 'F1' || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
       e.preventDefault();
       disparar('ajuda.tecla', { type: 'ajuda', op: 'tecla', isto: e.shiftKey });
+    });
+  });
+
+  // ── As teclas do ambiente, repassadas sem o app pedir ──────────────────────────────────────
+  //
+  // O Alt+Tab, o Alt+F4, o F11 e as combinações com Super valem para o ambiente inteiro, e com o
+  // foco no quadro nascem no documento do app. O SDK as entrega ao shell, que decide o que cada uma
+  // faz. Um app que já tratou a tecla com `preventDefault` fica com ela. Alt+[ e os vizinhos dele
+  // ficam com o app enquanto a pessoa escreve num campo, e num Mac, onde a Option com um símbolo
+  // escreve um caractere, ficam sempre.
+  if (typeof window.addEventListener === 'function') noAmbienteFaca(() => {
+    const noMac = /mac/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+    const escrevendo = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || ''));
+    const doAmbiente = (e) => {
+      const { key, altKey: alt, ctrlKey: ctrl, metaKey: meta, shiftKey: shift } = e;
+      if (key === 'F11') return !alt && !ctrl && !meta && !shift;
+      if (alt && !ctrl && !meta) return key === 'Tab' || (!shift && (key === 'F4' || (!noMac && '[]=-'.includes(key) && !escrevendo(e.target))));
+      if (ctrl && shift && !alt && !meta) return key === 'Escape';
+      if (meta && !noMac && !alt && !ctrl && !shift) return /^(Arrow(Left|Right|Up|Down)|[demins1-9])$/i.test(key);
+      return false;
+    };
+    const mandar = (e, solta) => disparar('janela.tecla', {
+      type: 'window', op: 'tecla', key: e.key, code: e.code, alt: e.altKey, ctrl: e.ctrlKey, shift: e.shiftKey, meta: e.metaKey, solta,
+    });
+    let alternando = false;
+    let superSozinho = false;
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Meta') { superSozinho = !e.repeat || superSozinho; return; }
+      superSozinho = false;
+      if (e.defaultPrevented || !(doAmbiente(e) || (alternando && e.key === 'Escape'))) return;
+      e.preventDefault();
+      if (e.repeat && e.key !== 'Tab') return;
+      if (e.key === 'Tab') alternando = true;
+      mandar(e, false);
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'Alt' && alternando) { alternando = false; mandar(e, true); }
+      if (e.key === 'Meta' && superSozinho && !noMac) { superSozinho = false; mandar(e, false); mandar(e, true); }
     });
   });
 

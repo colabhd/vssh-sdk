@@ -132,6 +132,7 @@
       "minimizar": "verbo",
       "perguntarAoFechar": "verbo",
       "restaurar": "verbo",
+      "tecla": "verbo",
       "terminarArraste": "verbo"
     },
     "midia": {

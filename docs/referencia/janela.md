@@ -12,6 +12,7 @@ abre.
 |---|---|
 | [`vssh.janela.abrir(rota, titulo, largura, altura)`](#abrir) | sim, em até 5 s |
 | [`vssh.janela.minimizar()`](#minimizar) | não |
+| [`vssh.janela.tecla(key, code, alt, ctrl, shift, meta, solta)`](#tecla) | não |
 | [`vssh.janela.maximizar()`](#maximizar) | não |
 | [`vssh.janela.restaurar()`](#restaurar) | não |
 | [`vssh.janela.focar()`](#focar) | não |
@@ -57,6 +58,29 @@ Num hiperlink: vale.
 No fio: `type: "window", op: "minimize"`.
 
 Sem argumentos.
+
+### `tecla`
+
+`vssh.janela.tecla(key, code, alt, ctrl, shift, meta, solta)`
+
+O SDK chama este verbo sozinho com as teclas que são do ambiente inteiro (Alt+Tab, Alt+F4, F11,
+Ctrl+Shift+Esc, as combinações com Super e, fora de um campo de texto, Alt+[, Alt+], Alt+= e Alt+-).
+O shell só as aceita da janela em foco. Um app que trata a tecla por conta própria (`preventDefault`
+no `keydown`) fica com ela.
+
+Não responde: um disparo, sem retorno.
+Num hiperlink: vale.
+No fio: `type: "window", op: "tecla"`.
+
+| argumento | tipo | opcional | no fio |
+|---|---|---|---|
+| `key` | `string` | não | `key` |
+| `code` | `string` | sim | `code` |
+| `alt` | `boolean` | sim | `alt` |
+| `ctrl` | `boolean` | sim | `ctrl` |
+| `shift` | `boolean` | sim | `shift` |
+| `meta` | `boolean` | sim | `meta` |
+| `solta` | `boolean` | sim | `solta` |
 
 ### `maximizar`
 

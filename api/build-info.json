@@ -2,7 +2,7 @@
   "shellVersion": "5.0.0-rc0",
   "artifacts": {
     "api/abi.json": {
-      "sha256": "679decbf9ab768cf5feb0eed339f528e918be8ecc8841fc3e29c854f165a4b73"
+      "sha256": "cc471406e2d176b3918e19dbb7e54116fab04ad7bdf7e91b7cecf5a34d317798"
     },
     "api/afericao/ancora.json": {
       "sha256": "b1ad85acb8a1bc75ae2022539be87ab960d8290ea5a56166068d7d0c64b56b3e"
@@ -35,7 +35,7 @@
       "sha256": "8280b312c5bac0425ae47d496bf5cb13c0b214a5341c073464df9beb2a8b95d2"
     },
     "api/superficie.json": {
-      "sha256": "ac20c5c7eeec31d53e5144babb08b0ad587c24d4d34d201dace2fe876eadac44"
+      "sha256": "d3d89e4e9e465a4fc21e358d8340da6f04c5b29c0c4f53e05f7ffd29bcd1c49d"
     },
     "api/tauri.js": {
       "sha256": "0bf07c92217fe6ef27c9653a262e2476ae97bcb40a519f31c574652e974ef593"
@@ -92,13 +92,13 @@
       "sha256": "f9dfa4fcc405ff038bb40d86c9b0f7fb3c83384d7cae085beee3ca4a6c167dbf"
     },
     "api/vssh.d.ts": {
-      "sha256": "a925942a278f33ed4a35d9ba2cbff1f83a3594d837c98a24d8ba378244f93618"
+      "sha256": "18fc47e0ee77590e6be5c841e58a32a347aa94052ed23c0c3b37f3db320932d4"
     },
     "api/vssh.js": {
-      "sha256": "3b644f6a9d80e6e36f5712d85c3a32bb52fcc86fd8a3d60eaace85657d131db3"
+      "sha256": "88bad19ef634f06243b7d9e96d10e464f89124cd2950c9b8711dff18eb1042c3"
     },
     "docs/referencia/README.md": {
-      "sha256": "4a62d1db68945a7a47b2474da1aaac7c1e69a7300b655df5a34d38563332c8c1"
+      "sha256": "cd3e99b553e8a005f7246624b4bd5c5bc9ddb47f83a4fee96618b386fef54c7a"
     },
     "docs/referencia/ajuda.md": {
       "sha256": "b3624d2cbab6cc33e21027cdd4e0421cc2b212f582498cb157c082736ae20fba"
@@ -143,7 +143,7 @@
       "sha256": "c2fd484dc941507ad5fc8144e5f4f6b44b686884f1fc58310dd96a89bc2f1d44"
     },
     "docs/referencia/janela.md": {
-      "sha256": "92284fcf4ec83ac64db694e818d3fb211987ff1c16c114c76f2c09a2e6073399"
+      "sha256": "95fc74436d9865498f3c33b456437d31272798c404083a50cb5e59bb3e353590"
     },
     "docs/referencia/manifesto.md": {
       "sha256": "2761427632c3858399298014781a214e5ef344fec3baa800f5ec20a45343e15e"

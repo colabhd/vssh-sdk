@@ -108,6 +108,13 @@ declare namespace vssh {
     function abrir(rota?: string, titulo?: string, largura?: number, altura?: number): Promise<boolean>;
     /** Recolhe a janela para a barra de tarefas. Uma janela já minimizada fica como está. */
     function minimizar(): void;
+    /**
+     * O SDK chama este verbo sozinho com as teclas que são do ambiente inteiro (Alt+Tab, Alt+F4,
+     * F11, Ctrl+Shift+Esc, as combinações com Super e, fora de um campo de texto, Alt+[, Alt+],
+     * Alt+= e Alt+-). O shell só as aceita da janela em foco. Um app que trata a tecla por conta
+     * própria (`preventDefault` no `keydown`) fica com ela.
+     */
+    function tecla(key: string, code?: string, alt?: boolean, ctrl?: boolean, shift?: boolean, meta?: boolean, solta?: boolean): void;
     /** Ocupa a área de trabalho inteira. Uma janela já maximizada fica como está. */
     function maximizar(): void;
     /**

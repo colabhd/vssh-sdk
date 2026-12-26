@@ -236,6 +236,57 @@
           "responde": false,
           "descricao": "Recolhe a janela para a barra de tarefas. Uma janela já minimizada fica como está."
         },
+        "tecla": {
+          "fio": {
+            "type": "window",
+            "op": "tecla"
+          },
+          "campos": [
+            {
+              "nome": "key",
+              "fio": "key",
+              "tipo": "string"
+            },
+            {
+              "nome": "code",
+              "fio": "code",
+              "tipo": "string",
+              "opcional": true
+            },
+            {
+              "nome": "alt",
+              "fio": "alt",
+              "tipo": "boolean",
+              "opcional": true
+            },
+            {
+              "nome": "ctrl",
+              "fio": "ctrl",
+              "tipo": "boolean",
+              "opcional": true
+            },
+            {
+              "nome": "shift",
+              "fio": "shift",
+              "tipo": "boolean",
+              "opcional": true
+            },
+            {
+              "nome": "meta",
+              "fio": "meta",
+              "tipo": "boolean",
+              "opcional": true
+            },
+            {
+              "nome": "solta",
+              "fio": "solta",
+              "tipo": "boolean",
+              "opcional": true
+            }
+          ],
+          "responde": false,
+          "descricao": "O SDK chama este verbo sozinho com as teclas que são do ambiente inteiro (Alt+Tab, Alt+F4, F11, Ctrl+Shift+Esc, as combinações com Super e, fora de um campo de texto, Alt+[, Alt+], Alt+= e Alt+-). O shell só as aceita da janela em foco. Um app que trata a tecla por conta própria (`preventDefault` no `keydown`) fica com ela."
+        },
         "maximizar": {
           "fio": {
             "type": "window",
