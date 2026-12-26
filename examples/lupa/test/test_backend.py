@@ -420,6 +420,24 @@ class TestBackendDePe(unittest.TestCase):
         _, dados = self.miniatura(foto, lado=256)[1:]
         self.assertEqual(Image.open(io.BytesIO(dados)).size, (256, 171))
 
+    @unittest.skipUnless(TEM_PIL, "sem o Pillow neste Python")
+    def test_repetir_um_giro_que_ficou_sem_resposta_nao_gira_duas_vezes(self):
+        from PIL import Image
+        pasta = self.pasta("girar-de-novo", [])
+        foto = os.path.join(pasta, "foto.png")
+        Image.new("RGB", (30, 20), "red").save(foto)
+        os.utime(foto, (1_700_000_000, 1_700_000_000))
+        pedido = {"caminho": foto, "graus": 90, "se": 1_700_000_000_000}
+        status, _, dados = self.pedir("POST", "/api/girar", corpo=pedido)
+        self.assertEqual(status, 200)
+        girado = json.loads(dados.decode("utf-8"))
+        status, _, dados = self.pedir("POST", "/api/girar", corpo=pedido)
+        repetido = json.loads(dados.decode("utf-8"))
+        self.assertEqual((status, repetido["codigo"]), (409, "mudou"))
+        self.assertEqual(repetido["modificado"], girado["modificado"])
+        _, f = self.json(f"/api/info?caminho={quote(foto)}")
+        self.assertEqual((f["largura"], f["altura"]), (20, 30))
+
     def test_girar_um_formato_sem_rotacao_sem_perda_responde_que_fica_na_tela(self):
         pasta = self.pasta("girar-gif", ["anima.gif"])
         gif = os.path.join(pasta, "anima.gif")
