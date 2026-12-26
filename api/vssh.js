@@ -1749,23 +1749,29 @@
     }
     window.addEventListener('online', voltarJa);
 
+    // Um pedido por vez: o `online` que chega com o bilhete a caminho abriria um segundo socket, e o
+    // primeiro ficaria na sala depois do `sair()`.
+    let pedindo = false;
     async function conectar() {
-      if (final() || ws) return;
+      if (final() || ws || pedindo) return;
       if (conexao.estado !== 'fora') mudar('conectando');
       let b;
+      pedindo = true;
       try {
         b = await vssh.salas.bilhete(id);
+        if (dono === null && b && b.bilhete && b.usuario && !final()) {
+          dono = String(b.usuario);
+          if (guardarLocal) await juntarCopias();
+        }
       } catch {
         mudar('fora');
         agendarVolta();
         return;
+      } finally {
+        pedindo = false;
       }
       if (final()) return;
       if (!b || !b.bilhete) { await encerrar('sem-acesso'); return; }
-      if (dono === null && b.usuario) {
-        dono = String(b.usuario);
-        if (guardarLocal) await juntarCopias();
-      }
       escreve = Array.isArray(b.escreve) ? b.escreve : [];
       conexao.canais = Array.isArray(b.canais) ? b.canais : [];
       conexao.podeEscrever = escreve.includes(canal);

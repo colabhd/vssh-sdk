@@ -77,7 +77,7 @@
       "sha256": "f0710113a51e0e056cd7ac44d4baf64d13469cee4d4a932f996d90893cc1f7f0"
     },
     "api/tuff/tuff.css": {
-      "sha256": "79510b8ccabae25b76ff7b9d0192dc3ddd6bd3dfbcda6961a52ba77296c4dba7"
+      "sha256": "8f68cd2a8523ae86e432c2b45015a637c63164fb6fc392ea4e7456d44612be96"
     },
     "api/tuff/tuff.js": {
       "sha256": "388ff5aa6185be8ef352eca4fa7e83e82a20485c9d0423a68e09b26431906e19"
@@ -95,7 +95,7 @@
       "sha256": "18fc47e0ee77590e6be5c841e58a32a347aa94052ed23c0c3b37f3db320932d4"
     },
     "api/vssh.js": {
-      "sha256": "8e22dca433a1514d6144fa5c3eeb63ee6a17c1c09c7397544e6152c530ec5f36"
+      "sha256": "f09868484d6eb4c61df14fc187d0b5038d8ab193da42ada167714d4c63a3aa20"
     },
     "docs/referencia/README.md": {
       "sha256": "cd3e99b553e8a005f7246624b4bd5c5bc9ddb47f83a4fee96618b386fef54c7a"

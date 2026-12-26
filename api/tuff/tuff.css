@@ -1850,6 +1850,9 @@
   }
   @media (pointer: coarse) {
     .tuff-aba-fechar { width: var(--ds-alvo); height: var(--ds-alvo); }
+    /* Sem ponteiro que passe por cima, o X das outras abas nunca aparece, e um X invisível fecharia
+       a aba que o dedo quis abrir. */
+    .tuff-aba:not([aria-selected="true"]) .tuff-aba-fechar { display: none; }
   }
   .tuff-aba:hover .tuff-aba-fechar,
   .tuff-aba:focus-visible .tuff-aba-fechar,
