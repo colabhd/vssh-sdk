@@ -318,7 +318,10 @@ function montarGaleria() {
       b.textContent = 'acompanhando…';
       while (!d.fim) {
         await new Promise((ok) => setTimeout(ok, 2000));
-        const s = await fetch(`api/fila/sonda/${encodeURIComponent(d.id)}`);
+        // O job segue na fila com a rede fora ou o portal reiniciando, e a próxima volta pergunta de
+        // novo. Um 4xx é a resposta: este app não tem mais esse job.
+        const s = await fetch(`api/fila/sonda/${encodeURIComponent(d.id)}`).catch(() => null);
+        if (!s || s.status >= 500) continue;
         if (!s.ok) break;
         d = await s.json();
         pintar();
@@ -445,9 +448,12 @@ function montarGaleria() {
     src.addEventListener('acao', (m) => escrever('live',
       `o backend recebeu a ação da notificação: ${m.data}\n`
       + 'Repare: esta janela não pediu nada. O clique foi do sino para o processo, e de lá para cá.'));
+    // Numa queda o `EventSource` se reconecta sozinho, e fechá-lo aqui desligaria a janela da
+    // difusão por uma piscada da rede. `CLOSED` é a recusa definitiva: o servidor respondeu outra
+    // coisa que o fluxo.
     src.onerror = () => {
-      escrever('events', 'conexão SSE caiu');
-      src.close();
+      if (src.readyState !== EventSource.CLOSED) { escrever('events', 'conexão SSE caiu; reconectando…'); return; }
+      escrever('events', 'o backend recusou a conexão SSE');
       e.target.disabled = false;
     };
   });

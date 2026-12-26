@@ -20,7 +20,8 @@
 //
 // Sem `destino`, o PDF nasce ao lado do original com um nome livre: `relatorio.pdf`, e
 // `relatorio (2).pdf` quando o primeiro já existe. Um arquivo da pessoa nunca é substituído por um
-// nome que ela não escolheu. Um `destino` pedido é gravado como veio.
+// nome que ela não escolheu. Um `destino` pedido recebe o PDF inteiro ou fica como estava, com o
+// disco cheio também.
 //
 // ─── Por que chromium ───────────────────────────────────────────────────────
 //
@@ -28,6 +29,7 @@
 // Outro renderizador diverge no CSS de impressão (`@page`, quebras, `print-color-adjust`), e a
 // divergência só aparece depois de imprimir.
 
+const crypto = require('node:crypto');
 const http = require('node:http');
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
@@ -91,10 +93,33 @@ function guardarAoLado(pronto, origem) {
   for (let n = 1; n <= MAX_NOMES; n++) {
     const destino = path.join(dir, n === 1 ? `${name}.pdf` : `${name} (${n}).pdf`);
     try { fs.copyFileSync(pronto, destino, fs.constants.COPYFILE_EXCL); return destino; } catch (err) {
-      if (err.code !== 'EEXIST') throw err;
+      if (err.code === 'EEXIST') continue;
+      // O nome era livre, então o que ficou nele é a metade que coube desta cópia.
+      fs.rmSync(destino, { force: true });
+      throw err;
     }
   }
   throw new Error(`todos os nomes de ${name}.pdf até (${MAX_NOMES}) estão ocupados`);
+}
+
+/**
+ * Põe o PDF no `destino` que alguém pediu, por cima do que houver. A cópia cresce com outro nome e
+ * toma o dele inteira: sem espaço, o arquivo que estava ali continua. Um link continua sendo link, e
+ * as permissões do arquivo são as que ele tinha.
+ */
+function guardarEm(pronto, destino) {
+  let alvo = destino, modo = null;
+  try { alvo = fs.realpathSync(destino); modo = fs.statSync(alvo).mode & 0o7777; } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  const parcial = path.join(path.dirname(alvo), `.${process.pid}-${crypto.randomUUID()}.parcial`);
+  try {
+    fs.copyFileSync(pronto, parcial);
+    if (modo !== null) fs.chmodSync(parcial, modo);
+    fs.renameSync(parcial, alvo);
+  } finally {
+    fs.rmSync(parcial, { force: true });
+  }
 }
 
 /** Roda o chromium e resolve com o que ele disse: `null` sem erro, ou a última linha do stderr. */
@@ -127,7 +152,7 @@ function imprimir(bin, origem, perfil, saida) {
 async function renderizar(origem, destino) {
   // Um PDF já é o que esta rota entrega. O chromium o imprimiria pela tela do visualizador dele.
   if (/\.pdf$/i.test(origem)) {
-    if (destino && path.resolve(destino) !== path.resolve(origem)) fs.copyFileSync(origem, destino);
+    if (destino && path.resolve(destino) !== path.resolve(origem)) guardarEm(origem, destino);
     return { ok: true, caminho: destino || origem };
   }
 
@@ -146,7 +171,7 @@ async function renderizar(origem, destino) {
     // O chromium sai com 0 mesmo quando não escreveu nada.
     if (!fs.statSync(pronto, { throwIfNoEntry: false })?.size) return { ok: false, motivo: 'vazio' };
     if (!destino) return { ok: true, caminho: guardarAoLado(pronto, origem) };
-    fs.copyFileSync(pronto, destino);
+    guardarEm(pronto, destino);
     return { ok: true, caminho: destino };
   } finally {
     fs.rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
