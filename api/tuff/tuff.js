@@ -547,7 +547,7 @@
 //     TuffAbas.escolher(aba)                      marca a aba como a ativa da tira dela
 //     TuffAbas.titular(aba, titulo, icone)        troca o título e, se vier, o ícone
 //     TuffAbas.sujo(aba, sim)                     o ponto de alteração não salva
-//     TuffAbas.ligar(tira, { escolher, fechar, reordenar })  o clique, o teclado e o arraste
+//     TuffAbas.ligar(tira, { escolher, fechar, reordenar, arrastando })  o clique, o teclado e o arraste
 //     TuffAbas.lista(tira)                        a lista das abas, para quem desenha as próprias
 //
 // As abas moram numa lista dentro da tira (`.tuff-abas-lista`, com `role="tablist"` e `display:
@@ -566,9 +566,14 @@
 // Com `reordenar`, arrastar uma aba com o mouse ou a caneta a leva a outro lugar da tira, e
 // Ctrl+Shift com as setas faz o mesmo pelo teclado. A ordem da tira é a do DOM, e a aba anda nele
 // junto com o ponteiro. Quando o gesto termina com a ordem mudada, `reordenar(abas)` avisa a janela
-// com a ordem nova, e a aba arrastada fica escolhida. O arraste começa depois de 5 px, para um
+// com a ordem nova, e a aba arrastada fica escolhida. O segundo argumento é o elemento que andou. O arraste começa depois de 5 px, para um
 // clique com a mão tremendo continuar sendo um clique. No toque, a tira rola de lado, e o arraste
 // fica de fora.
+//
+// Uma `.tuff-abas-grupo` na lista é o cabeçalho das abas que vêm depois dela, e quem a põe e diz de
+// quem é cada aba é a janela. O arraste a conta como um lugar da tira, então uma aba cabe antes dela
+// e depois dela, e o próprio cabeçalho se arrasta. `arrastando(el, sim)` avisa quando o arraste de
+// algo começa e termina, para a janela esconder as abas do grupo enquanto o cabeçalho anda.
 //
 // Com a classe `tuff-abas--coluna`, a tira é uma coluna: as setas para cima e para baixo também
 // andam entre as abas, o arraste segue o eixo vertical, e a rolagem também. Quem põe e tira a classe
@@ -692,7 +697,7 @@
     return l;
   }
 
-  function ligar(tira, { escolher: aoEscolher, fechar: aoFechar, reordenar } = {}) {
+  function ligar(tira, { escolher: aoEscolher, fechar: aoFechar, reordenar, arrastando } = {}) {
     if (!tira) return;
     const fila = lista(tira);
     new MutationObserver(() => listaDe(tira)).observe(tira, { childList: true });
@@ -747,12 +752,12 @@
       if (!vizinha) return;
       if (passo < 0) vizinha.before(atual); else vizinha.after(atual);
       atual.focus();
-      reordenar(abasDe(tira));
+      reordenar(abasDe(tira), atual);
     }, true);
     tira.addEventListener('pointerdown', (e) => {
-      const a = e.target.closest('.tuff-aba');
+      const a = e.target.closest('.tuff-aba, .tuff-abas-grupo');
       if (e.button !== 0 || e.pointerType === 'touch' || !daTira(a) || e.target.closest('.tuff-aba-fechar')) return;
-      arraste = { aba: a, x: e.clientX, y: e.clientY, id: e.pointerId, andou: false, antes: abasDe(tira) };
+      arraste = { aba: a, x: e.clientX, y: e.clientY, id: e.pointerId, andou: false, antes: [...fila.children] };
     });
     tira.addEventListener('pointermove', (e) => {
       if (!arraste || e.pointerId !== arraste.id) return;
@@ -760,6 +765,7 @@
         if (Math.abs(emColuna(tira) ? e.clientY - arraste.y : e.clientX - arraste.x) < 5) return;
         arraste.andou = true;
         arraste.aba.classList.add('tuff-aba--arrastando');
+        arrastando?.(arraste.aba, true);
         // Com a captura na tira, o clique que fecha o gesto cai nela, e não numa aba: quem escolhe
         // a aba arrastada é o fim do gesto.
         tira.setPointerCapture?.(e.pointerId);
@@ -767,7 +773,7 @@
       // A aba vai para antes da primeira outra cujo meio fica à direita do ponteiro, e para o fim
       // da lista (antes do "+") quando não há nenhuma. Na coluna vale o meio da altura, e uma aba
       // que divide a linha com outras (as fixadas) conta pelo meio da largura.
-      const outras = abasDe(tira).filter((x) => x !== arraste.aba);
+      const outras = [...fila.children].filter((x) => x !== arraste.aba && x.getClientRects().length);
       const coluna = emColuna(tira);
       const ref = outras.find((x) => {
         const r = x.getBoundingClientRect();
@@ -785,9 +791,9 @@
       arraste = null;
       if (!andou) return;
       aba.classList.remove('tuff-aba--arrastando');
-      const depois = abasDe(tira);
-      if (depois.some((x, i) => x !== antes[i])) reordenar(depois);
-      aoEscolher?.(aba);
+      arrastando?.(aba, false);
+      if ([...fila.children].some((x, i) => x !== antes[i])) reordenar(abasDe(tira), aba);
+      if (aba.classList.contains('tuff-aba')) aoEscolher?.(aba);
     };
     tira.addEventListener('pointerup', soltar);
     tira.addEventListener('pointercancel', soltar);

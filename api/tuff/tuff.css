@@ -1898,6 +1898,40 @@
   .tuff-aba-nova:hover { background: color-mix(in srgb, var(--ds-bg) 94%, #ffffff); color: var(--ds-text-mid); }
   .tuff-aba-nova:focus-visible { outline: 2px solid var(--ds-accent-texto); outline-offset: -2px; }
 
+  /* O cabeçalho de um grupo de abas, na lista delas, com a cor do grupo em `--tuff-cor`. Recolhido
+     (`aria-expanded="false"`), ele diz quantas abas guarda. */
+  .tuff-abas-grupo {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: max(29px, var(--ds-alvo));
+    max-width: 180px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: 7px 7px 0 0;
+    background: none;
+    font: var(--tuff-weight-m) var(--tuff-size-sm) var(--ds-font);
+    color: var(--ds-text-mid);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .tuff-abas-grupo:hover { background: var(--ds-bg-hover); }
+  .tuff-abas-grupo:focus-visible { outline: 2px solid var(--ds-accent-texto); outline-offset: -2px; }
+  .tuff-abas-grupo::before {
+    content: '';
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--tuff-cor, var(--ds-text-dim));
+  }
+  .tuff-abas-grupo-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .tuff-abas-grupo-nome:empty { display: none; }
+  .tuff-abas-grupo-conta { flex: none; font-weight: var(--tuff-weight-n); color: var(--ds-text-dim); }
+  .tuff-abas-grupo[aria-expanded="true"] > .tuff-abas-grupo-conta { display: none; }
+  .tuff-abas-grupo > .tuff-ico { display: none; }
+
   /* A tira em coluna, à esquerda do conteúdo: uma aba por linha, na largura toda, e o "+" embaixo
      da última, com o rótulo ao lado. Cada aba é uma peça solta, e a ativa se marca pelo fundo. */
   .tuff-abas--coluna {
@@ -1919,6 +1953,14 @@
   }
   .tuff-abas--coluna .tuff-aba + .tuff-aba::before { display: none; }
   .tuff-abas--coluna .tuff-aba[aria-selected="true"] { background: var(--ds-bg3); }
+  .tuff-abas--coluna .tuff-abas-grupo {
+    flex: 0 0 100%;
+    max-width: none;
+    height: max(34px, var(--ds-alvo));
+    border-radius: var(--ds-radius-md);
+  }
+  .tuff-abas--coluna .tuff-abas-grupo > .tuff-ico { display: block; flex: none; margin-inline-start: auto; color: var(--ds-text-dim); }
+  .tuff-abas--coluna .tuff-abas-grupo[aria-expanded="false"] > .tuff-ico { transform: rotate(-90deg); }
   .tuff-abas--coluna .tuff-aba-nova {
     right: auto;
     bottom: 0;
