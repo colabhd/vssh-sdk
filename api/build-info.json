@@ -14,7 +14,7 @@
       "sha256": "3dd682df056acfd2d6d6e90051b3071828022ecc98be233a047781803d31332d"
     },
     "api/ajuda/ambiente.json": {
-      "sha256": "962bd33b6c392f6c74b25a04e7e9c766f4bd6f7fe7e4a88a5b5d5de9b7c9efc9"
+      "sha256": "3680dbd2d0cc7689b69a446ba0988736cbb3664abf3b2819679a96dc099dc742"
     },
     "api/ajuda/compilador-da-ajuda.ts": {
       "sha256": "5fc6828931e3aa0c48474978f3bf38db176a7c0579c4af3c19ef8f587d980f11"
@@ -131,7 +131,7 @@
       "sha256": "f507d481984a21f40fa47a0618c106f88f7b2c9ba94b992803a97ca930c26d13"
     },
     "docs/referencia/formato-da-ajuda.md": {
-      "sha256": "6fa24bb602d49f02874c61ba3a84e39391e8bcdd4d58539455ef7b434f4d86e3"
+      "sha256": "4a4214ea2ed8604e86549e03d476d10af9341d183e1377d7a4defa229cf1ea23"
     },
     "docs/referencia/gpu.md": {
       "sha256": "d32978902e1164e754f3310029939373bdf0766851b61352626db3386f76c308"

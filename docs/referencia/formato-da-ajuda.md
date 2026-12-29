@@ -52,7 +52,7 @@ existe quando o manifesto declara o campo dela.
 
 ## Os tópicos do ambiente
 
-Um tópico de app liga a um do ambiente por `{{t:ambiente/<id>|texto}}`. Os 63 que existem:
+Um tópico de app liga a um do ambiente por `{{t:ambiente/<id>|texto}}`. Os 64 que existem:
 
 | id | título |
 |---|---|
@@ -85,6 +85,7 @@ Um tópico de app liga a um do ambiente por `{{t:ambiente/<id>|texto}}`. Os 63 q
 | `excluir-e-lixeira` | Excluir e a Lixeira |
 | `fundo-e-cor` | Trocar o fundo da tela e a cor de destaque |
 | `gerenciador-de-tarefas` | Ver o que está rodando e encerrar um programa travado |
+| `gravar-a-tela` | Gravar a tela com a sua voz |
 | `imprimir` | Imprimir um arquivo |
 | `instalar-uma-extensao` | Instalar uma extensão no Navegador |
 | `janela-nao-abriu` | Uma janela diz que não abriu |

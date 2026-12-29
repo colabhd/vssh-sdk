@@ -117,6 +117,10 @@
       "titulo": "Ver o que está rodando e encerrar um programa travado"
     },
     {
+      "id": "gravar-a-tela",
+      "titulo": "Gravar a tela com a sua voz"
+    },
+    {
       "id": "imprimir",
       "titulo": "Imprimir um arquivo"
     },
