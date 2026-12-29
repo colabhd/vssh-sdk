@@ -145,10 +145,6 @@ def notificar(corpo, titulo=None, nivel=None, chave=None, acoes=None, persistent
     do emissor: um evento que aconteceu com o desktop fechado mostra a hora em que aconteceu.
     """
     env = os.environ if env is None else env
-    arquivo = caminho_do_journal(env)
-    if not arquivo:
-        return None
-
     app_id = str(app_id or _app.ident(env))[:64]
     if chave not in (None, ''):
         ident = _id_de(app_id, chave)
@@ -180,6 +176,17 @@ def notificar(corpo, titulo=None, nivel=None, chave=None, acoes=None, persistent
     if abrir:
         entrada['rota'] = str(abrir)[:512]
 
+    return ident if acrescentar(entrada, env) else None
+
+
+def acrescentar(entrada, env=None):
+    """Põe no journal uma linha já montada, com o `id` dela. Devolve se ela entrou.
+
+    É por onde o `notificar` escreve, e o que o balcão dos programas do Linux (`infra/apps/balcao`)
+    usa: a linha dele leva campos que um app não tem."""
+    arquivo = caminho_do_journal(env)
+    if not arquivo:
+        return False
     try:
         with _tranca:
             _pasta_fechada(os.path.dirname(arquivo))
@@ -189,10 +196,10 @@ def notificar(corpo, titulo=None, nivel=None, chave=None, acoes=None, persistent
             with open(arquivo, 'ab') as fh:
                 fh.write(_app._utf8(json.dumps(entrada, ensure_ascii=False, separators=(',', ':')) + '\n'))
             _rotacionar(arquivo)
-        return ident
+        return True
     except (OSError, ValueError, TypeError) as err:
         print('[vssh.avisos] não foi possível escrever %s: %s' % (arquivo, err))
-        return None
+        return False
 
 
 def _rotacionar(arquivo):
