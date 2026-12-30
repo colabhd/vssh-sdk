@@ -300,6 +300,11 @@ test('o que o CI construiu entra no pacote com o bit de execução, a ponte o l�
   const git = (...args) => execFileSync('git', ['-C', versionado, ...args], { stdio: 'ignore' });
   fs.writeFileSync(path.join(versionado, '.gitignore'), '/bin/\n/dist/\nsegredo.txt\n');
   fs.writeFileSync(path.join(versionado, 'segredo.txt'), 'x');
+  // Quem compila na própria pasta costuma deixar em `bin/` um link para o que construiu.
+  const daPessoa = path.join(pasta('alvo-'), 'storytold');
+  fs.writeFileSync(daPessoa, 'o da pessoa');
+  fs.mkdirSync(path.join(versionado, 'bin'));
+  fs.symlinkSync(daPessoa, path.join(versionado, 'bin', 'storytold'));
   git('init', '-q');
   git('add', '-A');
   const obra = pasta('obra-');
@@ -314,15 +319,16 @@ test('o que o CI construiu entra no pacote com o bit de execução, a ponte o l�
   for (const fonte of [versionado, app()]) {
     const r = await publish([fonte, '--construido', path.join(obra, 'construido.tar.gz'), '--repo-api', repo.api, '--internal-version', String(internaDeAgora() + repo.publicacoes.length)], { env: { LC_ALL: 'C' } });
     assert.equal(r.code, 0, r.saida);
-    assert.equal(fs.existsSync(path.join(fonte, 'bin')), false, 'a pasta de quem publica fica como estava');
     const dir = pasta('pacote-');
     fs.writeFileSync(path.join(dir, 'app.tar.gz'), repo.pacote().corpo);
     execFileSync('tar', ['-xzf', 'app.tar.gz'], { cwd: dir });
-    assert.ok(fs.statSync(path.join(dir, 'bin', 'storytold')).mode & 0o100, 'o binário chega executável');
+    const binario = fs.lstatSync(path.join(dir, 'bin', 'storytold'));
+    assert.ok(binario.isFile() && binario.mode & 0o100, 'o binário chega executável, e não como o link que havia');
     assert.ok(fs.existsSync(path.join(dir, 'dist', 'ação.js')));
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'vssh-app.json'), 'utf8')).ponte.exige, ['arquivos.urlFor']);
     assert.equal(fs.existsSync(path.join(dir, 'segredo.txt')), false);
   }
+  assert.equal(fs.readFileSync(daPessoa, 'utf8'), 'o da pessoa');
 });
 
 test('um tar.gz sem arquivo nenhum em --construido recusa a publicação', seNaoTem, async () => {

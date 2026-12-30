@@ -296,9 +296,11 @@ esac
 
 MANIFEST="${PKG}/vssh-app.json"
 [ -f "${MANIFEST}" ] || { echo "ERRO: vssh-app.json não encontrado na raiz do pacote." >&2; exit 1; }
-# Cada tar.gz de `--construido` se extrai à parte, e o conteúdo vai para o pacote. `CONSTRUIDO` guarda
-# os nomes dos arquivos, separados por NUL, e a leitura da ponte (2e), a do Tuff (2f) e o empacotamento
-# (3b) os somam aos que o git lista.
+# Cada tar.gz de `--construido` se extrai duas vezes: à parte, para a lista dos arquivos dele, e no
+# pacote. `CONSTRUIDO` guarda os nomes separados por NUL, e a leitura da ponte (2e), a do Tuff (2f) e o
+# empacotamento (3b) os somam aos que o git lista. Quem põe os arquivos no pacote é o `tar`, porque ele
+# troca um link que já esteja no lugar (`bin/meu-app` apontando para `target/`), e um `cp` escreveria no
+# alvo do link, que pode ser o arquivo de quem publica.
 CONSTRUIDO="${WORKDIR}/construido"
 : > "${CONSTRUIDO}"
 for c in "${CONSTRUIDOS[@]}"; do
@@ -308,7 +310,7 @@ for c in "${CONSTRUIDOS[@]}"; do
   (cd "${OBRA}" && find . \( -type f -o -type l \) -print0) > "${OBRA}.lista"
   [ -s "${OBRA}.lista" ] || { echo "ERRO: --construido '${c}' não traz arquivo nenhum." >&2; exit 1; }
   cat "${OBRA}.lista" >> "${CONSTRUIDO}"
-  find "${OBRA}" -mindepth 1 -maxdepth 1 -exec cp -a {} "${PKG}/" \;
+  tar -xzf "${c}" -C "${PKG}" --no-overwrite-dir || { echo "ERRO: --construido '${c}' não cabe na pasta do app." >&2; exit 1; }
 done
 
 # ── 2. Valida e (se pedido) reescreve a version no manifest do pacote ──────────
@@ -1006,7 +1008,7 @@ def do_pacote():
         saida = subprocess.run(['git', '-C', pkg, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
                                capture_output=True, check=True).stdout
         saida += open(os.environ['VSSH_CONSTRUIDO'], 'rb').read()
-        return {n.removeprefix('./') for n in saida.decode('utf-8', 'replace').split('\0') if n}
+        return {re.sub(r'^\./', '', n) for n in saida.decode('utf-8', 'replace').split('\0') if n}
     except Exception:
         return [os.path.relpath(os.path.join(raiz, f), pkg).replace(os.sep, '/')
                 for raiz, _, nomes in os.walk(pkg) for f in nomes]
@@ -1110,7 +1112,7 @@ try:
     saida = subprocess.run(['git', '-C', pkg, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
                            capture_output=True, check=True).stdout
     saida += open(os.environ['VSSH_CONSTRUIDO'], 'rb').read()
-    nomes = {n.removeprefix('./') for n in saida.decode('utf-8', 'replace').split('\0') if n}
+    nomes = {re.sub(r'^\./', '', n) for n in saida.decode('utf-8', 'replace').split('\0') if n}
 except Exception:
     nomes = [os.path.relpath(os.path.join(raiz, f), pkg).replace(os.sep, '/')
              for raiz, _, fs in os.walk(pkg) for f in fs]

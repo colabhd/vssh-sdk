@@ -81,6 +81,7 @@ nome do artefato ao reusable:
 jobs:
   construir:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - run: cargo build --release --locked && install -Dm755 target/release/meu-app bin/meu-app
@@ -99,13 +100,15 @@ jobs:
 ```
 
 Os arquivos do `tar.gz` entram no pacote mesmo que o `.gitignore` os exclua, com o bit de execução. À
-mão, o mesmo `tar.gz` vai em `--construido construido.tar.gz`. Num repositório privado da colabhd os
-dois jobs rodam nos runners da organização: `runs-on: colabhd-franca` no que constrói, e
-`runner: colabhd-sp` no `with` do que publica.
+mão, o mesmo `tar.gz` vai em `--construido construido.tar.gz`. Deixe-o fora da pasta do app ou no
+`.gitignore`, senão ele também entra no pacote.
 
-Construa na distribuição mais antiga
-entre as estações que vão receber o app, porque um binário pede a glibc de onde nasceu ou uma mais
-nova. O que passa de alguns megabytes é um [motor](motor.md).
+Num repositório privado da colabhd os dois jobs rodam nos runners da organização:
+`runs-on: colabhd-franca` no que constrói, com o compilador dentro de um `docker run`, porque a imagem
+do runner não o traz, e `runner: colabhd-sp` no `with` do que publica.
+
+Construa na distribuição mais antiga entre as estações que vão receber o app, porque um binário pede a
+glibc de onde nasceu ou uma mais nova. O que passa de alguns megabytes é um [motor](motor.md).
 
 ### A coleção de uma suíte
 
