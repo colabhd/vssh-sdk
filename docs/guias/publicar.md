@@ -100,8 +100,8 @@ jobs:
 ```
 
 Os arquivos do `tar.gz` entram no pacote mesmo que o `.gitignore` os exclua, com o bit de execução. À
-mão, o mesmo `tar.gz` vai em `--construido construido.tar.gz`. Deixe-o fora da pasta do app ou no
-`.gitignore`, senão ele também entra no pacote.
+mão, o mesmo `tar.gz` vai em `--construido /tmp/construido.tar.gz`. Deixe-o fora da pasta do app, senão
+ele também entra no pacote.
 
 Num repositório privado da colabhd os dois jobs rodam nos runners da organização:
 `runs-on: colabhd-franca` no que constrói, com o compilador dentro de um `docker run`, porque a imagem
