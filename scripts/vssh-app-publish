@@ -2,7 +2,7 @@
 # vssh-app-publish: empacota um vssh-app e o publica num repositório de artefatos.
 # Uso: vssh-app-publish <diretorio|git-url> [--version X] [--repo-api URL] [--token TOKEN] [--icon PATH]
 #                        [--notes TEXTO | --notes-file ARQUIVO] [--internal-version AAAAMMDDhhmmss]
-#                        [--sitio NOME]
+#                        [--sitio NOME] [--construido ARQUIVO.tar.gz]
 #      vssh-app-publish <diretorio|git-url> --empacotar LOTE [as mesmas opções, sem o token]
 #      vssh-app-publish --enviar LOTE [--repo-api URL] [--token TOKEN] [--sitio NOME]
 #
@@ -40,9 +40,14 @@
 # (`git archive`), então um `vendor/` ou `node_modules` commitado viaja no tarball e o que o
 # `.gitignore` exclui fica de fora, sem lista de padrões para manter. Fora de um repositório git,
 # o `tar` exclui só metadados e cache.
+#
+# Um app compilado não versiona o binário. `--construido` recebe o tar.gz do que o CI dele construiu,
+# com os caminhos relativos à raiz do app (`bin/meu-app`), e põe esses arquivos no pacote mesmo que o
+# `.gitignore` os exclua. A opção pode se repetir.
 set -euo pipefail
 
 SRC="" VERSION_OVERRIDE="" ICON_OVERRIDE="" EMPACOTAR="" ENVIAR=""
+CONSTRUIDOS=()
 REPO_API="${VSSH_REPO_API:-}"
 TOKEN="${VSSH_REPO_PUBLISH_TOKEN:-}"
 NOTES="${VSSH_RELEASE_NOTES:-}"
@@ -59,6 +64,8 @@ while [ $# -gt 0 ]; do
                   NOTES="$(cat "$2")"; shift 2 ;;
     --internal-version) INTERNA="$2"; shift 2 ;;
     --sitio)      SITIO="$2"; shift 2 ;;
+    --construido) [ -f "$2" ] || { echo "ERRO: --construido '$2' não existe." >&2; exit 1; }
+                  CONSTRUIDOS+=("$2"); shift 2 ;;
     --empacotar)  EMPACOTAR="$2"; shift 2 ;;
     --enviar)     ENVIAR="$2"; shift 2 ;;
     -h|--help)  grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -289,6 +296,22 @@ esac
 
 MANIFEST="${PKG}/vssh-app.json"
 [ -f "${MANIFEST}" ] || { echo "ERRO: vssh-app.json não encontrado na raiz do pacote." >&2; exit 1; }
+# Cada tar.gz de `--construido` se extrai duas vezes: à parte, para a lista dos arquivos dele, e no
+# pacote. `CONSTRUIDO` guarda os nomes separados por NUL, e a leitura da ponte (2e), a do Tuff (2f) e o
+# empacotamento (3b) os somam aos que o git lista. Quem põe os arquivos no pacote é o `tar`, porque ele
+# troca um link que já esteja no lugar (`bin/meu-app` apontando para `target/`), e um `cp` escreveria no
+# alvo do link, que pode ser o arquivo de quem publica.
+CONSTRUIDO="${WORKDIR}/construido"
+: > "${CONSTRUIDO}"
+for c in "${CONSTRUIDOS[@]}"; do
+  OBRA="${WORKDIR}/obra"
+  rm -rf "${OBRA}"; mkdir "${OBRA}"
+  tar -xzf "${c}" -C "${OBRA}" || { echo "ERRO: --construido '${c}' não se extrai." >&2; exit 1; }
+  (cd "${OBRA}" && find . \( -type f -o -type l \) -print0) > "${OBRA}.lista"
+  [ -s "${OBRA}.lista" ] || { echo "ERRO: --construido '${c}' não traz arquivo nenhum." >&2; exit 1; }
+  cat "${OBRA}.lista" >> "${CONSTRUIDO}"
+  tar -xzf "${c}" -C "${PKG}" --no-overwrite-dir || { echo "ERRO: --construido '${c}' não cabe na pasta do app." >&2; exit 1; }
+done
 
 # ── 2. Valida e (se pedido) reescreve a version no manifest do pacote ──────────
 SCHEMA="$(cd "$(dirname "$0")/.." && pwd)/api/vssh-app.schema.json"
@@ -950,7 +973,7 @@ fi
 # Sem `api/superficie.json` no checkout, a ponte não é lida e o pacote sai sem o carimbo, com uma
 # anotação. O portal trata o pacote sem `ponte` como não conferido.
 SUPERFICIE="$(cd "$(dirname "$0")/.." && pwd)/api/superficie.json"
-PONTE_INFO="$(VSSH_PKG="${PKG}" VSSH_MANIFEST_PATH="${MANIFEST}" VSSH_SUPERFICIE_PATH="${SUPERFICIE}" python3 <<'PYEOF'
+PONTE_INFO="$(VSSH_PKG="${PKG}" VSSH_CONSTRUIDO="${CONSTRUIDO}" VSSH_MANIFEST_PATH="${MANIFEST}" VSSH_SUPERFICIE_PATH="${SUPERFICIE}" python3 <<'PYEOF'
 import json, os, re, subprocess, sys
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')
@@ -979,12 +1002,13 @@ if '/' in entrada: FORA.add(entrada.split('/')[0])
 PAGINA = ('.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.html', '.xhtml', '.vue', '.svelte')
 
 def do_pacote():
-    # Num repositório git o pacote leva o que o `git add -A` da seção 3 pega: o rastreado e o que
-    # o `.gitignore` não exclui. Fora dele, a árvore inteira.
+    # Num repositório git o pacote leva o que a seção 3b põe no índice: o rastreado, o que o
+    # `.gitignore` não exclui e o que veio por `--construido`. Fora dele, a árvore inteira.
     try:
         saida = subprocess.run(['git', '-C', pkg, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
                                capture_output=True, check=True).stdout
-        return [n for n in saida.decode('utf-8', 'replace').split('\0') if n]
+        saida += open(os.environ['VSSH_CONSTRUIDO'], 'rb').read()
+        return {re.sub(r'^\./', '', n) for n in saida.decode('utf-8', 'replace').split('\0') if n}
     except Exception:
         return [os.path.relpath(os.path.join(raiz, f), pkg).replace(os.sep, '/')
                 for raiz, _, nomes in os.walk(pkg) for f in nomes]
@@ -1063,7 +1087,7 @@ fi
 # A procura é por texto, como a da ponte, e por isso pega também um comentário que cita o nome. Uma
 # entrada sem `desde` válido só avisa. `VSSH_SDK_TUFF` aponta outra cópia do Tuff, como no palco.
 CONTRATO_DO_TUFF="${VSSH_SDK_TUFF:-$(cd "$(dirname "$0")/.." && pwd)/api/tuff}/contrato.json"
-SAIDA_INFO="$(VSSH_PKG="${PKG}" VSSH_MANIFEST_PATH="${MANIFEST}" VSSH_CONTRATO="${CONTRATO_DO_TUFF}" python3 <<'PYEOF'
+SAIDA_INFO="$(VSSH_PKG="${PKG}" VSSH_CONSTRUIDO="${CONSTRUIDO}" VSSH_MANIFEST_PATH="${MANIFEST}" VSSH_CONTRATO="${CONTRATO_DO_TUFF}" python3 <<'PYEOF'
 import datetime, json, os, re, subprocess, sys
 sys.stdout.reconfigure(encoding='utf-8')
 pkg = os.environ['VSSH_PKG']
@@ -1087,7 +1111,8 @@ LIDOS = ('.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.html', '.xhtml', '.vue'
 try:
     saida = subprocess.run(['git', '-C', pkg, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
                            capture_output=True, check=True).stdout
-    nomes = [n for n in saida.decode('utf-8', 'replace').split('\0') if n]
+    saida += open(os.environ['VSSH_CONSTRUIDO'], 'rb').read()
+    nomes = {re.sub(r'^\./', '', n) for n in saida.decode('utf-8', 'replace').split('\0') if n}
 except Exception:
     nomes = [os.path.relpath(os.path.join(raiz, f), pkg).replace(os.sep, '/')
              for raiz, _, fs in os.walk(pkg) for f in fs]
@@ -1178,13 +1203,17 @@ mkdir -p "${LOTE}"
 [ -z "$(ls -A "${LOTE}")" ] || { echo "ERRO: a pasta do lote ('${LOTE}') não está vazia." >&2; exit 1; }
 TARBALL="${LOTE}/app.tar.gz"
 # `--version` e a interna reescreveram o vssh-app.json no PKG acima. O pacote sai de uma árvore do
-# git com o que está no disco (o rastreado e o que o `.gitignore` não exclui), escrita por um índice
-# à parte, sem commit. Num worktree, o `.git` da cópia aponta o repositório de quem publica, e um
-# commit andaria a branch dela.
+# git com o que está no disco (o rastreado e o que o `.gitignore` não exclui) e com o que veio por
+# `--construido`, que o `add -f` põe mesmo ignorado. Um índice à parte escreve a árvore, sem commit:
+# num worktree, o `.git` da cópia aponta o repositório de quem publica, e um commit andaria a branch
+# dela.
 if git -C "${PKG}" rev-parse --git-dir >/dev/null 2>&1; then
   INDICE="${WORKDIR}/indice"
   (cd "${PKG}" && cp "$(git rev-parse --git-path index)" "${INDICE}" 2>/dev/null) || true
   GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" add -A
+  if [ -s "${CONSTRUIDO}" ]; then
+    GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" --literal-pathspecs add -f --pathspec-from-file="${CONSTRUIDO}" --pathspec-file-nul
+  fi
   ARVORE="$(GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" write-tree)"
   git -C "${PKG}" archive --format=tar "${ARVORE}" | gzip -n > "${TARBALL}"
 else
