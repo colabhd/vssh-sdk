@@ -296,8 +296,19 @@ esac
 
 MANIFEST="${PKG}/vssh-app.json"
 [ -f "${MANIFEST}" ] || { echo "ERRO: vssh-app.json não encontrado na raiz do pacote." >&2; exit 1; }
+# Cada tar.gz de `--construido` se extrai à parte, e o conteúdo vai para o pacote. `CONSTRUIDO` guarda
+# os nomes dos arquivos, separados por NUL, e a leitura da ponte (2e), a do Tuff (2f) e o empacotamento
+# (3b) os somam aos que o git lista.
+CONSTRUIDO="${WORKDIR}/construido"
+: > "${CONSTRUIDO}"
 for c in "${CONSTRUIDOS[@]}"; do
-  tar -xzf "${c}" -C "${PKG}" || { echo "ERRO: --construido '${c}' não é um tar.gz." >&2; exit 1; }
+  OBRA="${WORKDIR}/obra"
+  rm -rf "${OBRA}"; mkdir "${OBRA}"
+  tar -xzf "${c}" -C "${OBRA}" || { echo "ERRO: --construido '${c}' não se extrai." >&2; exit 1; }
+  (cd "${OBRA}" && find . \( -type f -o -type l \) -print0) > "${OBRA}.lista"
+  [ -s "${OBRA}.lista" ] || { echo "ERRO: --construido '${c}' não traz arquivo nenhum." >&2; exit 1; }
+  cat "${OBRA}.lista" >> "${CONSTRUIDO}"
+  find "${OBRA}" -mindepth 1 -maxdepth 1 -exec cp -a {} "${PKG}/" \;
 done
 
 # ── 2. Valida e (se pedido) reescreve a version no manifest do pacote ──────────
@@ -960,7 +971,7 @@ fi
 # Sem `api/superficie.json` no checkout, a ponte não é lida e o pacote sai sem o carimbo, com uma
 # anotação. O portal trata o pacote sem `ponte` como não conferido.
 SUPERFICIE="$(cd "$(dirname "$0")/.." && pwd)/api/superficie.json"
-PONTE_INFO="$(VSSH_PKG="${PKG}" VSSH_MANIFEST_PATH="${MANIFEST}" VSSH_SUPERFICIE_PATH="${SUPERFICIE}" python3 <<'PYEOF'
+PONTE_INFO="$(VSSH_PKG="${PKG}" VSSH_CONSTRUIDO="${CONSTRUIDO}" VSSH_MANIFEST_PATH="${MANIFEST}" VSSH_SUPERFICIE_PATH="${SUPERFICIE}" python3 <<'PYEOF'
 import json, os, re, subprocess, sys
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')
@@ -989,12 +1000,13 @@ if '/' in entrada: FORA.add(entrada.split('/')[0])
 PAGINA = ('.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.html', '.xhtml', '.vue', '.svelte')
 
 def do_pacote():
-    # Num repositório git o pacote leva o que o `git add -A` da seção 3 pega: o rastreado e o que
-    # o `.gitignore` não exclui. Fora dele, a árvore inteira.
+    # Num repositório git o pacote leva o que a seção 3b põe no índice: o rastreado, o que o
+    # `.gitignore` não exclui e o que veio por `--construido`. Fora dele, a árvore inteira.
     try:
         saida = subprocess.run(['git', '-C', pkg, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
                                capture_output=True, check=True).stdout
-        return [n for n in saida.decode('utf-8', 'replace').split('\0') if n]
+        saida += open(os.environ['VSSH_CONSTRUIDO'], 'rb').read()
+        return {n.removeprefix('./') for n in saida.decode('utf-8', 'replace').split('\0') if n}
     except Exception:
         return [os.path.relpath(os.path.join(raiz, f), pkg).replace(os.sep, '/')
                 for raiz, _, nomes in os.walk(pkg) for f in nomes]
@@ -1073,7 +1085,7 @@ fi
 # A procura é por texto, como a da ponte, e por isso pega também um comentário que cita o nome. Uma
 # entrada sem `desde` válido só avisa. `VSSH_SDK_TUFF` aponta outra cópia do Tuff, como no palco.
 CONTRATO_DO_TUFF="${VSSH_SDK_TUFF:-$(cd "$(dirname "$0")/.." && pwd)/api/tuff}/contrato.json"
-SAIDA_INFO="$(VSSH_PKG="${PKG}" VSSH_MANIFEST_PATH="${MANIFEST}" VSSH_CONTRATO="${CONTRATO_DO_TUFF}" python3 <<'PYEOF'
+SAIDA_INFO="$(VSSH_PKG="${PKG}" VSSH_CONSTRUIDO="${CONSTRUIDO}" VSSH_MANIFEST_PATH="${MANIFEST}" VSSH_CONTRATO="${CONTRATO_DO_TUFF}" python3 <<'PYEOF'
 import datetime, json, os, re, subprocess, sys
 sys.stdout.reconfigure(encoding='utf-8')
 pkg = os.environ['VSSH_PKG']
@@ -1097,7 +1109,8 @@ LIDOS = ('.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.html', '.xhtml', '.vue'
 try:
     saida = subprocess.run(['git', '-C', pkg, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
                            capture_output=True, check=True).stdout
-    nomes = [n for n in saida.decode('utf-8', 'replace').split('\0') if n]
+    saida += open(os.environ['VSSH_CONSTRUIDO'], 'rb').read()
+    nomes = {n.removeprefix('./') for n in saida.decode('utf-8', 'replace').split('\0') if n}
 except Exception:
     nomes = [os.path.relpath(os.path.join(raiz, f), pkg).replace(os.sep, '/')
              for raiz, _, fs in os.walk(pkg) for f in fs]
@@ -1196,9 +1209,9 @@ if git -C "${PKG}" rev-parse --git-dir >/dev/null 2>&1; then
   INDICE="${WORKDIR}/indice"
   (cd "${PKG}" && cp "$(git rev-parse --git-path index)" "${INDICE}" 2>/dev/null) || true
   GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" add -A
-  for c in "${CONSTRUIDOS[@]}"; do
-    tar -tzf "${c}" | grep -v '/$' | GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" --literal-pathspecs add -f --pathspec-from-file=-
-  done
+  if [ -s "${CONSTRUIDO}" ]; then
+    GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" --literal-pathspecs add -f --pathspec-from-file="${CONSTRUIDO}" --pathspec-file-nul
+  fi
   ARVORE="$(GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" write-tree)"
   git -C "${PKG}" archive --format=tar "${ARVORE}" | gzip -n > "${TARBALL}"
 else

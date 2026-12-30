@@ -99,7 +99,11 @@ jobs:
 ```
 
 Os arquivos do `tar.gz` entram no pacote mesmo que o `.gitignore` os exclua, com o bit de execução. À
-mão, o mesmo `tar.gz` vai em `--construido construido.tar.gz`. Construa na distribuição mais antiga
+mão, o mesmo `tar.gz` vai em `--construido construido.tar.gz`. Num repositório privado da colabhd os
+dois jobs rodam nos runners da organização: `runs-on: colabhd-franca` no que constrói, e
+`runner: colabhd-sp` no `with` do que publica.
+
+Construa na distribuição mais antiga
 entre as estações que vão receber o app, porque um binário pede a glibc de onde nasceu ou uma mais
 nova. O que passa de alguns megabytes é um [motor](motor.md).
 
