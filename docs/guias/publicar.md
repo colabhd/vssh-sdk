@@ -71,6 +71,38 @@ export VSSH_REPO_PUBLISH_TOKEN="vsshp_..."
 bash scripts/vssh-app-publish ~/meu-app --version 1.2.3 --notes-file notas-1.2.3.md
 ```
 
+### Um app compilado
+
+O binário de um app compilado fica fora do git, e o pacote leva só o que está versionado. O CI do app
+o constrói num job, guarda num artefato um `tar.gz` com os caminhos relativos à raiz do app, e passa o
+nome do artefato ao reusable:
+
+```yaml
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: cargo build --release --locked && install -Dm755 target/release/meu-app bin/meu-app
+      - run: tar -czf construido.tar.gz bin
+      - uses: actions/upload-artifact@v7
+        with: { name: construido, path: construido.tar.gz }
+  publish:
+    needs: construir
+    uses: colabhd/vssh-sdk/.github/workflows/_publish-app-reusable.yml@main
+    with:
+      app_dir: "."
+      repo_api: "https://vssh-repo.colabh.org"
+      artefato: construido
+    secrets:
+      publish_token: ${{ secrets.VSSH_REPO_PUBLISH_TOKEN }}
+```
+
+Os arquivos do `tar.gz` entram no pacote mesmo que o `.gitignore` os exclua, com o bit de execução. À
+mão, o mesmo `tar.gz` vai em `--construido construido.tar.gz`. Construa na distribuição mais antiga
+entre as estações que vão receber o app, porque um binário pede a glibc de onde nasceu ou uma mais
+nova. O que passa de alguns megabytes é um [motor](motor.md).
+
 ### A coleção de uma suíte
 
 Um repositório que publica vários apps declara a coleção deles num `colecao.json`, e a coleção

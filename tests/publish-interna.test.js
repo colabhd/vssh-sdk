@@ -293,3 +293,29 @@ test('publicar de um worktree ou por um link não toca no repositório nem no ma
   fs.writeFileSync(path.join(dir, 'app.tar.gz'), repo.pacote().corpo);
   assert.doesNotMatch(execFileSync('tar', ['-tzf', 'app.tar.gz'], { cwd: dir, encoding: 'utf8' }), /segredo/);
 });
+
+test('o que o CI construiu entra no pacote com o bit de execução, e o resto do que o .gitignore exclui fica de fora', { skip: seNaoTem.skip || (tem('git') ? false : 'sem git') }, async () => {
+  const repo = await repositorio();
+  const versionado = app();
+  const git = (...args) => execFileSync('git', ['-C', versionado, ...args], { stdio: 'ignore' });
+  fs.writeFileSync(path.join(versionado, '.gitignore'), '/bin/\nsegredo.txt\n');
+  fs.writeFileSync(path.join(versionado, 'segredo.txt'), 'x');
+  git('init', '-q');
+  git('add', '-A');
+  const obra = pasta('obra-');
+  fs.mkdirSync(path.join(obra, 'bin'));
+  fs.writeFileSync(path.join(obra, 'bin', 'storytold'), '#!/bin/sh\n', { mode: 0o755 });
+  execFileSync('tar', ['-czf', 'construido.tar.gz', 'bin'], { cwd: obra });
+
+  // Fora de um repositório git o pacote sai por outro caminho, e leva o mesmo arquivo.
+  for (const fonte of [versionado, app()]) {
+    const r = await publish([fonte, '--construido', path.join(obra, 'construido.tar.gz'), '--repo-api', repo.api, '--internal-version', String(internaDeAgora() + repo.publicacoes.length)]);
+    assert.equal(r.code, 0, r.saida);
+    assert.equal(fs.existsSync(path.join(fonte, 'bin')), false, 'a pasta de quem publica fica como estava');
+    const dir = pasta('pacote-');
+    fs.writeFileSync(path.join(dir, 'app.tar.gz'), repo.pacote().corpo);
+    execFileSync('tar', ['-xzf', 'app.tar.gz'], { cwd: dir });
+    assert.ok(fs.statSync(path.join(dir, 'bin', 'storytold')).mode & 0o100, 'o binário chega executável');
+    assert.equal(fs.existsSync(path.join(dir, 'segredo.txt')), false);
+  }
+});

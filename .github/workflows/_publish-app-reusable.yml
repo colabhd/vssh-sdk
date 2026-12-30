@@ -73,6 +73,13 @@ on:
         description: 'Notas de versão em markdown (o que mudou nesta versão), para a ficha do app na loja. Ex.: github.event.release.body'
         type: string
         default: ''
+      # Um app compilado não versiona o binário: o CI dele o constrói num job anterior, no mesmo run,
+      # e o guarda num artefato. O artefato traz um tar.gz, porque o zip em que o GitHub guarda um
+      # artefato perde o bit de execução.
+      artefato:
+        description: 'Artefato do run com o tar.gz do que o CI do app construiu, de caminhos relativos à raiz do app (ex.: bin/meu-app)'
+        type: string
+        default: ''
       # O runner do job. Um app de uma organização sem orçamento de Actions passa o scale set
       # próprio dela (`colabhd-franca`, no colabhd); o padrão continua o da nuvem, para quem chama
       # de uma conta pessoal, que não enxerga o scale set de ninguém.
@@ -201,6 +208,13 @@ jobs:
           path: _tools
           # Repositório público: o github.token do chamador o enxerga sem PAT.
 
+      - name: O que o CI do app construiu
+        if: ${{ inputs.artefato != '' }}
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ inputs.artefato }}
+          path: ${{ runner.temp }}/construido
+
       - name: Publicar
         if: ${{ steps.sitios.outputs.lista == '' }}
         env:
@@ -211,12 +225,14 @@ jobs:
           VSSH_RELEASE_NOTES: ${{ inputs.notes }}
           VERSAO: ${{ inputs.version }}
           APP_DIR: ${{ inputs.app_dir }}
+          ARTEFATO: ${{ inputs.artefato }}
         run: |
           # Sem a lista, o app vai só ao repositório que o chamador deu. É o caso de quem não é da
           # colabhd, que tem a lista escrita no passo `Sítios`.
           echo "::notice::O app vai a um repositório só, ${VSSH_REPO_API}. Para publicar em vários, defina a variável VSSH_SITIOS."
           ARGS=()
           [ -n "${VERSAO}" ] && ARGS+=(--version "${VERSAO}")
+          [ -n "${ARTEFATO}" ] && for c in "$RUNNER_TEMP"/construido/*; do ARGS+=(--construido "$c"); done
           bash _tools/scripts/vssh-app-publish "app/${APP_DIR}" "${ARGS[@]}"
 
       # Com a lista de sítios, este job só empacota: o lote vira artefato do run, e o job `enviar`
@@ -228,9 +244,11 @@ jobs:
           VSSH_RELEASE_NOTES: ${{ inputs.notes }}
           VERSAO: ${{ inputs.version }}
           APP_DIR: ${{ inputs.app_dir }}
+          ARTEFATO: ${{ inputs.artefato }}
         run: |
           ARGS=()
           [ -n "${VERSAO}" ] && ARGS+=(--version "${VERSAO}")
+          [ -n "${ARTEFATO}" ] && for c in "$RUNNER_TEMP"/construido/*; do ARGS+=(--construido "$c"); done
           bash _tools/scripts/vssh-app-publish "app/${APP_DIR}" --empacotar "$RUNNER_TEMP/lote" "${ARGS[@]}"
 
       - name: Guardar o lote

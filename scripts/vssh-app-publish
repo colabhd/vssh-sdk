@@ -2,7 +2,7 @@
 # vssh-app-publish: empacota um vssh-app e o publica num repositório de artefatos.
 # Uso: vssh-app-publish <diretorio|git-url> [--version X] [--repo-api URL] [--token TOKEN] [--icon PATH]
 #                        [--notes TEXTO | --notes-file ARQUIVO] [--internal-version AAAAMMDDhhmmss]
-#                        [--sitio NOME]
+#                        [--sitio NOME] [--construido ARQUIVO.tar.gz]
 #      vssh-app-publish <diretorio|git-url> --empacotar LOTE [as mesmas opções, sem o token]
 #      vssh-app-publish --enviar LOTE [--repo-api URL] [--token TOKEN] [--sitio NOME]
 #
@@ -40,9 +40,14 @@
 # (`git archive`), então um `vendor/` ou `node_modules` commitado viaja no tarball e o que o
 # `.gitignore` exclui fica de fora, sem lista de padrões para manter. Fora de um repositório git,
 # o `tar` exclui só metadados e cache.
+#
+# Um app compilado não versiona o binário. `--construido` recebe o tar.gz do que o CI dele construiu,
+# com os caminhos relativos à raiz do app (`bin/meu-app`), e põe esses arquivos no pacote mesmo que o
+# `.gitignore` os exclua. A opção pode se repetir.
 set -euo pipefail
 
 SRC="" VERSION_OVERRIDE="" ICON_OVERRIDE="" EMPACOTAR="" ENVIAR=""
+CONSTRUIDOS=()
 REPO_API="${VSSH_REPO_API:-}"
 TOKEN="${VSSH_REPO_PUBLISH_TOKEN:-}"
 NOTES="${VSSH_RELEASE_NOTES:-}"
@@ -59,6 +64,8 @@ while [ $# -gt 0 ]; do
                   NOTES="$(cat "$2")"; shift 2 ;;
     --internal-version) INTERNA="$2"; shift 2 ;;
     --sitio)      SITIO="$2"; shift 2 ;;
+    --construido) [ -f "$2" ] || { echo "ERRO: --construido '$2' não existe." >&2; exit 1; }
+                  CONSTRUIDOS+=("$2"); shift 2 ;;
     --empacotar)  EMPACOTAR="$2"; shift 2 ;;
     --enviar)     ENVIAR="$2"; shift 2 ;;
     -h|--help)  grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -289,6 +296,9 @@ esac
 
 MANIFEST="${PKG}/vssh-app.json"
 [ -f "${MANIFEST}" ] || { echo "ERRO: vssh-app.json não encontrado na raiz do pacote." >&2; exit 1; }
+for c in "${CONSTRUIDOS[@]}"; do
+  tar -xzf "${c}" -C "${PKG}" || { echo "ERRO: --construido '${c}' não é um tar.gz." >&2; exit 1; }
+done
 
 # ── 2. Valida e (se pedido) reescreve a version no manifest do pacote ──────────
 SCHEMA="$(cd "$(dirname "$0")/.." && pwd)/api/vssh-app.schema.json"
@@ -1178,13 +1188,17 @@ mkdir -p "${LOTE}"
 [ -z "$(ls -A "${LOTE}")" ] || { echo "ERRO: a pasta do lote ('${LOTE}') não está vazia." >&2; exit 1; }
 TARBALL="${LOTE}/app.tar.gz"
 # `--version` e a interna reescreveram o vssh-app.json no PKG acima. O pacote sai de uma árvore do
-# git com o que está no disco (o rastreado e o que o `.gitignore` não exclui), escrita por um índice
-# à parte, sem commit. Num worktree, o `.git` da cópia aponta o repositório de quem publica, e um
-# commit andaria a branch dela.
+# git com o que está no disco (o rastreado e o que o `.gitignore` não exclui) e com o que veio por
+# `--construido`, que o `add -f` põe mesmo ignorado. Um índice à parte escreve a árvore, sem commit:
+# num worktree, o `.git` da cópia aponta o repositório de quem publica, e um commit andaria a branch
+# dela.
 if git -C "${PKG}" rev-parse --git-dir >/dev/null 2>&1; then
   INDICE="${WORKDIR}/indice"
   (cd "${PKG}" && cp "$(git rev-parse --git-path index)" "${INDICE}" 2>/dev/null) || true
   GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" add -A
+  for c in "${CONSTRUIDOS[@]}"; do
+    tar -tzf "${c}" | grep -v '/$' | GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" --literal-pathspecs add -f --pathspec-from-file=-
+  done
   ARVORE="$(GIT_INDEX_FILE="${INDICE}" git -C "${PKG}" write-tree)"
   git -C "${PKG}" archive --format=tar "${ARVORE}" | gzip -n > "${TARBALL}"
 else
