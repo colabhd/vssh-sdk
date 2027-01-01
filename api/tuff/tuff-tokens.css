@@ -259,7 +259,7 @@
   --ds-text-inv:       var(--tuff-text-inv);
 
   /* ── Os cinco que mudam em runtime, e um contrato lido de fora ─────────────
-     `SettingsWindow._applyAccentColor` reescreve estes cinco inline no `<html>`
+     `Aparencia.aplicarDestaque` reescreve estes cinco inline no `<html>`
      quando a pessoa escolhe uma cor. Um vssh-app acompanha a cor lendo estas
      custom properties do `<html>` do pai, pela ponte do SDK web, então os cinco
      nomes são um contrato: renomear um deles não quebra nada no shell e deixa a
@@ -336,7 +336,7 @@
      Três consumidores concordam sobre ele, o `body` do desktop, a prévia de
      Configurações e a camada de baixo de uma imagem. Os estratos se tingem com
      a cor de destaque, e um SVG num `data:` não lê variável CSS: quem escreve o
-     valor de verdade é o shell (`SettingsWindow._initWallpaper`, com o desenho
+     valor de verdade é o shell (`Aparencia.js`, com o desenho
      de `Fundos.css`), a cada troca de cor. O valor daqui é o que aparece antes
      do primeiro script, no cinza dos estratos. */
   --ds-fundo-padrao:

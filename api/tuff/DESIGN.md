@@ -102,7 +102,7 @@ verde `#16825d` 4,79 e o ciano `#007d8a` 4,88. O texto sobre o destaque (`--ds-o
 nas sete, e passa a escuro (`#1b1b1b`) só numa cor gravada fora da lista em que o branco não chega a
 4,5:1. Sob o ponteiro, o destaque escurece quando o texto é branco e clareia quando o texto é
 escuro, para o texto não perder contraste no hover. Quem aplica a regra é
-`SettingsWindow._applyAccentColor`, e o SDK web passa os cinco tokens a um app.
+`Aparencia.aplicarDestaque`, e o SDK web passa os cinco tokens a um app.
 
 O destaque como texto (`--ds-accent-texto`, 55% do destaque com branco) passa de 6,8:1 sobre a
 página com qualquer uma das sete. O anel de foco usa o mesmo tom, e não o destaque cru: o cru
